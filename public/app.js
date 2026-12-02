@@ -265,6 +265,13 @@ function viewSettings() {
         <label>Model<input name="cfModel" value="${esc(s.cfModel)}"></label>
         <div class="actions"><button type="button" class="btn small ghost" data-act="keyRemove" data-name="cloudflare" ${ST.keys.cloudflare.set ? '' : 'disabled'}>Remove token</button><button type="button" class="btn small" data-act="cfTest" ${ST.cfReady ? '' : 'disabled'}>Test</button><button class="btn small primary">Save</button></div></form>`}
     </div></div>
+    <form class="card" data-form="domain"><header><h2>Your web address</h2></header><div class="body grid">
+      ${!access ? '<span class="dim">Checking&hellip;</span>' : access.remote ? `<span class="dim">You are connected${access.domain ? ' through ' + esc(access.domain) : ' remotely'}. The web address can only be changed on the computer running the app.</span>` : `
+      <span class="dim">To open the app from anywhere at your own address (for example through a Cloudflare Tunnel), enter that address here. Visitors from it must use the private link below once; after that the browser remembers them.</span>
+      <label>Address<input name="domain" id="domainInput" value="${esc(ST.settings.domain || '')}" placeholder="factory.enivel.co.za" autocomplete="off"></label>
+      ${access.domainUrl ? `<span class="dim">Your private link. It contains your access key, so keep it to yourself:</span><input readonly value="${esc(access.domainUrl)}" onclick="this.select()">` : ''}
+      <div class="actions"><button class="btn small primary">Save address</button></div>`}
+    </div></form>
     <div class="card"><header><h2>Use it from your phone</h2></header><div class="body grid">
       ${!access ? '<span class="dim">Checking…</span>' : access.remote ? '<span class="dim">You are already connected remotely.</span>'
       : access.lan ? `<span class="dim">Phone access is on. With your phone on the same Wi-Fi, open one of these links (they contain your private access key, so do not share them):</span>${access.urls.map(u => `<input readonly value="${esc(u)}" onclick="this.select()">`).join('') || '<span class="dim">No network address found.</span>'}`
@@ -514,6 +521,11 @@ document.addEventListener('submit', (e) => {
     else { await api('/api/settings', { cfAccountId: d.cfAccountId, cfModel: d.cfModel }); if (d.value) await api('/api/keys', { name: 'cloudflare', value: d.value }); }
     toast('Saved'); await load(); render(true);
   });
+});
+document.addEventListener('submit', (e) => {
+  const f = e.target.closest('[data-form=domain]'); if (!f) return;
+  e.preventDefault();
+  act(async () => { await api('/api/settings', { domain: new FormData(f).get('domain') }); access = null; toast('Saved'); await load(); render(true); });
 });
 document.addEventListener('change', (e) => {
   const el = e.target.closest('[data-act-change]'); if (!el) return;

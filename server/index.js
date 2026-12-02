@@ -28,12 +28,20 @@ const readBody = (req) => new Promise((resolve, reject) => {
   let b = ''; req.on('data', d => { b += d; if (b.length > 2e6) req.destroy(); });
   req.on('end', () => { try { resolve(b ? JSON.parse(b) : {}); } catch { reject(new Error('Invalid JSON')); } });
 });
-const isLocal = (req) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
+// A request counts as "on this computer" only when it comes from loopback, names a local address, and was not
+// forwarded. A tunnel (Cloudflare and others) also connects from loopback, so its requests are treated as remote
+// and must carry the access key.
+const LOOPBACK_NAMES = ['localhost', '127.0.0.1', '::1'];
+const hostName = (req) => String(req.headers.host || '').replace(/:\d+$/, '').replace(/^\[|\]$/g, '').toLowerCase();
+const forwarded = (req) => ['cf-connecting-ip', 'cf-ray', 'x-forwarded-for', 'x-forwarded-host', 'x-real-ip', 'forwarded'].some(h => req.headers[h]);
+const isLocal = (req) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress) && LOOPBACK_NAMES.includes(hostName(req)) && !forwarded(req);
+const viaHttps = (req) => req.headers['x-forwarded-proto'] === 'https' || /"scheme":"https"/.test(req.headers['cf-visitor'] || '');
 // Only answer when addressed by this computer's own names or addresses. A web page that points its own
 // domain at 127.0.0.1 (DNS rebinding) arrives with a foreign Host header and is refused.
 function ownHost(req) {
-  const h = String(req.headers.host || '').replace(/:\d+$/, '').replace(/^\[|\]$/g, '').toLowerCase();
-  if (['localhost', '127.0.0.1', '::1'].includes(h)) return true;
+  const h = hostName(req);
+  if (LOOPBACK_NAMES.includes(h)) return true;
+  if (S.db.settings.domain && h === S.db.settings.domain) return true; // the owner's own web address, set in Settings
   return Object.values(os.networkInterfaces()).flat().some(n => n && n.address.toLowerCase() === h);
 }
 // Requests that change anything must be JSON sent by this app itself, never by another site open in the browser.
@@ -229,6 +237,12 @@ async function api(req, res, url) {
     if ('maxParallel' in body) s.maxParallel = Math.min(8, Math.max(1, Math.round(Number(body.maxParallel) || 1)));
     if ('nightlyCapUsd' in body) s.nightlyCapUsd = Math.max(0, Number(body.nightlyCapUsd) || 0);
     if ('model' in body) s.model = String(body.model || '').replace(/[^\w.\-\[\]]/g, '').slice(0, 60);
+    if ('domain' in body) {
+      if (!isLocal(req)) return bad(res, 'The web address can only be changed on the computer running the app.', 403);
+      const d = String(body.domain || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+      if (d && !/^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(d)) return bad(res, 'Enter just the address, for example factory.enivel.co.za');
+      s.domain = d;
+    }
     if ('cfAccountId' in body) { const v = String(body.cfAccountId || '').trim(); if (v && !/^[a-f0-9]{32}$/i.test(v)) return bad(res, 'A Cloudflare account ID is 32 letters and numbers. Copy it from your Cloudflare dashboard.'); s.cfAccountId = v; }
     if ('cfModel' in body) { const v = String(body.cfModel || '').trim(); if (!/^@?[\w./-]{3,100}$/.test(v)) return bad(res, 'That model name does not look right. Example: @cf/zai-org/glm-4.7-flash'); s.cfModel = v; }
     if ('cfBaseUrl' in body) { const v = String(body.cfBaseUrl || '').trim().replace(/\/+$/, ''); if (v && !/^(https:\/\/|http:\/\/(127\.0\.0\.1|localhost)[:/])/.test(v)) return bad(res, 'The address must start with https://'); s.cfBaseUrl = v; }
@@ -274,7 +288,7 @@ async function api(req, res, url) {
     const virtual = /^(vEthernet|VirtualBox|VMware|WSL|docker|br-|veth|Hyper-V|Loopback)/i;
     const nets = Object.entries(os.networkInterfaces()).filter(([name]) => !virtual.test(name)).flatMap(([, list]) => list || [])
       .filter(n => n.family === 'IPv4' && !n.internal && !n.address.startsWith('169.254.')).map(n => n.address);
-    return send(res, 200, { lan: HOST !== '127.0.0.1', urls: nets.map(a => `http://${a}:${PORT}/?token=${S.db.settings.token}`) });
+    return send(res, 200, { lan: HOST !== '127.0.0.1', urls: nets.map(a => `http://${a}:${PORT}/?token=${S.db.settings.token}`), domain: S.db.settings.domain || '', domainUrl: S.db.settings.domain ? `https://${S.db.settings.domain}/?token=${S.db.settings.token}` : '' });
   }
   bad(res, 'Not found', 404);
 }
@@ -294,7 +308,7 @@ const server = http.createServer(async (req, res) => {
     let file = path.join(PUBLIC, url.pathname === '/' ? 'index.html' : path.normalize(url.pathname));
     if (!file.startsWith(PUBLIC) || !fs.existsSync(file) || !fs.statSync(file).isFile()) file = path.join(PUBLIC, 'index.html');
     if (url.searchParams.get('token') && authed) { // keep the key out of the address bar and history
-      res.writeHead(302, { Location: url.pathname, 'Set-Cookie': `ns_token=${tok}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000`, 'Cache-Control': 'no-store' });
+      res.writeHead(302, { Location: url.pathname, 'Set-Cookie': `ns_token=${tok}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${viaHttps(req) ? '; Secure' : ''}`, 'Cache-Control': 'no-store' });
       return res.end();
     }
     const headers = { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY' };
