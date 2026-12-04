@@ -57,6 +57,7 @@ end)
 local CHECK_EVERY = 0.5
 local TOLERANCE = 1.5 -- multiplier for lag bursts
 local lastGood: { [Player]: Vector3 } = {}
+game:GetService("Players").PlayerRemoving:Connect(function(p) lastGood[p] = nil end)
 
 task.spawn(function()
 	while true do
