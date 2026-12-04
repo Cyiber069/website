@@ -173,6 +173,7 @@ async function finish(t, p, acc, run) {
     ev(t, 'error', why);
     return setStatus(t, 'blocked', { question: 'This task failed: ' + short(why, 300) + ' Retry it, or reply with guidance.' });
   }
+  if (t.meeting) saveMeeting(t, p);
   if (t.chat) { // a chat reply goes to the chat, not to review
     S.db.chats.push({ id: S.id('ch'), workspace: p.workspace, from: 'lead', text: String(acc.result || '').slice(0, 8000) || '(no reply)', ts: S.now() });
     return setStatus(t, 'done');
@@ -435,6 +436,12 @@ function teamReport(desk) {
     out += `Folder: ${S.projectDir(p)}\nTasks: ${ts.filter(t => t.status === 'done').length} done, ${ts.filter(t => ['queued', 'running', 'checking'].includes(t.status)).length} open, ${ts.filter(t => t.status === 'blocked').length} waiting on an answer.\n`;
     for (const t of ts.filter(t => Date.parse(t.updatedAt) > since)) out += `- ${name(t.agentId)}: ${t.title} (${t.status})${t.result ? ' -> ' + short(t.result, 220) : ''}\n`;
   }
+  out += '\n## The team (last 24 hours)\n';
+  for (const ag of ws.agents.filter(a => a.id !== 'chief')) {
+    const mine = S.db.tasks.filter(t => t.agentId === ag.id && projects.some(p => p.id === t.projectId));
+    const did = mine.filter(t => t.status === 'done' && Date.parse(t.updatedAt) > since), open = mine.filter(t => ['queued', 'running', 'checking', 'review'].includes(t.status)), stuck = mine.filter(t => t.status === 'blocked');
+    out += `- ${ag.id} (${ag.name}): did ${did.length ? did.map(t => t.title).slice(0, 4).join('; ') : 'nothing'}; next ${open.length ? open.map(t => t.title).slice(0, 3).join('; ') : 'nothing queued'}${stuck.length ? '; stuck on ' + stuck.map(t => short(t.question || t.title, 120)).join('; ') : ''}\n`;
+  }
   out += '\n## Open questions from the team\n';
   const qs = S.db.tasks.filter(t => t.status === 'blocked' && t.question && projects.some(p => p.id === t.projectId));
   out += qs.length ? qs.map(t => `- task ${t.id} (${name(t.agentId)}, ${S.project(t.projectId).name}): ${t.question}`).join('\n') : '- none';
@@ -447,20 +454,56 @@ function chiefSchedule() {
   const meeting = new Date(now); meeting.setHours(h, m, 0, 0);
   const study = new Date(meeting.getTime() - (s.studyMinutesBefore || 90) * 60000);
   s.chiefRuns = s.chiefRuns || {};
-  const queue = (key, title, detail) => {
+  const queue = (key, title, detail, extra) => {
     if (s.chiefRuns[key] === day) return;
     s.chiefRuns[key] = day;
     const hq = desk();
     teamReport(hq);
-    S.db.tasks.push(newTask(hq.id, 'chief', title, detail, 'schedule'));
+    S.db.tasks.push(Object.assign(newTask(hq.id, 'chief', title, detail, 'schedule'), extra || {}));
     S.event({ projectId: hq.id, agentId: 'chief', kind: 'start', text: 'Scheduled: ' + title });
     S.changed();
   };
   // Only today's slots, and never a missed one from hours ago (the PC may have been off).
   if (now >= study && now - study < 3 * 36e5) queue('study', `Study our games against the market (${day})`,
     'Read team-report.md and market-data.json in your folder. For every game in progress, open its folder and decide what update would help it most given what is trending now. Send each as an update idea: node <cli> pitch --kind update --project "<exact game name>" --title "..." --body "what to add, why now, evidence from the data". At most two per game. Then write study-notes.md with what you found and submit it for review.');
-  if (now >= meeting && now - meeting < 3 * 36e5) queue('meeting', `Morning meeting (${day})`,
-    'Read team-report.md and market-data.json in your folder, and any study-notes.md from this morning. 1) Answer every open question in the report: node <cli> answer --task <id> --text "your answer, based on the market data and the vault". 2) Pitch exactly three new game ideas with the pitch command: hook, core loop, why now (cite the data), and what could kill it. 3) Write meeting-notes.md: what the market did, what each game should do today, and your three ideas in one line each. Submit it for review.');
+  if (now >= meeting && now - meeting < 3 * 36e5) queue('meeting', `Morning meeting (${day})`, MEETING, { meeting: true });
+}
+const MEETING = `You chair the team's morning meeting. Read team-report.md and market-data.json in your folder, and study-notes.md if it is there. Speak for each teammate from the report; do not run them.
+1) Answer every open question in the report: node <cli> answer --task <id> --text "your answer, based on the market data and the vault".
+2) Pitch exactly three new game ideas with the pitch command: hook, core loop, why now (cite the data), and what could kill it.
+3) Write meeting.json in your folder, exactly this shape (plain JSON, no comments):
+{"summary": "two sentences: the state of the studio today",
+ "market": ["3-5 bullets: what moved in the market and why it matters to us"],
+ "games": [{"name": "exact game name from the report", "status": "one line", "today": "the single most useful thing to do today"}],
+ "standups": [{"agent": "agent id from the report", "did": "one line", "next": "one line", "blocker": "one line or empty"}],
+ "decisions": ["what the team decided, one line each"],
+ "actions": [{"agent": "agent id", "game": "exact game name, or empty for studio work", "title": "short task title", "detail": "what to do and how to check it"}],
+ "ideas": ["your three pitch titles"]}
+Give at most 6 actions, only ones worth paying for today. They are proposals: the owner approves them before anyone starts.
+4) Also write meeting-notes.md, the same meeting as readable notes, and submit it for review.`;
+// The owner presses "Start a meeting now": same meeting, outside the schedule.
+function meetingNow() {
+  if (mode() !== 'live') throw new Error('Meetings need live agents. Open Settings and follow the checklist.');
+  if (S.db.tasks.some(t => t.meeting && ['queued', 'running', 'checking'].includes(t.status))) throw new Error('A meeting is already on.');
+  const hq = desk(); teamReport(hq);
+  const t = Object.assign(newTask(hq.id, 'chief', `Meeting (${localDay()}, called by you)`, MEETING, 'owner'), { meeting: true });
+  S.db.tasks.push(t); S.event({ projectId: hq.id, agentId: 'chief', kind: 'start', text: 'Meeting called' }); S.changed();
+  return t;
+}
+// The Chief's meeting.json becomes a meeting record the app shows; anything malformed is dropped, never trusted.
+function saveMeeting(t, p) {
+  const f = path.join(S.projectDir(p), 'meeting.json');
+  let m; try { m = JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return; }
+  try { fs.renameSync(f, path.join(S.projectDir(p), `meeting-${localDay()}-${t.id}.json`)); } catch {}
+  const str = (x, n) => String(x == null ? '' : x).slice(0, n), arr = (x, n) => Array.isArray(x) ? x.slice(0, n) : [];
+  const ws = S.workspace(p.workspace), ids = new Set(ws.agents.map(a => a.id));
+  S.db.meetings = S.db.meetings || [];
+  S.db.meetings.push({ id: S.id('mt'), workspace: p.workspace, taskId: t.id, day: localDay(), ts: S.now(), summary: str(m.summary, 600),
+    market: arr(m.market, 6).map(x => str(x, 300)), decisions: arr(m.decisions, 10).map(x => str(x, 300)), ideas: arr(m.ideas, 5).map(x => str(x, 160)),
+    games: arr(m.games, 20).map(g => ({ name: str(g && g.name, 80), status: str(g && g.status, 240), today: str(g && g.today, 240) })),
+    standups: arr(m.standups, 20).filter(x => x && ids.has(x.agent)).map(x => ({ agent: x.agent, did: str(x.did, 240), next: str(x.next, 240), blocker: str(x.blocker, 240) })),
+    actions: arr(m.actions, 6).filter(x => x && ids.has(x.agent) && x.title).map(x => ({ agent: x.agent, game: str(x.game, 80), title: str(x.title, 140), detail: str(x.detail, 1500), state: 'proposed' })) });
+  if (S.db.meetings.length > 60) S.db.meetings.splice(0, S.db.meetings.length - 60);
 }
 
 // The conversation the Lead sees when it replies in chat.
@@ -547,4 +590,4 @@ function clearDemo() {
   return { removedTasks: removeIds.size, removedReviews: reviews, requeued, live };
 }
 
-module.exports = { desk, refreshGames, boot, stop, mode, newTask, ev, setStatus, liveAvailable, cliInfo, testAgents, clearDemo, running, cfReady, cfUsedUp, cfChat };
+module.exports = { meetingNow, desk, refreshGames, boot, stop, mode, newTask, ev, setStatus, liveAvailable, cliInfo, testAgents, clearDemo, running, cfReady, cfUsedUp, cfChat };

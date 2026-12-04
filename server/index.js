@@ -67,6 +67,7 @@ function publicState(wsId) {
     tasks: db.tasks.filter(t => pids.has(t.projectId)),
     reviews: db.reviews.filter(r => pids.has(r.projectId) && r.status !== 'withdrawn'),
     pitches: db.pitches.filter(p => p.workspace === wsId),
+    meetings: (db.meetings || []).filter(m => m.workspace === wsId).slice(-30),
     chats: (db.chats || []).filter(c => c.workspace === wsId).slice(-100),
     games: (db.games || []).filter(g => g.workspace === wsId),
     events: db.events.filter(e => !e.projectId || pids.has(e.projectId)).slice(-250),
@@ -331,6 +332,19 @@ async function api(req, res, url) {
     if (out.notes && R.mode() === 'live' && w.agents.some(a => a.id === 'librarian') && !S.db.tasks.some(t => t.sortInbox && ['queued', 'running'].includes(t.status)))
       S.db.tasks.push(Object.assign(R.newTask(R.desk(w.id).id, 'librarian', 'File the imported notes into the brain', `New notes are in ${path.join(V.VAULT_DIR, w.id, 'inbox')}. Move each one into the chapter folder under ${path.join(V.VAULT_DIR, w.id)} that it is about. If no chapter fits, create one (a folder named NN-topic with an index.md that links its notes). Make every note follow the vault format: line 1 "# Title" (unique), line 3 "> one-sentence summary", [[Title]] links to related notes. Merge duplicates, keep the owner's facts, invent nothing. When the inbox is empty, submit a short list of where each note went for review.`, 'owner'), { sortInbox: true }));
     S.changed(); return send(res, 200, out);
+  }
+  if (p === '/api/meeting/start' && m === 'POST') { try { R.meetingNow(); } catch (e) { return bad(res, e.message); } return send(res, 200, {}); }
+  if (p === '/api/meeting/action' && m === 'POST') { // the owner approves (or drops) an action item from a meeting
+    const mt = (S.db.meetings || []).find(x => x.id === body.meetingId); if (!mt) return bad(res, 'No such meeting', 404);
+    const list = body.index === 'all' ? mt.actions.filter(a => a.state === 'proposed') : [mt.actions[Number(body.index)]].filter(Boolean);
+    for (const a of list) {
+      if (a.state !== 'proposed') continue;
+      if (body.do === 'drop') { a.state = 'dropped'; continue; }
+      const pr = S.db.projects.find(x => x.workspace === mt.workspace && !x.desk && x.name.toLowerCase() === a.game.toLowerCase()) || R.desk(mt.workspace);
+      const t = R.newTask(pr.id, a.agent, a.title, a.detail, 'meeting'); S.db.tasks.push(t);
+      a.state = 'started'; a.taskId = t.id;
+    }
+    S.changed(); return send(res, 200, {});
   }
   if (p === '/api/starters') { // RoAutomation's starter games found on this PC
     const k = S.kitDir(); if (!k) return send(res, 200, []);

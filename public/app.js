@@ -5,6 +5,7 @@ const money = (n) => '$' + (Number(n) || 0).toFixed(2);
 const ago = (iso) => { const s = (Date.now() - new Date(iso)) / 1000; return s < 45 ? 'now' : s < 3600 ? Math.round(s / 60) + 'm' : s < 86400 ? Math.round(s / 3600) + 'h' : new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
 const ic = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICON = {
+  meeting: ic('<circle cx="12" cy="12" r="3"/><circle cx="12" cy="4" r="1.6"/><circle cx="12" cy="20" r="1.6"/><circle cx="4.5" cy="8" r="1.6"/><circle cx="19.5" cy="8" r="1.6"/><circle cx="4.5" cy="16" r="1.6"/><circle cx="19.5" cy="16" r="1.6"/>'),
   village: ic('<path d="M3 21h18M5 21v-8l4-3 4 3v8M13 21v-6l3-2 3 2v6"/><path d="M8 8l1-5 1 5M17 10l1-4 1 4"/>'),
   chat: ic('<path d="M4 5h16v11H9l-5 4z"/><path d="M8 10h8M8 13h5"/>'),
   library: ic('<rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="16" rx="1"/><path d="M17 5l3.5 1-3.5 14"/>'),
@@ -60,6 +61,7 @@ function renderShell() {
   const items = [
     ['home', 'Home', c.needs ? `<span class="count hot">${c.needs}</span>` : ''],
     ['village', 'Village', ''],
+    ['meeting', 'Meetings', ST.tasks.some(t => t.meeting && ['queued', 'running', 'checking'].includes(t.status)) ? '<span class="count live">on</span>' : ((ST.meetings || []).slice(-1)[0] || { actions: [] }).actions.some(x => x.state === 'proposed') ? '<span class="count hot">!</span>' : ''],
     ['chat', 'Lead chat', ST.tasks.some(t => t.chat && ['queued', 'running'].includes(t.status)) ? '<span class="count live">…</span>' : ''],
     ['team', 'Team', c.working.length ? `<span class="count live">${c.working.length}</span>` : ''],
     ['tasks', 'Tasks', ''],
@@ -72,7 +74,7 @@ function renderShell() {
     ['settings', 'Settings', ''],
   ];
   const link = ([id, label, badge]) => `<a href="#${id}" data-k="${id}" ${route === id ? 'aria-current="page"' : ''}><i class="chip">${ICON[id]}</i><span>${label}</span>${badge}</a>`;
-  $('#nav').innerHTML = `<div class="group">Workspace</div>` + items.slice(0, 8).map(link).join('') + `<div class="group">Knowledge</div>` + items.slice(8).map(link).join('');
+  $('#nav').innerHTML = `<div class="group">Workspace</div>` + items.slice(0, 9).map(link).join('') + `<div class="group">Knowledge</div>` + items.slice(9).map(link).join('');
   const main = ['home', 'chat', 'review', 'games', 'vault'];
   $('#tabbar').innerHTML = items.filter(i => main.includes(i[0])).map(link).join('') + `<a href="#" data-k="more" data-act="more"><i class="chip">${ICON.more}</i><span>More</span></a>`;
   const live = ST.mode === 'live';
@@ -386,7 +388,7 @@ async function showNote(id, rule) {
 function closeNote() { openNote = null; const r = $('#vreader'); if (r) r.innerHTML = ''; galaxy && galaxy.select(null); }
 
 /* ---------- render ---------- */
-const VIEWS = { chat: viewChat, library: viewLibrary, games: viewGames, home: viewHome, team: viewTeam, tasks: viewTasks, review: viewReview, projects: viewProjects, market: viewMarket, settings: viewSettings };
+const VIEWS = { meeting: viewMeeting, chat: viewChat, library: viewLibrary, games: viewGames, home: viewHome, team: viewTeam, tasks: viewTasks, review: viewReview, projects: viewProjects, market: viewMarket, settings: viewSettings };
 function render(force) {
   if (!ST) return;
   renderShell();
@@ -398,11 +400,11 @@ function render(force) {
     return;
   }
   if (route === 'village') {
-    setTop('Village', 'Every agent has a house. Working agents glow at their workbench; idle ones wander, and sleep after 8 pm. Click a house.');
+    setTop('Village', 'Every agent has a house. Working agents glow at their workbench; idle ones wander, and sleep after 8 pm. At meeting time the whole team gathers at the table in the square. Click a house.');
     v.classList.add('flush');
     if (!village) { v.innerHTML = '<canvas id="villageCanvas" width="960" height="540" aria-label="Pixel village of the team"></canvas><div id="vpanel"></div>'; v._html = null; village = Village($('#villageCanvas'), (id) => { villagePick = id; render(true); }); }
     const busy = {}; for (const t of ST.tasks) if (['running', 'checking'].includes(t.status)) busy[t.agentId] = t.title;
-    village.set(ws().agents, busy);
+    village.set(ws().agents, busy, ST.tasks.some(t => t.meeting && ['queued', 'running', 'checking'].includes(t.status)));
     const a = villagePick && ws().agents.find(x => x.id === villagePick);
     $('#vpanel').innerHTML = a ? `<div class="row">${avatar(a)}<b class="grow">${esc(a.name)}</b><button class="btn small ghost" data-act="vclose">Close</button></div><p class="dim">${esc(a.role)}</p><p>${busy[a.id] ? 'Working on: <b>' + esc(busy[a.id]) + '</b>' : 'Free right now.'}</p><button class="btn small primary" data-act="newTask" data-agent="${a.id}">Give a task</button>` : '';
     $('#vpanel').hidden = !a;
@@ -449,6 +451,35 @@ function addPics(files) {
     if (f.size > 10e6) return toast('Pictures must be under 10 MB', true);
     const r = new FileReader(); r.onload = () => { pendingPics.push(r.result); render(true); }; r.readAsDataURL(f);
   });
+}
+
+/* ---------- Meetings: the Chief's daily meeting with the whole team ---------- */
+let meetingPick = null;
+function viewMeeting() {
+  const list = (ST.meetings || []).slice().reverse(), on = ST.tasks.find(t => t.meeting && ['queued', 'running', 'checking'].includes(t.status));
+  const m = list.find(x => x.id === meetingPick) || list[0], s = ST.settings;
+  setTop('Meetings', `The Chief runs a meeting with the whole team every day at ${esc(s.meetingAt || '08:30')}${s.chiefEnabled === false ? ' (switched off in Settings)' : ''}. It reads the market and every game, answers the team's questions and proposes today's work. Nothing starts until you approve it.`,
+    `<button class="btn primary" data-act="meetNow" ${on ? 'disabled' : ''}>${on ? 'Meeting in progress&hellip;' : 'Start a meeting now'}</button>`);
+  if (!m) return `${on ? '<div class="card meet-live"><div class="body"><b>The meeting is on.</b> The team is gathering in the village square. The minutes appear here when the Chief is done.</div></div>' : ''}
+    <div class="card"><div class="empty"><b>No meetings yet</b>The first one runs at ${esc(s.meetingAt || '08:30')} once agents are live, or press <b>Start a meeting now</b>. Each meeting costs one Chief run (usually a few cents).</div></div>`;
+  const pend = m.actions.filter(a => a.state === 'proposed').length;
+  const li = (arr) => arr.length ? `<ul class="meet-list">${arr.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="dim">Nothing.</p>';
+  return `${on ? '<div class="card meet-live"><div class="body"><b>A new meeting is on.</b> The team is in the village square; new minutes appear here soon.</div></div>' : ''}
+  <div class="meet-head card"><div class="body"><div class="row wrap"><div class="grow"><div class="faint">${esc(m.day)} · ${ago(m.ts)} ago</div><h2>Morning meeting</h2></div>
+    ${list.length > 1 ? `<label class="dim">Earlier meetings <select data-act-change="meetPick">${list.map(x => `<option value="${x.id}" ${x.id === m.id ? 'selected' : ''}>${esc(x.day)}</option>`).join('')}</select></label>` : ''}</div>
+    <p class="meet-sum">${esc(m.summary)}</p>
+    <div class="meet-circle">${[agent('chief'), ...m.standups.map(x => agent(x.agent))].slice(0, 16).map((a, i) => `<span style="--i:${i}" title="${esc(a.name)}">${avatar(a)}</span>`).join('')}</div></div></div>
+  <div class="meet-grid">
+    <div class="card"><header><h2>Action items</h2>${pend ? `<button class="btn small primary" data-act="meetAct" data-id="${m.id}" data-i="all">Approve all ${pend}</button>` : ''}</header><div class="body">
+      ${m.actions.length ? m.actions.map((a, i) => `<div class="meet-act ${a.state}"><div class="row">${avatar(agent(a.agent))}<div class="grow"><b>${esc(a.title)}</b><div class="dim">${esc(agent(a.agent).name)}${a.game ? ' · ' + esc(a.game) : ' · studio'}</div></div>
+        ${a.state === 'proposed' ? `<button class="btn small primary" data-act="meetAct" data-id="${m.id}" data-i="${i}">Approve</button><button class="btn small ghost" data-act="meetAct" data-do="drop" data-id="${m.id}" data-i="${i}">Drop</button>` : `<span class="pill">${a.state === 'started' ? 'Started' : 'Dropped'}</span>`}</div>
+        <p class="dim">${esc(a.detail)}</p></div>`).join('') : '<p class="dim">No work proposed.</p>'}</div></div>
+    <div class="card"><header><h2>Market</h2></header><div class="body">${li(m.market)}</div></div>
+    <div class="card"><header><h2>Our games</h2></header><div class="body">${m.games.length ? m.games.map(g => `<div class="meet-game"><b>${esc(g.name)}</b><div class="dim">${esc(g.status)}</div><div>Today: ${esc(g.today)}</div></div>`).join('') : '<p class="dim">No games in progress.</p>'}</div></div>
+    <div class="card"><header><h2>Decisions</h2></header><div class="body">${li(m.decisions)}${m.ideas.length ? `<h3>New game ideas</h3>${li(m.ideas)}<a class="btn small" href="#projects">See them in Ideas</a>` : ''}</div></div>
+  </div>
+  <div class="card"><header><h2>Stand-up</h2><span class="count">${m.standups.length}</span></header><div class="meet-standups">${m.standups.map(x => `<div class="meet-su"><div class="row">${avatar(agent(x.agent))}<b>${esc(agent(x.agent).name)}</b></div>
+    <div><span class="faint">Did</span> ${esc(x.did || '-')}</div><div><span class="faint">Next</span> ${esc(x.next || '-')}</div>${x.blocker ? `<div class="meet-block"><span class="faint">Stuck</span> ${esc(x.blocker)}</div>` : ''}</div>`).join('')}</div></div>`;
 }
 
 /* ---------- Library: drop files and folders, they sort themselves ---------- */
@@ -624,6 +655,8 @@ document.addEventListener('click', (e) => {
   else if (a === 'openReview') { e.preventDefault(); act(() => openReview(id)); }
   else if (a === 'rtab') { reviewTab = id; render(true); }
   else if (a === 'msort') { marketSort = id; render(true); }
+  else if (a === 'meetNow') act(async () => { await api('/api/meeting/start', {}); toast('Meeting called. The team is heading to the village square.'); await load(); render(true); });
+  else if (a === 'meetAct') act(async () => { await api('/api/meeting/action', { meetingId: id, index: el.dataset.i, do: el.dataset.do }); toast(el.dataset.do === 'drop' ? 'Dropped' : 'Started'); await load(); render(true); });
   else if (a === 'useStarter') act(async () => { await api('/api/starters/start', { ws: ws().id, id }); toast('The Lead is starting your new game'); await load(); location.hash = '#projects'; });
   else if (a === 'marketRefresh') { marketData = null; marketErr = ''; render(true); loadMarket(true); }
   else if (a === 'pause') act(() => api('/api/projects/' + id, { paused: !proj(id).paused }));
@@ -687,6 +720,7 @@ document.addEventListener('change', (e) => {
   const gm = e.target.closest('[data-act-change=gameRobux], [data-act-change=gameProject]');
   if (gm) return act(async () => { await api('/api/games/' + gm.dataset.id, gm.dataset.actChange === 'gameRobux' ? { robux: gm.value } : { projectId: gm.value }); await load(); toast('Saved'); });
   const el = e.target.closest('[data-act-change]'); if (!el) return;
+  if (el.dataset.actChange === 'meetPick') { meetingPick = el.value; render(true); return; }
   const body = { ws: wsId, agentId: el.dataset.agent };
   if (el.dataset.actChange === 'agentModel') body.model = el.value; else body.freeFirst = el.checked;
   act(async () => { await api('/api/agents/brain', body); toast('Saved'); el.blur(); });

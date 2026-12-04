@@ -19,7 +19,7 @@ const config = JSON.parse(fs.readFileSync(path.join(ROOT, 'config', 'workspaces.
 
 const blank = () => ({
   settings: { mode: 'auto', chiefEnabled: true, meetingAt: '08:30', studyMinutesBefore: 90, chiefBudgetUsd: 5, maxParallel: 3, model: '', nightlyCapUsd: 25, agentModels: {}, agentFreeFirst: {}, cfAccountId: '', cfModel: '@cf/zai-org/glm-4.7-flash', cfBaseUrl: '', token: crypto.randomBytes(18).toString('hex') },
-  projects: [], tasks: [], reviews: [], events: [], pitches: [], spendLog: [], chats: [], games: [],
+  projects: [], tasks: [], reviews: [], events: [], pitches: [], spendLog: [], chats: [], games: [], meetings: [],
 });
 
 fs.mkdirSync(PROJECTS_DIR, { recursive: true });

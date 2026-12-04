@@ -6,7 +6,7 @@
   window.Village = function (canvas, onPick) {
     const ctx = canvas.getContext('2d');
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let agents = [], working = {}, raf = 0, dead = false, t0 = performance.now(), hover = null;
+    let agents = [], working = {}, meeting = false, raf = 0, dead = false, t0 = performance.now(), hover = null;
     const rnd = (s) => { let x = 7; for (const c of s) x = (x * 31 + c.charCodeAt(0)) | 0; return () => { x = (x * 1664525 + 1013904223) | 0; return ((x >>> 0) % 1000) / 1000; }; };
     const r = rnd('forest');
     const trees = Array.from({ length: 70 }, () => ({ x: Math.floor(r() * W), y: Math.floor(12 + r() * (H - 12)), s: 0.7 + r() * 0.6 }));
@@ -23,9 +23,23 @@
         return Object.assign({ x: hx + 10, y: hy + 12, tx: hx + 10, ty: hy + 12, wait: 0 }, old || {}, a, { hx, hy, big: a.isLead || a.id === 'chief' });
       });
     }
-    function set(list, work) {
+    function set(list, work, meet) {
       agents = layout(list);
       working = work || {};
+      meeting = !!meet;
+    }
+    const SQ = { x: W / 2, y: H / 2 + 2 }; // the meeting square where the paths cross
+    function square(night) {
+      px(SQ.x - 22, SQ.y - 13, 44, 26, night ? '#4a4030' : '#d9c48f'); // paved square
+      px(SQ.x - 10, SQ.y - 5, 20, 10, '#0004');
+      px(SQ.x - 9, SQ.y - 6, 18, 9, '#8a5a3c'); px(SQ.x - 9, SQ.y - 6, 18, 2, '#a8754f'); // round-ish table
+      px(SQ.x - 13, SQ.y - 20, 1, 8, '#6b4428'); px(SQ.x - 17, SQ.y - 23, 9, 4, '#e9d7b5'); // sign
+      if (meeting) { const f = Math.floor((performance.now() - t0) / 300) % 2; px(SQ.x - 1, SQ.y - 9, 2, 2, f ? '#ffd166' : '#ff9f6b'); } // the candle is lit
+    }
+    function seat(a, i, n) { // a place around the table; the Chief at the head
+      if (a.id === 'chief') return [SQ.x, SQ.y - 12];
+      const ang = Math.PI * (0.15 + 1.7 * i / Math.max(1, n - 1)) + Math.PI / 2;
+      return [SQ.x + Math.cos(ang) * 21, SQ.y + 2 + Math.sin(ang) * 11];
     }
     // trees stay out of the way of houses
     const clear = (x, y) => !agents.some(a => Math.abs(a.hx - x) < 16 && Math.abs(a.hy - y) < 16);
@@ -57,11 +71,19 @@
       px(0, 0, W, H, night ? '#1d3a2a' : '#4fae5a');
       for (const f of flowers) px(f.x, f.y, 1, 1, night ? '#2c5a3c' : f.c);
       px(W / 2 - 40, H / 2 - 4, 80, 8, night ? '#4a4030' : '#d9c48f'); px(W / 2 - 4, 20, 8, H - 30, night ? '#4a4030' : '#d9c48f'); // paths
+      square(night);
       const sorted = [...trees.filter(t => clear(t.x, t.y)).map(t => ({ t })), ...agents.map(a => ({ a }))].sort((p, q) => (p.t ? p.t.y : p.a.y) - (q.t ? q.t.y : q.a.y));
       for (const o of sorted) {
         if (o.t) { const { x, y, s } = o.t; px(x, y, 2, 3, '#6b4428'); px(x - 3 * s, y - 4 * s, 8 * s, 5 * s, night ? '#143024' : '#2f8a45'); px(x - 2 * s, y - 7 * s, 6 * s, 4 * s, night ? '#18392b' : '#3fa356'); continue; }
         const a = o.a, busy = working[a.id];
         house(a, night);
+        if (meeting) { // everyone walks to the square and sits round the table
+          const others = agents.filter(x => x.id !== 'chief'), [tx, ty] = seat(a, others.indexOf(a), others.length);
+          const d = Math.hypot(tx - a.x, ty - a.y);
+          if (d > 0.6 && !still) { a.x += (tx - a.x) / d * Math.min(d, 0.6); a.y += (ty - a.y) / d * Math.min(d, 0.6); } else { a.x = tx; a.y = ty; }
+          person(a, 0);
+          continue;
+        }
         if (busy) { // at the workbench beside the house, with a glow
           a.x += (a.hx + 12 - a.x) * 0.1; a.y += (a.hy + 10 - a.y) * 0.1;
           px(a.hx + 9, a.hy + 13, 7, 2, '#8a5a3c');
@@ -77,6 +99,11 @@
         }
       }
       if (night) { ctx.fillStyle = '#0a1030'; ctx.globalAlpha = 0.35; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
+      if (meeting) { // who is talking: the Chief, then each teammate in turn
+        const speakers = agents.filter(a => Math.hypot(a.x - SQ.x, a.y - SQ.y) < 30), k = Math.floor((performance.now() - t0) / 1800) % Math.max(1, speakers.length);
+        const sp = speakers.find(a => a.id === 'chief' && k === 0) || speakers[k];
+        if (sp) { ctx.font = '5px monospace'; ctx.textAlign = 'center'; px(sp.x - 9, sp.y - 16, 18, 8, '#fff'); px(sp.x - 1, sp.y - 8, 2, 2, '#fff'); ctx.fillStyle = '#222'; ctx.fillText('· · ·', sp.x, sp.y - 10); }
+      }
       // name tags, drawn last so they are always readable
       ctx.font = '5px monospace'; ctx.textAlign = 'center';
       for (const a of agents) {
@@ -85,6 +112,7 @@
         px(a.hx - lw / 2, a.hy + (a.big ? 14 : 12) + 2, lw, 7, hover === a ? '#fff' : '#000a');
         ctx.fillStyle = hover === a ? '#000' : '#fff'; ctx.fillText(label, a.hx, a.hy + (a.big ? 14 : 12) + 7);
       }
+      if (meeting) { px(SQ.x - 17, SQ.y + 15, 34, 7, '#b8452e'); ctx.fillStyle = '#fff'; ctx.fillText('MEETING', SQ.x, SQ.y + 20); } // on top of everything
     }
     const pos = (e) => { const b = canvas.getBoundingClientRect(); return [(e.clientX - b.left) / b.width * W, (e.clientY - b.top) / b.height * H]; };
     const pick = (e) => { const [x, y] = pos(e); return agents.find(a => Math.abs(a.hx - x) < 11 && y > a.hy - 10 && y < a.hy + 22) || agents.find(a => Math.hypot(a.x - x, a.y - y) < 6); };
