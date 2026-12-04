@@ -24,13 +24,13 @@
 13. Send `published: false` (scope `universe-places:write`) to upload a saved version for review without making it live. Why: the owner can open and test exactly what CI built before anyone plays it.
 14. Poll the returned operation until `done` is true and read `revisionId` and `isPublished`. Why: the first response only means the upload was accepted, not that it finished.
 15. Publish from Studio instead when the place contains EditableImage, EditableMesh, PartOperation, SurfaceAppearance or BaseWrap changes. Why: the place publishing API does not update those instance types.
-16. Restart servers after an API publish with `POST /cloud/v2/universes/{universeId}:restartServers` (scope `universe:write`). Why: it works like the dashboard's restart for updates and does nothing if nothing changed.
+16. Restart servers after an API publish with `POST /cloud/v2/universes/{universeId}:restartServers` (scope `universe:write`). Why: an API publish alone leaves players on old servers running the old version.
 17. Run headless checks with Luau Execution tasks against a specific place version: up to 5 minutes per task, 10 unfinished tasks per place, 5 task creations per minute per key owner. Why: CI can test the exact build it will publish within those limits.
 18. Do not use Luau Execution for gameplay tests: physics does not run, server and local scripts do not start, and data model changes are not kept. Why: it checks logic and data shapes; require your modules from the task script.
 19. Treat data store access from Luau Execution tasks or Open Cloud as live data access that needs the owner's go-ahead. Why: both reach the real player data, not a sandbox.
 20. Send live announcements and event triggers with `:publishMessage` (scope `universe-messaging-service:publish`), keeping messages under 1 KiB and topics under 80 characters. Why: those are hard limits, and rate limits are shared with in-game MessagingService.
 21. Pre-code every action a message can trigger and validate the payload in the server's subscriber. Why: topics can only be defined in Studio, and anything with the key can publish to them.
-22. Use the data store APIs for support tools (fix an inventory, issue a refund) and always read before writing, with entries handled as JSON. Why: Open Cloud data store writes overwrite the whole value and need your own serialisation.
+22. Use the data store APIs for support tools (fix an inventory, issue a refund) and always read before writing, with entries handled as JSON. Why: a set replaces the stored entry, and your code must serialise and parse the JSON itself.
 
 ## Checklist
 - [ ] Each key has one purpose, minimum scopes and experience restriction.
@@ -89,7 +89,6 @@ end)
 - https://create.roblox.com/docs/cloud/open-cloud — API key and OAuth versus legacy cookie APIs, HttpService subset
 - https://create.roblox.com/docs/cloud/guides/usage-place-publishing — endpoint, scopes, published flag, operations polling, user-owned key, unsupported instance types
 - https://create.roblox.com/docs/cloud/reference/Universe — restartServers and publishMessage endpoints
-- https://devforum.roblox.com/t/open-cloud-universes-api-beta/2865540?page=2 — restart endpoint matches dashboard restart and skips when nothing changed (seen in search summary)
 - https://create.roblox.com/docs/cloud/reference/features/luau-execution.md — 5-minute limit, 10 tasks per place, rate limits, no physics, scripts do not auto-run, changes not persisted, data stores reachable
 - https://create.roblox.com/docs/cloud/guides/usage-messaging — publishMessage scope, 1 KiB and 80-character limits, shared rate limits, topics defined in Studio
 - https://create.roblox.com/docs/cloud/guides/data-stores — data store scopes, JSON handling, support-tool use cases
