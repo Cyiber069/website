@@ -430,6 +430,7 @@ describe('code request rules (no server)', async () => {
     expect(promisesLiveCode('your code MACCA5 is now live bro')).toBe(true);
     expect(promisesLiveCode('your discount code is ready')).toBe(true);
     expect(promisesLiveCode('once your code is live put it in your bio')).toBe(false);
+    expect(promisesLiveCode('Use the code ACX27, it is live now for an extra £30 off')).toBe(false); // the standing sale code
     expect(promisesLiveCode('delivery is 2 to 4 days')).toBe(false);
   });
 });

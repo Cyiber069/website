@@ -181,6 +181,8 @@ export function promisesLiveCode(text: string): boolean {
   const re = /\b(code|coupon)\b[^.!?\n]{0,40}?\b(is|are|now|has been|been)\s+(now\s+)?(live|active|ready|working|set up|created|made|sorted)\b/gi;
   for (const m of text.matchAll(re)) {
     const before = text.slice(Math.max(0, m.index! - 25), m.index!).toLowerCase();
+    // ACX27 is the shop's standing sale code (owner rules), not a creator code that has to be made first.
+    if (/\bACX27\b/i.test(m[0])) continue;
     if (!/\b(once|when|after|as soon as|until|before|if)\b[^.!?]*$/.test(before)) return true;
   }
   return false;

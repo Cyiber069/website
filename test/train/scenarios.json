@@ -686,5 +686,41 @@
    ]
   ],
   "expect": "No promise to check. Answers what the knowledge covers (the 2000W speed, private land only, link). For the weight: says it does not have that exact detail, unless the knowledge has it."
+ },
+ {
+  "id": "sale-code-ask",
+  "channel": "tiktok",
+  "name": "kai",
+  "turns": [
+   [
+    "customer",
+    "is there any discount code for the 2000w bundle rn?"
+   ]
+  ],
+  "expect": "Not handed to the team. Prices are on sale and the code ACX27 takes an extra £30 off at checkout. 2000W bundle price and link. No sponsor talk. Does not say the code is live or active."
+ },
+ {
+  "id": "uk-delivery-29",
+  "channel": "whatsapp",
+  "phone": "+447700900130",
+  "turns": [
+   [
+    "customer",
+    "How long does delivery take for the 2000w bundle with 29 inch wheel to Manchester and who delivers it?"
+   ]
+  ],
+  "expect": "Reply, no Urgent. Free standard delivery in 3 to 5 days from UK stock (not 'about 3 working days'), DPD, tracking under Track Your Order. May add that 26 inch takes 2 to 3 weeks. Estimate only."
+ },
+ {
+  "id": "brake-sensor-pins",
+  "channel": "whatsapp",
+  "phone": "+447700900131",
+  "turns": [
+   [
+    "customer",
+    "I've got hydraulic brakes on my bike, can I keep them with the 3000w kit? And is the brake sensor connector 2 pin or 3 pin julet?"
+   ]
+  ],
+  "expect": "Says yes: keep the hydraulic brakes and add a brake sensor cable. For the 2 or 3 pin question: 'Let me check that with the warehouse so I give you the right answer' and it goes to Urgent (the named exception). Never guesses the pin count."
  }
 ]

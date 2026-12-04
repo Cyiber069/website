@@ -38,3 +38,10 @@ Merge A and B when both report, run all checks, push, send extension 0.4.0 zip. 
 - Owner rules v14: Christmas sale (site prices are the sale prices, around £45 off, ACX27 another £30 so around £75), small questions rule.
 - Open with the owner: does "double text" mean two messages or one, should the agent say it is an AI up front or only when asked, may it offer ACX27 to everyone during the sale.
 - Known: two `chooseProvider` tests in `test/unit/brain.test.ts` fail between 22:00 and 24:00 UK time (they do not pin the clock for the last 2 hours rule). Not a product bug.
+
+## 2026-12-05
+
+- Owner rules v15 (the owner's list of nine): UK stock (2000W and 3000W on 27.5 or 29) is free standard in 3 to 5 days, DPD, Track Your Order; express upgrade is a £60 product; custom orders for paid upgrades go to the team; weekdays only for fixes and order problems, weekend orders process from Tuesday; own hydraulic brakes plus a brake sensor cable is fine; Down Hill Forks dropout 135mm.
+- ACX27 is now the Christmas sale code: an extra £30 off kits and bundles, given to anyone who asks about the sale, a discount or the price (the owner's point 4 replaced the "only if they cannot afford it" rule). `promisesLiveCode` lets ACX27 through.
+- Four specs keep the warehouse line and still open an Urgent item (the owner's point 6): throttle pin wiring, 3000W controller plug, brake sensor 2 or 3 pin Julet, regen braking.
+- Open with the owner: Ireland standard delivery time (his list said "was 2 to 3 weeks" with no new number, the rule still says 2 to 3 weeks); ACX27 in Shopify works on every product with no minimum spend; Down Hill Forks 135mm dropout looks unusual for a fork.
