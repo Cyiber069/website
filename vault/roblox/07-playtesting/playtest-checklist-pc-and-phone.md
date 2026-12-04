@@ -1,70 +1,58 @@
 # Playtest Checklist For PC And Phone
 
-> Run this list on a desktop size and a small phone preset before every hand-off, and record a pass, fail or not-tested for each line.
+> Run this fixed list on a desktop window and a small phone layout before every hand-off, and record pass, fail or not-tested for each line.
 
-## How to run it
+## When to use
+- Before handing off any feature, fix or content update.
+- Before publishing a new place version.
+- After a change to input, UI, data or monetization code, even a small one.
 
-Use a fresh profile first, then an existing one. Use the modes described in [[Studio Test Modes]]. Why both devices every time: fixes for one input method regularly break the other.
+## Rules
+1. Run the whole list twice: once with a fresh profile and once with an existing profile from the previous version. Why: onboarding bugs hide behind saved progress and migration bugs hide behind empty data.
+2. Run it on a desktop window and on a small phone layout every time, not only the device the change was "for". Why: fixes for one input method regularly break the other.
+3. Time from join to control of the character and from control to first reward; the first reward should land inside 30 seconds. Why: this is the onboarding target in [[First Reward Inside Thirty Seconds]].
+4. Confirm one clear objective is on screen at every moment in the first five minutes and no purchase prompt appears before the first upgrade. Why: early prompts read as pushy and kill first-session trust.
+5. On phone, complete every action with touch alone and confirm no game button sits under the thumbstick, jump button or top bar. Why: a feature that needs a key does not exist for most of the audience; see [[Touch Controls And Thumb Zones]].
+6. On PC, complete every action with mouse and keyboard and check that key hints appear only for keyboard users. Why: showing "Press E" to a phone player is a dead instruction.
+7. If gamepad is supported, open, navigate and close every menu with the stick and A/B only. Why: a menu that cannot be closed by controller traps console players.
+8. Check text legibility and clipping at the small phone size, using the longest currency value the economy can produce. Why: "1.25Qd" fits where "1,250,000,000,000,000" does not, and late-game numbers break HUDs.
+9. Earn, spend, upgrade and rebirth once each and compare totals with the config values. Why: display and server values drift apart when formatting or multipliers are applied in two places.
+10. Tap buy and claim buttons rapidly about 10 times and confirm only the intended number of grants. Why: double-grant bugs are the most common free-currency exploit; see [[Rate Limiting Client Requests]].
+11. Leave and rejoin, then stop the server with a player inside, and confirm progress is intact both times. Why: these are the two save paths players hit every day.
+12. With 2 clients, confirm each sees the other correctly and a late joiner sees the current world state. Why: most replication bugs need a second player to appear.
+13. Buy each pass and product in Studio's simulated purchase flow and confirm a pass bought mid-session applies without rejoining. Why: players who pay and see nothing ask for refunds and leave bad ratings.
+14. Walk and teleport across the whole map with Output open and the busiest area loaded, and watch frame rate and memory against the budget. Why: missing-instance errors and frame drops show up at edges and hubs; see [[Part Count And Performance Budgets]].
+15. Record any failure with numbered reproduction steps in the format from [[Pre-Launch QA Gate]]. Why: "shop broken" cannot be fixed; "step 3 fails" can.
 
-## First-time flow
+## Checklist
+- [ ] Every rule above has a recorded result for both desktop and small phone.
+- [ ] Fresh-profile and existing-profile runs were both done.
+- [ ] Join-to-control and control-to-first-reward times are recorded.
+- [ ] Rapid-tap test produced no extra grants.
+- [ ] Rejoin and server-stop saves both kept progress.
+- [ ] Two-client and late-join checks passed.
+- [ ] Every failure has numbered repro steps.
+- [ ] The report names device presets and test modes, and says what was not tried on a real phone.
 
-- Control is given quickly after join; time noted.
-- First reward arrives within thirty seconds without instructions; see [[First Reward Inside Thirty Seconds]].
-- One objective is visible at every moment in the first five minutes.
-- No pop-up or purchase prompt appears before the first upgrade.
+## Examples
+Result table to paste into a hand-off:
 
-## Input
+| Check | Desktop | Small phone | Notes |
+| --- | --- | --- | --- |
+| First reward under 30 s | Pass (14 s) | Pass (19 s) | Phone slower: walk to node |
+| Touch-only actions | n/a | Fail | Rebirth needs R key; repro in bug list |
+| Rapid tap x10 on Claim | Pass | Pass | 1 grant each |
+| Server stop with player inside | Pass | Pass | |
+| Gamepad menus | Not tested | Not tested | No gamepad support planned |
 
-- Phone: every action is possible with touch alone; no keyboard-only feature.
-- Phone: no game button sits under the thumbstick area, jump button or top bar; see [[Mobile-First HUD Zones]].
-- PC: every action is possible with mouse and keyboard; key hints are shown only for keyboard users.
-- Gamepad, if supported: menus are navigable and closable.
-- Prompts show the right input icon on each device.
+## Related
+- [[Studio Test Modes]]
+- [[Watching New Players Play]]
+- [[Pre-Launch QA Gate]]
+- [[Mobile-First HUD Zones]]
+- [[Testing On Real Low-End Devices]]
 
-## Interface
-
-- Text is legible on the small phone preset; nothing clipped or overlapping.
-- The longest currency value fits its label.
-- Every panel opens, closes and scrolls by touch.
-- Rotating or resizing the window does not break layout.
-
-## Core loop and economy
-
-- Earn, spend and upgrade all work, and totals match expectations from config.
-- Unaffordable purchases are refused by the server, not just greyed out.
-- Rebirth resets what it should and keeps what it should.
-- Rapid tapping does not grant extra rewards; see [[Rate Limiting Client Requests]].
-
-## Data
-
-- Leave and rejoin: progress is intact.
-- Stop the server with a player inside: progress is intact.
-- A profile saved by the previous version loads without errors.
-
-## Multiplayer
-
-- Two clients: each sees the other correctly; neither can change the other's data.
-- A late joiner sees the correct world state.
-
-## Purchases
-
-- Each pass and product can be bought in test mode and is granted once.
-- A pass bought mid-session applies immediately.
-- Restricted paid random items are hidden when the policy flag is forced on.
-
-## Performance
-
-- Frame rate and memory in the busiest area are within the budget from [[Part Count And Performance Budgets]].
-- No error or repeating warning appears in the server or client Output.
-- Walking and teleporting across the map causes no missing-instance errors.
-
-## Reporting
-
-List failures with steps to reproduce. Mark anything not tested on a real phone as such. Why: the next person needs to know what is verified and what is assumed.
-
-## Check before you hand off
-
-- Every line above has a recorded result for both device sizes.
-- All failures are fixed or listed with reproduction steps.
-- The report names the device presets and test modes used.
-- Fresh-profile and existing-profile runs were both done.
+## Sources
+- https://create.roblox.com/docs/studio/testing-modes — modes and simulators used to run the checklist
+- https://create.roblox.com/docs/performance-optimization/test-on-hardware — touch, text and input-switch checks on devices
+- https://create.roblox.com/docs/production/publishing/adaptive-design — every action on touch, gamepad and keyboard; prompts matching active input

@@ -1,33 +1,20 @@
 # 05 World and Maps
 
-> This chapter covers laying out a map players can navigate without help, streaming it efficiently, staying inside performance budgets and lighting it so gameplay is readable.
+> How to choose a visual style, lay out hubs, zones and plots, build them fast from kits, light them readably and keep them streaming smoothly on low-end phones.
 
-## Why this chapter exists
+## Pages
+- [[Map Layout And Wayfinding]]: hub-and-spoke layouts, zone order, gates, landmarks, travel time and fall recovery.
+- [[Lobby And Spawn Hubs]]: persistent hubs versus round lobbies, service rings, spawn safety and hub traffic.
+- [[Tycoon Plots And Player Bases]]: plot assignment, plot-relative saving, purchase buttons, droppers, placement and base defence.
+- [[Art Style And Material Palettes]]: picking one style, palettes, shape language, materials and MaterialVariants.
+- [[Terrain Versus Parts And Modular Kits]]: when to use terrain, when to use parts or meshes, and building fast with snapping kits and packages.
+- [[Lighting And Readability]]: LightingStyle, sky, atmosphere, post-processing and keeping interactables readable.
+- [[Part Count And Performance Budgets]]: setting and holding a frame-time and memory budget measured on a phone.
+- [[StreamingEnabled Setup]]: streaming settings, model streaming modes and client code that tolerates missing instances.
 
-The world is where the loop physically happens. A map that confuses players slows their first reward; a map that is too heavy will not run acceptably on the phones much of the audience uses, and a player with a stuttering frame rate leaves regardless of how good the design is. World building is therefore a retention task and a performance task at the same time, and the performance half has to be considered from the first part placed, not at the end.
-
-## Notes in this chapter
-
-- [[Map Layout And Wayfinding]] covers hub-and-spoke layouts, landmarks, zone gating and travel time.
-- [[StreamingEnabled Setup]] explains instance streaming, what it changes for client scripts, and how to keep important models reliably present.
-- [[Part Count And Performance Budgets]] sets out what costs frame time and memory and how to set and hold a budget measured on a phone.
-- [[Lighting And Readability]] covers contrast, colour coding of interactables, time of day and post-processing restraint.
-
-## How to use it
-
-1. Block out the map with plain parts and walk it on phone emulation before detailing anything.
-2. Turn streaming on at the start so scripts are written for it.
-3. Set a budget, then detail zone by zone, measuring as you go.
-4. Light last, checking that interactables still stand out.
-
-## Related chapters
-
-- Spawn composition is in [[Spawn Area And First View]].
-- Zones are goals on the [[First Session Goal Ladder]].
-- Device verification is in [[Playtest Checklist For PC And Phone]].
-
-## Principles
-
-- The player should always know where they are and where the next goal is.
-- Cost is paid by the weakest device in your audience.
-- Beauty that hides the gameplay is a defect.
+## Read this first if
+- You are blocking out a new map: start with [[Map Layout And Wayfinding]], then [[Lobby And Spawn Hubs]].
+- You are building a tycoon or base game: open [[Tycoon Plots And Player Bases]].
+- You are about to place the first detailed asset: settle [[Art Style And Material Palettes]] and [[Terrain Versus Parts And Modular Kits]] first.
+- The game stutters or crashes on phones: go to [[Part Count And Performance Budgets]] and [[StreamingEnabled Setup]].
+- Players cannot see what to click or where to go: check [[Lighting And Readability]].

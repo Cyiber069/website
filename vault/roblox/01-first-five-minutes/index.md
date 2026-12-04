@@ -1,33 +1,20 @@
 # 01 First Five Minutes
 
-> This chapter covers what a brand-new player sees, does and earns between joining and the five-minute mark, where most players decide to stay or leave.
+> What a brand-new or returning player sees, does and earns between joining and the five-minute mark, where most players decide to stay or leave.
 
-## Why this chapter exists
+## Pages
+- [[First Reward Inside Thirty Seconds]]: the time budget from control to first payoff and how to stage the opening to hit it.
+- [[Spawn Area And First View]]: spawn placement, the first camera frame, plot assignment and fast loading.
+- [[Tutorial-Less Onboarding]]: teaching through layout, one-line goals, contextual tutorials and timed hints.
+- [[Guidance Arrows Beams And Highlights]]: building cheap, phone-readable pointers with Beam, Highlight and bouncing arrows.
+- [[First Session Goal Ladder]]: seconds, minutes and next-visit goals that carry a player through the first session.
+- [[First Purchase Moment]]: timing and wording of the first soft-currency purchase and the first Robux offer, within policy.
+- [[Returning Players And Friend Joins]]: routing returning players and invited friends, join data, invites and notifications.
+- [[First Minute Retention And Failure Points]]: funnel logging, real D1 benchmarks and removing early failure states.
 
-A new player arrives with no investment. They tapped a thumbnail, and another experience is one tap away. The opening minutes therefore have one job: let the player perform the core action, feel rewarded, and see something worth working toward, before their patience runs out. Nothing in this chapter requires extra content; it is about ordering and staging what the game already has.
-
-## Notes in this chapter
-
-- [[First Reward Inside Thirty Seconds]] sets the time budget from join to first payoff and shows how to hit it.
-- [[Tutorial-Less Onboarding]] explains how to teach through level layout, prompts and one-step goals instead of text walls.
-- [[Spawn Area And First View]] covers where the player appears, what the camera frames, and how to load fast.
-- [[First Session Goal Ladder]] describes the chain of short, medium and long goals that carries a player through the first session.
-
-## How to use it
-
-1. Write the opening as a timeline: second 0, 10, 30, 60, 180, 300. For each mark, write what the player is doing and what they just received.
-2. Build the first thirty seconds first and test it on phone emulation.
-3. Instrument each step as a funnel so drop-off can be seen after launch; see [[Launch Metrics To Measure]].
-
-## Related chapters
-
-- The action being taught comes from [[02 Core Loop]].
-- On-screen guidance must respect [[04 UI and HUD]].
-- Verification happens through [[Watching New Players Play]].
-
-## Common failures this chapter prevents
-
-- A loading screen followed by a wall of text.
-- A spawn point facing a wall or an empty field.
-- A first purchase that takes minutes of grinding.
-- A purchase prompt before the player has had any fun.
+## Read this first if
+- You are building a new game's opening: start with [[First Reward Inside Thirty Seconds]], then [[Spawn Area And First View]].
+- Players get lost or ask what to do: open [[Tutorial-Less Onboarding]] and [[Guidance Arrows Beams And Highlights]].
+- You are adding a shop, starter pack or any popup in the first session: open [[First Purchase Moment]].
+- You are adding invites, daily rewards or offline earnings: open [[Returning Players And Friend Joins]].
+- You are instrumenting analytics or reading D1 after launch: open [[First Minute Retention And Failure Points]].

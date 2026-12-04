@@ -1,37 +1,56 @@
 # DataStore Save Patterns
 
-> Load once with a session lock, keep data in server memory, write with UpdateAsync, retry failures with backoff, and flush everything in BindToClose.
+> Load once with a session lock, keep data in server memory, write with UpdateAsync, retry with backoff, and flush everything in BindToClose so no earned value is ever lost.
 
-## Rules and reasons
+## When to use
+- Building player saving for any new game.
+- Adding fields to an existing save format.
+- Investigating lost progress, rollbacks or duplicated items.
 
-- **One table per player under one key.** Why: one read and one write per session event, and the whole profile stays consistent.
-- **Load on join, keep in memory, save on leave and periodically.** Why: DataStore requests are rate limited; per-change writes exhaust the budget and fail.
-- **Wrap every call in `pcall`.** DataStore calls are network requests and can throw.
-- **Never give default data after a failed load.** Kick the player with a polite message instead. Why: playing on blank data and then saving overwrites real progress.
-- **Use `UpdateAsync` for writes that depend on the stored value.** Its transform function receives the current value, so you can check the lock and version before writing. The function may run more than once and must not yield.
-- **Session lock.** Store which server owns the profile. A second server that finds a fresh foreign lock refuses to load. Why: when a player hops servers, the old server's late save could otherwise overwrite newer data, the classic duplication and rollback bug.
-- **Retry with increasing delay**, a few attempts, then give up loudly in logs.
-- **`game:BindToClose`** must save all remaining players, because on shutdown `PlayerRemoving` may not finish. It has a limited time window, so save players in parallel.
-- **Version the schema.** Fill missing fields from a template on load. Why: old saves must survive new features.
+## Rules
+1. Store each player's profile as one table under one key built from the UserId (for example `Player_12345`) in a small fixed set of data stores. Why: one read and one write per save event keeps the profile consistent, and Roblox recommends stable ID keys over per-player stores.
+2. Keep each profile well under the 4 MB per-key limit (4,194,304 characters). Why: a profile that hits the limit stops saving entirely.
+3. Load on join, keep the profile in server memory, and save on leave, on a timer and after important events such as purchases, trades and rebirths. Why: data store requests are rate limited and per-change writes exhaust the budget.
+4. Autosave on an interval comfortably inside the per-key write limits (rule of thumb: every 60 to 120 seconds). Why: writes to one key are throttled, and a crash loses only what changed since the last save.
+5. Wrap every data store call in `pcall` and retry with increasing delay a few times before giving up loudly in logs. Why: data store calls are network requests and can fail.
+6. Never hand out default data after a failed load; kick the player with a polite retry message. Why: playing on blank data and then saving overwrites real progress.
+7. Use `UpdateAsync` for writes, and keep its transform function fast and non-yielding because it may run more than once. Why: it reads the latest stored value before writing, which lets you check locks and versions.
+8. Write a session lock (server JobId and time) on load, refresh it on every autosave, and clear it on final save. Why: when a player hops servers, a late save from the old server could otherwise overwrite newer data, the classic rollback and duplication bug.
+9. Refuse to load when a fresh lock from another server exists; wait and retry, then kick if it does not clear. Why: two live copies of one profile can both save.
+10. Make the lock timeout longer than the autosave interval. Why: a lock that expires mid-session lets a second server load the same profile.
+11. In `game:BindToClose`, save all remaining players in parallel and wait for every save to finish. Why: on shutdown `PlayerRemoving` saves may not complete, and serial saves can run out of shutdown time.
+12. Skip production saves when running in Studio, or use a separate test store name. Why: test sessions must not write over real data; see [[Studio Test Modes]].
+13. Version the schema and fill missing fields from a template on load. Why: old saves must survive every new feature.
+14. Validate the profile before saving: no NaN, no infinity, strings valid UTF-8 via `utf8.len`. Why: exploiters can push bad values that make the save fail, roll back their data, and duplicate items they traded away.
+15. Record purchases and trades in the same profile and save immediately after them. Why: a purchase that is granted but not saved is lost money; see [[ProcessReceipt Idempotency]].
 
-## Loading with a lock
+## Checklist
+- [ ] A failed load kicks the player and never saves.
+- [ ] Every data store call is inside `pcall` with retries and backoff.
+- [ ] A session lock is written on load, refreshed on autosave and cleared on release.
+- [ ] `BindToClose` saves all players in parallel and waits.
+- [ ] Profiles are validated for NaN, infinity and invalid strings before saving.
+- [ ] The template fills missing fields on load.
+- [ ] Rejoining quickly and stopping a server with players inside both preserve data in a test.
 
+## Examples
 ```lua
+--!strict
 local DataStoreService = game:GetService("DataStoreService")
 local store = DataStoreService:GetDataStore("PlayerData_v1")
 local LOCK_TIMEOUT = 10 * 60
 
-local function loadProfile(userId: number)
-	local key = "player_" .. userId
+local function loadProfile(userId: number, template: () -> { [string]: any }): { [string]: any }?
+	local key = "Player_" .. userId
 	for attempt = 1, 5 do
 		local loaded = nil
 		local ok = pcall(function()
 			store:UpdateAsync(key, function(old)
-				loaded = nil -- the transform can re-run; forget any earlier attempt
-				local data = old or Template.new()
+				loaded = nil -- the transform can re-run; forget earlier attempts
+				local data = old or template()
 				local lock = data.Lock
 				if lock and lock.JobId ~= game.JobId and os.time() - lock.Time < LOCK_TIMEOUT then
-					return nil -- cancel the write: another server owns this session
+					return nil -- cancel: another server owns this session
 				end
 				data.Lock = { JobId = game.JobId, Time = os.time() }
 				loaded = data
@@ -47,10 +66,6 @@ local function loadProfile(userId: number)
 end
 ```
 
-On save, write the profile through `UpdateAsync` again, refusing if the stored lock belongs to another server; on final save, clear the lock. Refresh the lock time during periodic autosaves so it does not expire mid-session.
-
-## Shutdown
-
 ```lua
 game:BindToClose(function()
 	local pending = 0
@@ -61,18 +76,21 @@ game:BindToClose(function()
 			pending -= 1
 		end)
 	end
-	while pending > 0 do task.wait() end
+	while pending > 0 do
+		task.wait()
+	end
 end)
 ```
 
-## Testing
+## Related
+- [[ProcessReceipt Idempotency]]
+- [[Server-Authoritative Remotes]]
+- [[Faucets Sinks And Trading Inflation]]
+- [[RNG Exploits To Prevent]]
+- [[Studio Test Modes]]
 
-Enable Studio access to API services in game settings to test saving, and use a separate store name for testing. See [[Studio Test Modes]]. Purchases must be recorded in the same profile; see [[ProcessReceipt Idempotency]].
-
-## Check before you hand off
-
-- A failed load kicks the player and never saves.
-- Every DataStore call is inside `pcall` with retries.
-- A session lock is written on load, refreshed on autosave and cleared on release.
-- `BindToClose` saves all players in parallel.
-- Rejoining quickly, and stopping the server with players inside, both preserve data in a test.
+## Sources
+- https://create.roblox.com/docs/cloud-services/data-stores/best-practices — one key per player, small fixed set of stores, caching, UpdateAsync, saving at checkpoints.
+- https://create.roblox.com/docs/cloud-services/data-stores/error-codes-and-limits — 4 MB per key, request budgets that scale with players, per-key write throughput.
+- https://create.roblox.com/docs/reference/engine/classes/DataModel#BindToClose — parallel shutdown saves and skipping saves in Studio.
+- https://devforum.roblox.com/t/protect-your-remotes-utf8-nan-exploits/3444712 — invalid UTF-8 causing failed saves, rollbacks and trade duplication.

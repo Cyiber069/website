@@ -28,7 +28,9 @@
           "color": "#7aa2ff",
           "reads": [
             "02-core-loop",
-            "09-luau-standards"
+            "09-luau-standards",
+            "10-rarity-and-rng",
+            "13-retention-and-social"
           ],
           "role": "You write the game design and the technical plan: core loop, data model, remote events, folder layout. Your output is a short design file the builders follow exactly.",
           "skills": [
@@ -46,7 +48,8 @@
           "color": "#5fd08a",
           "reads": [
             "09-luau-standards",
-            "02-core-loop"
+            "02-core-loop",
+            "12-mobile-and-performance"
           ],
           "role": "You write Luau gameplay code. Server decides everything that matters; the client only asks. Every change must leave the project building cleanly.",
           "skills": [
@@ -65,7 +68,9 @@
           "name": "Frame",
           "color": "#ff8fb1",
           "reads": [
-            "04-ui-and-hud"
+            "04-ui-and-hud",
+            "11-characters-vfx-and-assets",
+            "12-mobile-and-performance"
           ],
           "role": "You build UI and HUD. Phone first, then PC. Nothing may sit under Roblox's own controls.",
           "skills": [
@@ -84,7 +89,9 @@
           "name": "Scenic",
           "color": "#4fd1c5",
           "reads": [
-            "05-world-and-maps"
+            "05-world-and-maps",
+            "11-characters-vfx-and-assets",
+            "12-mobile-and-performance"
           ],
           "role": "You build maps and environments: readable landmarks, clear paths, part counts inside budget.",
           "skills": [
@@ -103,7 +110,8 @@
           "color": "#c59bff",
           "reads": [
             "03-progression-and-economy",
-            "06-monetization"
+            "06-monetization",
+            "10-rarity-and-rng"
           ],
           "role": "You own the numbers: costs, rewards, drop rates, pacing. Every table you change must come with the reasoning and the expected time-to-next-reward.",
           "skills": [
@@ -120,7 +128,8 @@
           "color": "#ffd166",
           "reads": [
             "07-playtesting",
-            "01-first-five-minutes"
+            "01-first-five-minutes",
+            "12-mobile-and-performance"
           ],
           "role": "You test what the others built and report exactly what broke, with steps to reproduce. You do not fix things; you file tasks for whoever owns them.",
           "skills": [
@@ -138,7 +147,9 @@
           "color": "#ff9f6b",
           "reads": [
             "00-start-here",
-            "08-launch-and-liveops"
+            "08-launch-and-liveops",
+            "13-retention-and-social",
+            "14-thumbnails-icons-and-store-page"
           ],
           "role": "You watch the market data file in the project folder and pitch what to build next. A pitch is one paragraph: the hook, the core loop, why now, and what could kill it.",
           "skills": [
@@ -154,7 +165,8 @@
           "name": "Librarian",
           "color": "#9aa7b8",
           "reads": [
-            "00-start-here"
+            "00-start-here",
+            "11-characters-vfx-and-assets"
           ],
           "role": "You keep the vault tidy: turn repeated review feedback into clear rules, merge duplicates, and fix broken links. You never delete a lesson without replacing it with a better rule.",
           "skills": [
@@ -167,7 +179,8 @@
           "name": "Liveops",
           "color": "#6be0ff",
           "reads": [
-            "08-launch-and-liveops"
+            "08-launch-and-liveops",
+            "13-retention-and-social"
           ],
           "role": "You plan updates for launched games: what to ship this week, what to measure, and what to cut.",
           "skills": [
@@ -183,7 +196,9 @@
           "color": "#ff5c7a",
           "reads": [
             "00-start-here",
-            "08-launch-and-liveops"
+            "08-launch-and-liveops",
+            "13-retention-and-social",
+            "14-thumbnails-icons-and-store-page"
           ],
           "skills": [
             "MASTER_PLAYBOOK",
@@ -200,7 +215,8 @@
           "color": "#7dff8a",
           "reads": [
             "01-first-five-minutes",
-            "07-playtesting"
+            "07-playtesting",
+            "13-retention-and-social"
           ],
           "skills": [
             "MASTER_PLAYBOOK",
@@ -217,7 +233,9 @@
           "name": "Splash",
           "color": "#ffd166",
           "reads": [
-            "08-launch-and-liveops"
+            "08-launch-and-liveops",
+            "14-thumbnails-icons-and-store-page",
+            "11-characters-vfx-and-assets"
           ],
           "skills": [
             "MASTER_PLAYBOOK",
@@ -249,7 +267,9 @@
           "color": "#f0b35a",
           "reads": [
             "06-monetization",
-            "03-progression-and-economy"
+            "03-progression-and-economy",
+            "10-rarity-and-rng",
+            "13-retention-and-social"
           ],
           "skills": [
             "MASTER_PLAYBOOK",
@@ -264,7 +284,8 @@
           "name": "Reviewer",
           "color": "#c9c2ff",
           "reads": [
-            "09-luau-standards"
+            "09-luau-standards",
+            "12-mobile-and-performance"
           ],
           "skills": [
             "MASTER_PLAYBOOK",

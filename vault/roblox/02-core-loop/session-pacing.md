@@ -1,43 +1,72 @@
 # Session Pacing And Stopping Points
 
-> Shape each session as bursts of activity separated by short rests, and make sure a player who stops is leaving something unfinished that they want to return to.
+> Makes you shape each session as bursts and rests and control where players stop, so they leave with something unfinished they want to return to.
 
-## Rhythm inside a session
+## When to use
+- Tuning how fast rewards come during a session.
+- Adding timers, restocks, events or daily rewards.
+- Players leave at the same point in most sessions.
 
-- **Alternate intensity.** Follow a stretch of active collecting or fighting with a calmer moment: spending, customising, walking to a new area. Why: constant intensity tires players; constant calm bores them.
-- **Shorten early cycles, lengthen later ones.** Early purchases come seconds apart, later ones minutes apart. Why: the habit forms on fast rewards and is then sustained by bigger ones. Tune with [[Cost Curves And Tuning]].
-- **Give active play a clear edge over idling.** If the game has passive income, active play should earn noticeably more. Why: otherwise the best strategy is to do nothing, which is not a game.
+## Rules
+1. Alternate intensity: a stretch of active collecting or fighting, then a calm beat of spending, customising or walking to a new area. Why: constant intensity tires players and constant calm bores them.
+2. Space early purchases seconds apart and later ones minutes apart. Why: the habit forms on fast rewards and is sustained by bigger ones; see [[Cost Curves And Tuning]].
+3. Run overlapping timers of different lengths, such as a 5-minute shop restock, an hourly event and a daily reward. Why: whatever moment the player looks, something is about to happen, which is how Grow a Garden's 5-minute seed restock keeps players checking.
+4. Show every timer as a visible countdown in the world or HUD. Why: a visible countdown turns waiting into anticipation.
+5. Schedule short world events (weather, invasions, boss spawns) that change the loop's rewards for a few minutes. Why: Be a Lucky Block's 5-minute weather events once per hour raise the chance of a mutation, giving a reason to stay through the next one.
+6. Expect sessions near ten minutes for a typical game: GameAnalytics' 2026 report puts the median game session at 9.8 minutes. Why: design one meaningful goal per expected session length so most sessions end with progress.
+7. Overlap goals so finishing one reveals progress on another. Why: players stop when a goal completes and nothing else is in view; see [[First Session Goal Ladder]].
+8. Offer a positive exit: something to come back for, like a crop finishing, a timed chest or a streak. Why: a player who leaves with a plan returns more reliably than one who leaves bored.
+9. Polish the end-of-session moment, such as a summary of what was earned and what is next. Why: the F2P pyramid article recommends an end-of-session screen that shows how the core feeds progression and why to return.
+10. Never punish leaving: no decaying progress, no losses while offline. Why: dread of returning ends in quitting, not loyalty.
+11. Cap offline or away earnings at a modest amount. Why: a returning player opens with a reward to spend, but uncapped idle income breaks the economy.
+12. Use server time (`os.time()` on the server and saved timestamps) for every timer and daily reward, never the client clock. Why: client time can be changed by the player.
+13. Make streaks forgiving, for example by keeping the streak if the player misses a single day or by not resetting it to zero. Why: a lost long streak is a common reason to quit for good.
+14. Do not use timers or energy that block the core action outright. Why: they convert a willing player into a waiting one; waiting should gate bonus content, not play itself.
+15. Never auto-restart countdowns for "limited" offers. Why: Roblox's monetization guidance calls inaccurate or auto-restarting countdowns unfair.
 
-## Stopping points
+## Checklist
+- [ ] A session timeline shows alternating active and calm beats.
+- [ ] At least two timers of different lengths are running and visible.
+- [ ] Every timer and daily reward uses server time.
+- [ ] Nothing is lost while the player is away; away earnings are capped.
+- [ ] Finishing any goal leaves another goal visibly in progress.
+- [ ] No timer blocks the core action.
 
-Players stop when a goal completes and nothing else is in view. Control that moment:
+## Examples
+Overlapping timer stack for a garden-style game:
 
-- **Overlap goals** so finishing one reveals progress on another. See [[First Session Goal Ladder]].
-- **Offer a positive exit.** A visible "come back for" item, such as a timed chest or a daily streak, turns leaving into anticipation. Why: a player who leaves with a plan returns more reliably than one who leaves from boredom.
-- **Never punish leaving.** No decaying progress, no losses while offline. Why: punishment creates dread, and dread ends in uninstalling rather than loyalty.
-
-## Return hooks, used honestly
-
-- **Offline or away earnings**, capped to a modest amount. Why: the returning player opens with a reward and something to spend immediately.
-- **Daily reward with a forgiving streak.** Use server time from `os.time()` and saved timestamps, never the client clock. Why: client time can be changed by the player. Save patterns are in [[DataStore Save Patterns]].
-- **Short timed boosts** earned through play. Why: they create a "use it now" burst without forcing anything.
+| Timer | Length | Gives |
+| --- | --- | --- |
+| Crop growth | Seconds to minutes | Harvest |
+| Seed shop restock | Minutes | New things to buy |
+| Weather event | Several minutes, roughly hourly | Mutation chance |
+| Daily reward | 24 hours | Return reason |
 
 ```lua
--- Server: has a new daily reward become available?
+--!strict
 local DAY = 24 * 60 * 60
-local function canClaimDaily(profile): boolean
-	return os.time() - (profile.LastDailyClaim or 0) >= DAY
+
+local function canClaimDaily(lastClaim: number?): boolean
+	return os.time() - (lastClaim or 0) >= DAY
+end
+
+local function nextStreak(streak: number, lastClaim: number?): number
+	local gap = os.time() - (lastClaim or 0)
+	if gap < 2 * DAY then return streak + 1 end
+	return math.max(1, streak - 1) -- forgiving: lose one step, not the whole streak
 end
 ```
 
-## What to avoid
+## Related
+- [[First Session Goal Ladder]]
+- [[Idle Active And AFK Play]]
+- [[Secondary And Meta Loops]]
+- [[DataStore Save Patterns]]
+- [[Update Cadence]]
 
-Timers that block the core action, energy systems that stop play outright, and pop-ups that interrupt a burst. Why: they convert a willing player into a waiting one.
-
-## Check before you hand off
-
-- A session timeline shows alternating active and calm beats.
-- Active play out-earns idling by a clear margin in the config.
-- At least one return hook exists and uses server time.
-- No system removes progress while the player is away.
-- Finishing any first-session goal leaves another goal visibly in progress.
+## Sources
+- https://www.gamezebo.com/walkthroughs/grow-a-garden-beginners-guide/ — Grow a Garden's 5-minute seed restock and 5-minute sprinklers.
+- https://allthings.how/be-a-lucky-block-how-the-core-loop-luck-and-rebirth-systems-work/ — 5-minute weather events once per hour.
+- https://gamedevreports.substack.com/p/gameanalytics-key-roblox-and-roblox — median game session length on Roblox.
+- https://gamedeveloper.com/design/the-pyramid-of-free-to-play-game-design — overlapping loops, appointment events, end-of-session screen.
+- https://create.roblox.com/docs/production/monetization — no inaccurate or restarting countdowns.

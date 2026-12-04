@@ -1,54 +1,79 @@
 # Game Passes Versus Developer Products
 
-> Use game passes for permanent one-time unlocks and developer products for anything a player can buy repeatedly, and grant both only from the server.
+> Pick the right purchase type for every item, apply pass perks from a live ownership check, and grant everything on the server so purchases survive refunds, free trials and exploits.
 
-## The two types
+## When to use
+- Deciding whether a new item is a game pass or a developer product.
+- Writing or reviewing the code that checks pass ownership or applies a perk.
+- Adding a purchase button, a price label or a personalised shop order.
+- Turning on pass free trials or selling items outside the experience.
 
-| | Game pass | Developer product |
-| --- | --- | --- |
-| Bought | Once per account | Any number of times |
-| Good for | Permanent perks: double coins, extra slot, VIP area | Currency packs, timed boosts, skips |
-| Ownership check | Platform remembers it | You must record what was granted |
-| Grant path | Check ownership on join and after purchase | `ProcessReceipt` callback |
+## Rules
+1. Sell a permanent perk that is applied while the player plays (2x coins, VIP door, auto-collect, extra equip slots) as a game pass, and sell anything consumed, stacked, saved or traded (currency, boosts, skips, pets that can be traded) as a developer product. Why: pass ownership can end through a refund, a trial ending or the player deleting the pass, so anything written into save data from a pass outlives the ownership that paid for it.
+2. Check pass access with `MarketplaceService:UserOwnsGamePassAsync(userId, passId)` every time access matters (on join, on spawn, when the perk is used), and never read ownership from a saved flag or a session table. Why: Roblox caches the result internally so repeat calls are cheap, and a cached `true` lets a free-trial player keep the perk after the trial ends.
+3. Wrap every ownership call in `pcall` and deny access when it fails, then try again at the next check. Why: it is a web call that can error, and failing closed for one check is better than handing out a paid perk for free.
+4. Apply every perk inside server logic, for example by reading ownership in the server function that calculates the reward. Why: a multiplier applied on the client can be edited by an exploiter.
+5. Never write a pass benefit into saved data; rebuild it from the live ownership check each session. Why: the official pass docs call this the most common way trial and refunded players keep benefits they no longer own.
+6. Listen to `PromptGamePassPurchaseFinished` on the server and, when it reports success, apply the same runtime benefits you apply on join so the player never has to rejoin. Why: making a buyer rejoin to receive their purchase feels broken and generates refund requests.
+7. Before granting any one-time bonus tied to a pass (a free pet with the VIP pass, a lump of coins), call `GetPassOwnershipAsync` and require its `Owned` field to be true. Why: `PromptGamePassPurchaseFinished` also fires when a free trial starts, and `Active` is true during a trial while `Owned` is not.
+8. Turn on pass free trials only after auditing the code against rules 2, 5 and 7, because since December 2, 2026 any pass with trials enabled lets each player try it for one session. Why: trials are off by default for new passes, and code written for permanent ownership leaks benefits once trials are on.
+9. Prompt developer products from the client with `PromptProductPurchase` and grant them only in the server's `ProcessReceipt` callback, never in `PromptProductPurchaseFinished`. Why: the docs state that event does not confirm a purchase happened; see [[ProcessReceipt Idempotency]].
+10. Keep every pass ID and product ID, with what it grants, in one server ModuleScript. Why: one table is the single place to audit what each purchase gives and to keep shop UI and grant logic in sync.
+11. Read display prices from the platform with `GetProductInfoAsync` (with `Enum.InfoType.GamePass` or `Enum.InfoType.Product`) or `GetDeveloperProductsAsync`, called on the client and cached, never from constants. Why: regional pricing, price tests and Roblox Plus discounts mean different players see different prices, and the docs say the client must fetch them to show the personalised one.
+12. Mark passes and products Listed and give every product a custom icon, so they can sell from the experience's Store tab. Why: products bought there are delivered through `ProcessReceipt` when the player next joins, and Roblox stops showing listed products off-site if your receipt handler looks broken.
+13. Make passes survive rebirth, prestige and data resets. Why: a paid perk that disappears on rebirth is the fastest way to lose a buyer's trust; see [[Rebirth And Prestige Systems]].
+14. Load personalised shop ordering once at join with `RankProductsAsync` or `RecommendTopProductsAsync`, inside `task.spawn`. Why: both are rate limited or can be slow, and recommendations need at least one sale in the past 28 days, so the shop must still work with an empty result.
+15. Launch with a short catalogue, as a rule of thumb four to eight passes and four to six products, and add more only when data shows demand. Why: every extra item dilutes the shop and is one more grant path to test.
+16. Expect to keep 70% of the Robux spent on your own passes, and note that a pass from another creator sold in your game pays you a 10% affiliate fee. Why: these are the official figures for passes and they set the real value of each sale when you compare against ads or subscriptions.
+17. Test every purchase path in Studio, where purchases are simulated and free trials last one hour. Why: you can exercise buy, mid-session buy, trial start and trial expiry without spending Robux; see [[Studio Test Modes]].
 
-Why the split matters: the platform tracks pass ownership for you, so passes are simple and safe for permanent benefits. Products have no ownership record, so your data is the only proof of delivery; see [[ProcessReceipt Idempotency]].
+## Checklist
+- [ ] Every permanent runtime perk is a pass; every consumable, saved or tradable item is a developer product.
+- [ ] Pass access comes from a live `UserOwnsGamePassAsync` call in `pcall`, never from saved or session data.
+- [ ] No pass benefit is written into the save file.
+- [ ] One-time pass bonuses check `GetPassOwnershipAsync().Owned`.
+- [ ] A pass bought mid-session works without rejoining.
+- [ ] Product grants happen only in `ProcessReceipt`.
+- [ ] Shop prices come from `GetProductInfoAsync` or `GetDeveloperProductsAsync`, not constants.
+- [ ] All IDs live in one server module.
 
-## Game pass rules
-
-- **Check ownership on the server when the player joins** with `MarketplaceService:UserOwnsGamePassAsync(userId, passId)` inside `pcall`, and cache the result in the session. Why: the call is a web request that can fail and should not be repeated constantly.
-- **Apply the perk in server logic.** A double-coins pass changes the multiplier in the server's reward function. Why: a perk applied on the client can be faked.
-- **Handle purchase during play.** Listen to `PromptGamePassPurchaseFinished` on the server and, when `wasPurchased` is true for a known pass id, set the session's cached ownership to true and apply the perk directly. Do not call `UserOwnsGamePassAsync` again there. Why: that call is cached per server and can still return false right after an in-experience purchase, and making the player rejoin to receive what they bought feels broken.
-- **Passes survive rebirth and resets.** See [[Rebirth And Prestige Systems]].
+## Examples
+Live ownership check used by the server reward function:
 
 ```lua
+--!strict
 local MarketplaceService = game:GetService("MarketplaceService")
+
+local PASS_2X_COINS = 0 -- set to the real pass id
 
 local function ownsPass(player: Player, passId: number): boolean
 	local ok, owns = pcall(MarketplaceService.UserOwnsGamePassAsync, MarketplaceService, player.UserId, passId)
-	return ok and owns
+	return ok and owns == true -- fail closed
+end
+
+local function coinReward(player: Player, base: number): number
+	local mult = if ownsPass(player, PASS_2X_COINS) then 2 else 1
+	return base * mult
 end
 ```
 
-## Developer product rules
+| Item | Type | Why |
+| --- | --- | --- |
+| 2x Coins | Pass | Runtime multiplier, ends cleanly if ownership ends |
+| 500 Coins | Product | Consumed and saved |
+| 30-minute 2x Luck | Product | Timed boost, stored with an expiry |
+| Tradable Golden Pet | Product | Saved and tradable, so it must not hang off a pass |
+| VIP room | Pass | Access check on the door each time |
 
-- Prompt from the client with `MarketplaceService:PromptProductPurchase`; grant only in the server's `ProcessReceipt`.
-- Keep product IDs and their effects in one server-side table. Why: one place to audit what each purchase gives.
-- Design products as accelerators of the existing loop, per [[Fair Offer Design]].
+## Related
+- [[ProcessReceipt Idempotency]]
+- [[Price Points And Pass Catalog]]
+- [[Fair Offer Design]]
+- [[Menus And Shop Screens]]
+- [[Server-Authoritative Remotes]]
 
-## Prompting
-
-- Open prompts only from a deliberate tap on a clearly priced button; see [[Menus And Shop Screens]].
-- Never fire a prompt automatically on join or on death. Why: unrequested prompts feel predatory and teach players to dismiss everything.
-- Fetch names and prices from the platform with `MarketplaceService:GetProductInfo(id, Enum.InfoType.GamePass)` for passes or `Enum.InfoType.Product` for developer products, inside `pcall`, and cache the result, rather than hard-coding prices in the interface. Why: a price edited on the website would otherwise mismatch the button; the `InfoType` argument is required because the default is `Asset`, which looks up the wrong kind of id.
-
-## Testing
-
-Purchases made in Studio testing are simulated and do not spend Robux. Test buying each item, buying a pass mid-session, and joining as an existing owner. See [[Studio Test Modes]].
-
-## Check before you hand off
-
-- Permanent perks are passes; repeatable purchases are products.
-- Pass ownership is checked on the server at join, with `pcall`, and cached.
-- A pass bought mid-session takes effect without rejoining.
-- No client script grants a perk or currency.
-- Displayed prices come from the platform, not constants.
+## Sources
+- https://create.roblox.com/docs/production/monetization/game-passes — free trials, live ownership checks, GetPassOwnershipAsync, recommendations, Listed passes
+- https://create.roblox.com/docs/production/monetization/passes.md — trial-safe code patterns, no cached or saved ownership, gifting and trading warnings
+- https://create.roblox.com/docs/production/monetization/developer-products — ProcessReceipt-only granting, Store tab sales, price limits, client-side price display
+- https://create.roblox.com/docs/monetize-experiences — 70% pass share and 10% affiliate fee

@@ -1,43 +1,76 @@
 # Update Cadence
 
-> Ship updates on a predictable rhythm you can sustain, give each one a visible headline for players, and never let an update break saved data or live servers.
+> Ship updates on a rhythm you can sustain, give each a visible headline, announce it where players look, and roll it out without breaking saves or live servers.
 
-## Why cadence matters
+## When to use
+- Planning the next update or the release calendar.
+- Publishing a new version to a live game.
+- Writing update notes, announcements and badges for a release.
 
-A regular update gives current players something to anticipate and lapsed players a reason to return. Predictability matters more than size: a modest update every week or two builds a habit, while a huge update after long silence arrives to an audience that has moved on. Pick a rhythm the team can keep without cutting testing.
+## Rules
+1. Pick a rhythm and keep it: Roblox suggests smaller updates every 2-4 weeks and larger feature updates every 2-3 months; many hit games go weekly. Why: predictability builds a return habit and improves D30.
+2. Give each update one headline players can see in a thumbnail (new zone, pet tier, event, mechanic). Why: the headline is what goes on the thumbnail, the description and the announcement.
+3. Add the biggest funnel fix or most reported bug to every update. Why: content brings players back, quality keeps them.
+4. Limit each release to one significant economy change. Why: several changes at once make the effect on metrics impossible to attribute.
+5. Publish update notes in three places: description first lines, a one-time in-game "What's new" panel, and community channels. Why: players should learn what changed without searching.
+6. Use the dashboard update announcement for the headline; it is limited to 60 characters and one per three days. Why: announcements reach followers but the limit forces you to save them for real headlines.
+7. Make data changes additive with defaults, never rename or delete fields without a tested migration. Why: old and new servers run side by side during rollout and both write the same profiles; see [[DataStore Save Patterns]].
+8. Test every update on a separate test place with a save made by the current live version. Why: most save bugs only appear on old data.
+9. Ship time-sensitive content early behind a config flag and flip the flag at release time. Why: Roblox recommends this; flipping a flag is instant and reversible, a publish is not.
+10. Restart servers from Server Management with "only outdated servers" checked. Why: it moves players to the new version without disconnecting those already on it.
+11. Use a restart delay (1-60 minutes) for content updates and restart immediately when the data format changed. Why: a delay lets players finish naturally, but mixed data formats are a corruption risk.
+12. Listen to `DataModel.ServerRestartScheduled` to show a countdown and save before the restart. Why: it fires on affected servers for your updates and for Roblox maintenance, so players are warned instead of kicked.
+13. Keep the previous place version ready to restore and say in the hand-off how to roll back. Why: a broken update costs a cohort every hour it stays live.
+14. Release in a quiet hour for the main audience's time zone, not right before a weekend peak, unless the update itself is the event. Why: rule of thumb, bugs found at low traffic hurt fewer players.
+15. Award badges from the server with `BadgeService:AwardBadgeAsync`, checking `IsEnabled` via `GetBadgeInfoAsync` first and wrapping calls in `pcall`. Why: badges are visible proof of progress, and failed awards must not break gameplay.
+16. Budget badges: 5 new badges per game per 24 hours are free, extra ones cost 100 Robux each; use 512x512 art with content inside the circle. Why: badge images are cropped to a circle and fees add up for big releases.
+17. Tie badges to real milestones (first rebirth, event completion, secret area), not to joining. Why: meaningful badges become goals; join badges are noise.
+18. Draft the next update's headline before shipping this one and say it publicly. Why: a known upcoming update is itself a return hook.
+19. Keep content cheap to make: zones, items and goals as data in config modules. Why: a cadence that needs heroic effort stops; see [[Code Layout In Roblox Services]].
 
-## What goes in an update
+## Checklist
+- [ ] One player-visible headline and written notes exist.
+- [ ] Tested on a separate place with a live-version save.
+- [ ] Data changes are additive or have a tested migration.
+- [ ] Risky features ship behind a config flag.
+- [ ] Restart plan chosen: outdated-only, with or without delay, and why.
+- [ ] Rollback path (previous version, flag off) is written in the hand-off.
+- [ ] New badges are enabled, server-awarded and art fits the circle.
+- [ ] Next update's headline is drafted.
 
-- **One headline players can see**: a new zone, a new tier, an event, a feature. Why: it is what goes on the thumbnail and in the description.
-- **Quality fixes** from metrics and feedback: the biggest funnel drop, the most reported bug.
-- **A small economy adjustment at most.** Why: frequent large rebalances make progress feel unstable.
-- **Update notes** in the experience description and in a short in-game panel shown once. Why: players should learn what is new without searching.
+## Examples
+```lua
+--!strict
+-- Warn players when an update restart is scheduled
+local Remotes = require(game.ReplicatedStorage.Shared.Remotes)
 
-Alternate content updates with polish updates if the rhythm is tight. Use limited-time events, with real and stated end dates, to give variety without permanent content cost; see [[Fair Offer Design]].
+game.ServerRestartScheduled:Connect(function(restartTime: number, source: Enum.ServerRestartSource, _attributes)
+	Remotes.ShowRestartCountdown:FireAllClients(restartTime)
+	Profiles.saveAll() -- flush now, not only in BindToClose
+end)
+```
 
-## Shipping safely
+Check the event's exact parameter types in the engine reference before use; the shape above follows the update guide.
 
-- **Test on a separate place first**, using the routine in [[Playtest Checklist For PC And Phone]], including a profile saved by the current live version.
-- **Data changes are additive.** Add fields with defaults; never rename or remove a field without a migration that has been run against old saves. Why: old servers and new servers can run at the same time during a rollout. See [[DataStore Save Patterns]].
-- **Old and new servers coexist.** Publishing does not instantly replace running servers. Code must tolerate both versions writing the same profiles, and anything stored must be readable by the older version until old servers are gone.
-- **Migrate players deliberately.** Use the platform's option to restart servers for the new version, at a quiet time, with an in-game warning. Why: abrupt shutdowns during play feel like crashes.
-- **Feature flags in config.** Ship risky features switched off and enable them once servers are stable. Why: turning a flag off is faster than a rollback.
-- **Keep the previous version ready to republish.**
+Sample calendar for a small team:
 
-## Listening
+| Week | Release |
+| --- | --- |
+| 1 | New zone + biggest funnel fix |
+| 2 | Polish: bugs, UI, phone layout |
+| 3 | Weekend event with badge |
+| 4 | New pet tier + economy tweak |
 
-- Read the metrics for the cohort that joined after each update; see [[Launch Metrics To Measure]].
-- Collect feedback where players already are and tally themes rather than reacting to the loudest post.
-- Publish a short "coming next" line. Why: a known future update is itself a return hook.
+## Related
+- [[Seasonal And Limited-Time Events]]
+- [[Launch Metrics To Measure]]
+- [[Session-Locked Saving And Retries]]
+- [[DataStore Save Patterns]]
+- [[Community Groups And Codes]]
 
-## Avoiding burnout
-
-Scope the headline to what fits the rhythm with testing included. Build tools that make content cheap: data-driven zones, items and goals defined in config modules as in [[Code Layout In Roblox Services]]. Why: cadence that depends on heroic effort stops.
-
-## Check before you hand off
-
-- The update has one player-visible headline and written notes.
-- It was tested on a separate place with a live-version save.
-- Data changes are additive or have a tested migration.
-- A rollback or flag-off path exists and was stated.
-- The next update's headline is drafted.
+## Sources
+- https://create.roblox.com/docs/projects/update-games — restart only outdated, 1-60 minute delay, ServerRestartScheduled, config flags
+- https://devforum.roblox.com/t/introducing-server-management/3941907 — Server Management page and options
+- https://create.roblox.com/docs/production/analytics/retention — 2-4 week and 2-3 month update guidance
+- https://create.roblox.com/docs/production/promotion/experience-events — 60-character update announcements, one per three days
+- https://create.roblox.com/docs/production/publishing/badges — 5 free per day, 100 Robux after, 512x512 circle, AwardBadgeAsync and pcall

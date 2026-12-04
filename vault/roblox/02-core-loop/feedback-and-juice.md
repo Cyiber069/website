@@ -1,28 +1,48 @@
 # Feedback And Juice
 
-> Every core action should answer the player through several channels at once, sound, motion, numbers and HUD, within a fraction of a second.
+> Makes every core action answer the player through sound, motion, numbers and HUD within a fraction of a second, cheaply enough for phones.
 
-## Why it matters
+## When to use
+- After the grey-box loop works and before adding content.
+- Testers say the game feels flat or "nothing happens".
+- Adding a rare drop, level-up or other milestone.
 
-The reward in data, plus ten coins, is identical whether or not anything happens on screen. What the player feels is the response. Layered feedback makes a small reward feel earned, and it is the cheapest retention improvement available because it needs no new content.
+## Rules
+1. Apply at least three feedback layers to the core action: sound, motion on the target, a floating number, a HUD bump or particles. Why: the data change is invisible; what the player feels is the response.
+2. Play a short, pleasant sound per action and vary its pitch slightly each time. Why: audio confirms the action when the thumb covers the screen, and pitch variation stops repetition from grating.
+3. Squash, shake or pop the target with `TweenService`. Why: the world acknowledging the touch is what makes an action feel physical.
+4. Spawn a floating number at the source that rises and fades. Why: it ties the reward to the place it came from.
+5. Bump and count up the HUD counter when the value changes. Why: it teaches where the total lives and makes the number feel alive.
+6. Burst particles with `ParticleEmitter:Emit(count)` rather than toggling `Enabled`. Why: a burst is precise, scales with reward size and stops itself.
+7. Scale the response with the reward: common drops get a small pop, rare drops get screen effects, a sound sting and a server-wide message. Why: contrast makes important moments memorable and makes rarity readable at a glance.
+8. Give every failure clear feedback too: a hit flash, a "too heavy" shake, a red number. Why: Roblox's onboarding guidance notes that without feedback players assume the game is buggy.
+9. Play effects locally the instant the player acts, and let the server confirm the reward. Why: waiting for a round trip before any response feels sluggish on mobile networks.
+10. If the server rejects an action, just do not change the total; never show a fake reward that then disappears. Why: a vanishing reward feels like a bug or theft.
+11. Make upgrades visible in the feedback itself: a bigger pickaxe makes a bigger hit sound and bigger chunks. Why: the player feels the upgrade every action, not only when reading stats.
+12. Pool effect instances and reuse them instead of creating and destroying them each action. Why: instance churn causes frame hitches on phones.
+13. Cap simultaneous floating numbers and merge rapid gains into one updating number. Why: readability and frame rate both collapse when an auto-clicker fires dozens per second.
+14. Offer a reduced-effects setting and respect it for shake and flashes. Why: low-end devices and motion-sensitive players both benefit; see [[12 Mobile and Performance]].
+15. Re-check feel after every balance change. Why: a tuning pass that halves rewards can make the same effects feel overblown or the counter barely move.
 
-## The layers
+## Checklist
+- [ ] Core action triggers at least three feedback layers.
+- [ ] Feedback starts on input, before the server reply.
+- [ ] Sounds vary in pitch and are not painful when spammed.
+- [ ] Rare rewards look and sound clearly bigger than common ones.
+- [ ] Failures have feedback.
+- [ ] Effects are pooled or capped; frame rate holds on phone emulation during rapid actions.
+- [ ] A reduced-effects setting exists.
 
-Apply at least three to the core action:
-
-- **Sound.** A short, pleasant sound per action; vary pitch slightly so repetition does not grate. Why: audio confirms the action even when the thumb covers the screen.
-- **Motion on the target.** Squash, shake or pop the object with `TweenService`. Why: the world acknowledges the touch.
-- **Floating number.** A `BillboardGui` showing the amount gained, rising and fading. Why: it ties the reward to the place it came from.
-- **HUD response.** The currency counter bumps in size and counts up. Why: it teaches where the total lives.
-- **Particles.** A brief `ParticleEmitter` burst using `Emit`. Why: it scales easily for rare or big rewards.
-- **Milestone moments.** A bigger effect for first-time events and tier unlocks. Why: contrast makes important moments memorable.
-
-## Do it on the client, decide on the server
-
-Play effects locally the instant the player acts so the game feels responsive despite latency, then let the server confirm the actual reward. If the server rejects the action, the HUD total simply does not change. Why: waiting for a round trip before any feedback makes the game feel sluggish on mobile networks. Authority rules are in [[Server-Authoritative Remotes]].
+## Examples
+| Reward size | Layers |
+| --- | --- |
+| Common | Pitch-varied tick, small "+5", counter bump |
+| Uncommon | Above plus particle burst |
+| Rare | Above plus short camera shake and sting |
+| Legendary | Above plus slow-motion beat and server announcement |
 
 ```lua
--- Client: bump the counter when the replicated value changes
+--!strict
 local TweenService = game:GetService("TweenService")
 local info = TweenInfo.new(0.12, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 
@@ -30,18 +50,20 @@ local function bump(scale: UIScale)
 	scale.Scale = 1.25
 	TweenService:Create(scale, info, { Scale = 1 }):Play()
 end
+
+local function playTick(sound: Sound)
+	sound.PlaybackSpeed = 0.95 + math.random() * 0.1
+	sound:Play()
+end
 ```
 
-## Keep it cheap
+## Related
+- [[Defining The Core Loop]]
+- [[First Reward Inside Thirty Seconds]]
+- [[Part Count And Performance Budgets]]
+- [[11 Characters VFX and Assets]]
+- [[10 Rarity and RNG]]
 
-- Reuse effect instances from a small pool instead of creating and destroying them each action. Why: instance churn causes frame hitches on phones.
-- Cap simultaneous floating numbers; merge rapid gains into one. Why: readability and frame rate.
-- Offer a reduced-effects setting. Why: low-end devices and sensitive players both benefit. Budgets are in [[Part Count And Performance Budgets]].
-
-## Check before you hand off
-
-- The core action triggers at least three feedback layers.
-- Feedback begins immediately on input, before the server reply.
-- Sounds vary and are not painful when the action is spammed.
-- Effects are pooled or capped, and frame rate holds on phone emulation during rapid actions.
-- Milestones have a visibly bigger response than ordinary actions.
+## Sources
+- https://create.roblox.com/docs/production/game-design/onboarding-techniques — feedback for every action (hit flashes, damage numbers, reward coins) so players do not think the game is buggy.
+- https://create.roblox.com/docs/production/analytics/retention — rewarding loop completion with feedback, currency, items or achievements.

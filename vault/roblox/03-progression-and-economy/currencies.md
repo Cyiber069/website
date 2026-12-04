@@ -1,55 +1,84 @@
 # Soft And Hard Currencies
 
-> Use one soft currency earned freely through play for the core loop, and at most one hard currency that is scarce, optional and never required to progress.
+> Use one soft currency earned freely through play for the core loop, and at most one hard currency that stays scarce, stable and never required to progress.
 
-## Roles
+## When to use
+- Deciding which currencies a new simulator, tycoon or collection game has.
+- Adding a premium or event currency to a live game.
+- Checking that a currency bought with Robux follows platform rules.
 
+## Rules
+1. Ship with one soft currency (Cash, Coins) that the core action pays out constantly. Why: every extra currency is another thing a new phone player must learn before the loop clicks.
+2. Add at most one hard currency (Gems, Diamonds) and keep it out of the core upgrade path. Why: if progress needs a scarce currency, free players hit a paywall and quit.
+3. Let the soft currency inflate by design and keep the hard currency's prices fixed over time. Why: soft prices lose meaning as income grows, so rare and paid items need a stable unit to hold value.
+4. Write a table of every source (faucet) and every spend (sink) for each currency before building the shop. Why: an unlisted faucet is how economies break; see [[Faucets Sinks And Trading Inflation]].
+5. Give free players a steady trickle of hard currency from milestones, quests and daily rewards. Why: they need to sample what it buys, and a game that feels paywalled loses its non-payers, who are most of its players.
+6. Make soft currency able to buy everything that gates progress, even if slowly. Why: a progress gate that only Robux can open turns a fun loop into a demand for payment.
+7. Spend hard currency on convenience, cosmetics, extra slots and optional boosts. Why: these feel good to buy without making non-payers feel behind.
+8. Treat a temporary event currency as a third currency that expires: show its end date and convert or clear leftovers when the event ends. Why: event tokens that linger become clutter and a hidden inflation source.
+9. Keep all balances in the server-side profile and send the client copies for display only. Why: a client-owned value can be edited by exploiters; see [[Server-Authoritative Remotes]].
+10. Change a balance only through one server module with `add(player, currency, amount, reason)` and `spend(...)` functions that reject NaN, infinity and negative amounts. Why: one choke point makes logging, validation and analytics simple.
+11. Log the reason string for every hard-currency change and every soft-currency change above a threshold. Why: when an exploit or bug appears, the log shows where currency came from.
+12. Grant purchased hard currency through a developer product handled as in [[ProcessReceipt Idempotency]]. Why: Roblox retries receipts, and an idempotent handler prevents double grants and lost purchases.
+13. If any currency can be bought with Robux, treat every random thing it can buy as a paid random item. Why: Roblox's paid random item rules explicitly cover items bought with Robux-purchased currency; see [[Paid Random Items Compliance]].
+14. Show no more than two currencies on the HUD at once and put the rest in the shop or inventory. Why: phone screens have no room, and two numbers are all a player tracks; see [[Mobile-First HUD Zones]].
+15. Name currencies with one short word and give each a distinct icon and colour. Why: players read the icon before the number, especially on small screens.
+
+## Checklist
+- [ ] The game has one soft currency and at most one hard currency (plus clearly time-limited event tokens).
+- [ ] A written faucet and sink table exists for each currency.
+- [ ] Everything that gates progress can be bought with soft currency.
+- [ ] Free players have at least one repeatable way to earn hard currency.
+- [ ] All balance changes go through one server module that rejects bad numbers and logs a reason.
+- [ ] Robux purchases of currency go through an idempotent ProcessReceipt handler.
+- [ ] Random items purchasable with Robux-bought currency show odds and respect PolicyService.
+- [ ] The HUD shows no more than two currencies.
+
+## Examples
 | | Soft currency | Hard currency |
 | --- | --- | --- |
-| Source | Core action, constantly | Milestones, events, Robux purchases |
-| Spent on | Core upgrades | Cosmetics, convenience, optional boosts |
-| Inflates | Yes, by design | No, keep it stable |
-
-Why separate them: the soft currency must inflate as players progress, so anything priced in it loses meaning over time. A stable second currency lets rare rewards and paid items keep their value. Why at most one hard currency: every extra currency is another thing a phone player must learn and another HUD slot; see [[Mobile-First HUD Zones]].
-
-## Sources and sinks
-
-List every way each currency enters the game and every way it leaves.
-
-- **Every source needs a sink.** If currency accumulates unspent, the player has run out of goals. Add tiers or a rebirth layer, as in [[Rebirth And Prestige Systems]].
-- **Sinks should feel like gains.** Upgrades, unlocks, cosmetics. Avoid taxes and repair fees. Why: paying to stand still feels like punishment.
-- **Give free players a trickle of hard currency.** Why: it lets them sample what it buys and keeps the economy from feeling paywalled.
-
-## Storage and display
-
-- Store amounts as numbers in the player's profile on the server; replicate to the client for display only. Why: a client-owned value can be edited by exploiters. See [[Server-Authoritative Remotes]].
-- Inflation can push values very high. Double-precision numbers represent whole numbers exactly only up to about nine quadrillion, so beyond that, small additions are lost. Either keep the economy below that range or store a mantissa and exponent pair. Why: silent precision loss looks like a bug to players.
-- Abbreviate on the HUD (1.2K, 3.4M) and show the full value in a detail view. Why: long numbers overflow small screens.
+| Source | Core action, constantly | Milestones, quests, events, Robux |
+| Spent on | Core upgrades, zones, tools | Cosmetics, slots, convenience, optional boosts |
+| Price trend | Rises with progress (inflates) | Fixed over time |
+| Needed to progress | Yes | No |
 
 ```lua
-local SUFFIXES = { "", "K", "M", "B", "T", "Qa" } -- Qa covers up to the exact-integer limit
-local function abbreviate(n: number): string
-	local i = 1
-	while n >= 1000 and i < #SUFFIXES do
-		n /= 1000
-		i += 1
-	end
-	if i == 1 then
-		return string.format("%d", n)
-	end
-	n = math.floor(n * 10) / 10 -- floor so 999,950 shows 999.9K, not 1000.0K
-	return string.format("%.1f", n) .. SUFFIXES[i]
+--!strict
+local Currency = {}
+
+local function valid(n: number): boolean
+	return n == n and math.abs(n) ~= math.huge and n >= 0
 end
+
+function Currency.add(profile: { [string]: number }, name: string, amount: number, reason: string): boolean
+	if not valid(amount) then
+		warn("Rejected currency add", name, amount, reason)
+		return false
+	end
+	profile[name] = (profile[name] or 0) + amount
+	return true
+end
+
+function Currency.spend(profile: { [string]: number }, name: string, amount: number, reason: string): boolean
+	if not valid(amount) or (profile[name] or 0) < amount then
+		return false
+	end
+	profile[name] -= amount
+	return true
+end
+
+return Currency
 ```
 
-## Rules for anything bought with Robux
+## Related
+- [[Faucets Sinks And Trading Inflation]]
+- [[Big Numbers And Number Formatting]]
+- [[Game Passes Versus Developer Products]]
+- [[Paid Random Items Compliance]]
+- [[Fair Offer Design]]
 
-If hard currency can be purchased, grant it through a developer product handled as in [[ProcessReceipt Idempotency]], and never let it buy random rewards without following [[Paid Random Items Compliance]].
-
-## Check before you hand off
-
-- Each currency has a written list of sources and sinks.
-- No more than two currencies appear on the HUD.
-- All balances live in server-side profile data.
-- Large values display abbreviated and do not overflow on a phone.
-- Free players have at least one way to earn the hard currency.
+## Sources
+- https://unity.com/resources/game-economy-design-guide — soft versus hard currency roles, faucets, sinks and converters.
+- https://create.roblox.com/docs/production/monetization/paid-random-items — random items bought with Robux-purchased currency count as paid random items.
+- https://create.roblox.com/docs/production/monetization/developer-products — granting consumables and ProcessReceipt return values.
+- https://devforum.roblox.com/t/protect-your-remotes-utf8-nan-exploits/3444712 — NaN and infinity values bypassing currency checks.
