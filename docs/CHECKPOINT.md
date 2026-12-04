@@ -27,3 +27,9 @@ Updated 2026-11-17. Keep this short: objective, decisions, what is live, what is
 
 ## Next action
 Merge A and B when both report, run all checks, push, send extension 0.4.0 zip. Then design and build the people panel, tab dots and the two TikTok lanes on top of the lanes registry.
+
+## 2026-12-04
+
+- Hand reply fix: when the owner replies by hand the chat is theirs for the takeover time and nothing is answered from the stored chat when it ends (`src/pipeline/inbound.ts`, OWNER_PAUSES). Cause of the double replies: WhatsApp never re-reads a chat whose last message is ours, so the owner's later reply was unseen. The agent is back at the customer's next message after the pause, or on hand back from the dashboard.
+- Owner rules v13: no free products (sponsorship instead), follow backs, ACX27 (£30 off, checked in Shopify) and when to give it, PayPal, warehouse address private, hub threads, hardware facts.
+- Open with the owner: Ireland and Northern Ireland delivery time (rules say 2 to 3 weeks, the new notes say 40 to 70 days), old website refunds (agent does not send customers to their bank), a better hand reply fix in the next zip (look at the chat before sending).

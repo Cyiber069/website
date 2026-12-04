@@ -398,9 +398,9 @@ export async function storeInbound(env: Env, p: InboundPayload, settings: Settin
     await run(
       db,
       `UPDATE conversations SET last_preview = ?, last_direction = ?, last_inbound_at = COALESCE(?, last_inbound_at), updated_at = ?,
-         needs_reply_since = CASE WHEN ? > 0 THEN COALESCE(needs_reply_since, ?) ELSE needs_reply_since END, report_key = ?
+         needs_reply_since = CASE WHEN ? > 0 AND NOT (COALESCE(paused_until, 0) > ? AND COALESCE(pause_reason, '') IN (${OWNER_PAUSES})) THEN COALESCE(needs_reply_since, ?) ELSE needs_reply_since END, report_key = ?
        WHERE id = ?`,
-      preview, last.direction, lastInboundAt, newInbound > 0 || takeover ? now : conv.updated_at, newInbound, now, key, conv.id,
+      preview, last.direction, lastInboundAt, newInbound > 0 || takeover ? now : conv.updated_at, newInbound, now, now, key, conv.id,
     );
   }
   // The owner answered this customer by hand (in the app, without the dashboard): the Urgent items asked
@@ -414,10 +414,10 @@ export async function storeInbound(env: Env, p: InboundPayload, settings: Settin
   }
   if (takeover) {
     const until = now + settings.pacing.human_takeover_minutes * MIN;
-    // If the customer wrote again after you, keep them marked as waiting so the agent answers when the timer ends.
-    const lastSeen = p.messages[p.messages.length - 1];
-    const waiting = lastSeen?.direction === 'in' ? now : null;
-    await run(db, `UPDATE conversations SET paused_until = ?, pause_reason = 'You replied yourself', needs_reply_since = ? WHERE id = ?`, until, waiting, conv.id);
+    // The chat is the owner's until the timer ends, and nothing is answered afterwards from the stored
+    // messages: a reply the owner writes by hand is never read (the chat list shows it as ours), so an
+    // answer at the end of the timer went out on top of it. The agent is back at the customer's next message.
+    await run(db, `UPDATE conversations SET paused_until = ?, pause_reason = 'You replied yourself', needs_reply_since = NULL WHERE id = ?`, until, conv.id);
     // A reply or draft the agent queued before you wrote no longer fits the chat (for example one
     // waiting to retry because the message box was busy while you typed).
     await cancelAgentJobs(db, conv.id, 'takeover: you replied yourself');
@@ -1020,6 +1020,9 @@ export async function sweepConversations(env: Env, limit = 2): Promise<number> {
   await run(env.DB, 'UPDATE conversations SET needs_reply_since = NULL WHERE needs_reply_since IS NOT NULL AND needs_reply_since <= ?', now - 6 * HOUR);
   return due.length;
 }
+
+/** pause_reason while the owner has the chat (a reply or a draft by hand): customer messages in it wait for the owner. */
+const OWNER_PAUSES = `'You replied yourself', 'You were typing in that chat'`;
 
 /** Stable id for a message when the platform gives none. Exposed for the extension contract tests. */
 export async function contentId(direction: string, body: string, occurrence: number): Promise<string> {

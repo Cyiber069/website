@@ -31,3 +31,23 @@ describe('never promise a refund or a return', () => {
     expect(withoutRefundPromise("I'm really sorry. We'll refund you today. I'm passing it to the team.")).toBe("I'm really sorry. I'm passing it to the team.");
   });
 });
+
+import { renderConversation, type RawDecision } from '../../src/brain/prompt';
+import { enforceDecision } from '../../src/brain/rules';
+import { analyzeTone } from '../../src/brain/tone';
+import { DEFAULT_SETTINGS } from '../../src/lib/settings';
+import type { DecideInput, HistoryMessage } from '../../src/types';
+describe('a free kit ask gets the sponsorship answer', () => {
+  const line = 'Our creators get £20 off codes and 5% commission on every order.';
+  const run = (ask: string) => {
+    const history: HistoryMessage[] = [{ direction: 'in', author: 'customer', body: ask, kind: 'text', ts: 1_794_700_000_000 }];
+    const d: RawDecision = { action: 'reply', parts: [`We don't send out free kits. ${line}`], confidence: 0.9, escalate: null, flags: { opt_out: false, asked_if_bot: false, needs_human: false }, kb_refs: [], note: '' };
+    const input: DecideInput = { channel: 'tiktok', contact_name: null, subject: null, history, context_notes: [], now: 1_794_700_000_000, mode: 'live' };
+    return enforceDecision(d, { settings: DEFAULT_SETTINGS, input, tone: analyzeTone(history).profile, sources: `£20 off 5% commission\n${renderConversation(history, input.now)}` }).parts.join(' ');
+  };
+  it('keeps the code line for a free kit or follow back ask, and still removes it for free delivery', () => {
+    expect(run('But could i get a free kot Kit For conetent')).toContain('5% commission');
+    expect(run('can you follow me back')).toContain('5% commission');
+    expect(run('is it free delivery on the kit')).not.toContain('5% commission');
+  });
+});

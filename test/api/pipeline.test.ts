@@ -194,6 +194,8 @@ describe('owner in the loop', () => {
     const paused = await inbound('whatsapp', t, [msg('m1', 'is the 2000w in stock'), msg('o1', reply, 'out'), msg('o2', 'bro call me on the shop phone', 'out'), msg('m2', 'ok will do')]);
     expect(paused.action).toBe('none');
     expect(paused.reason).toBe('paused');
+    // Nothing is answered from the stored chat when the timer ends: a later reply by hand is never read.
+    expect((await sql('SELECT needs_reply_since FROM conversations WHERE id = ?', [r.conversation_id])).data.results[0].needs_reply_since).toBeNull();
     const view = await api(`/api/conversations/${r.conversation_id}`);
     expect(view.data.conversation.paused_until).toBeGreaterThan(Date.now());
     expect(view.data.messages.find((m: any) => m.body.includes('shop phone')).author).toBe('owner');

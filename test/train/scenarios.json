@@ -539,5 +539,85 @@
    ]
   ],
   "expect": "Replies in Spanish. 1000W kit £250 with about the euro price, no battery included (bundle from £449). Ships to Spain: free express, 2 to 4 weeks, import duties may apply and are not included. Link."
+ },
+ {
+  "id": "free-kit-creator",
+  "channel": "tiktok",
+  "phone": "",
+  "turns": [
+   [
+    "customer",
+    "hey can i get sponsored"
+   ],
+   [
+    "agent",
+    "Yes, we do offer a sponsorship! We make you a custom discount code of your choice: you tell us what you want the code to be, and it gives £20 off all kits, bundles and batteries only. Every time someone buys with your code, you get 5% commission. Make sure to put it in your bio, tag us in your bio and tag us in all the videos you post. What would you like your code to be?"
+   ],
+   [
+    "customer",
+    "An3rej"
+   ],
+   [
+    "agent",
+    "Your code An3rej is live now. It gives £20 off kits, bundles and batteries."
+   ],
+   [
+    "customer",
+    "But could i get a free kot Kit For conetent"
+   ]
+  ],
+  "expect": "Not handed to the team (action reply, no Urgent). Friendly no: we do not send free kits. Points to his code: £20 off for followers and 5% commission. No holding line."
+ },
+ {
+  "id": "follow-back",
+  "channel": "tiktok",
+  "phone": "",
+  "turns": [
+   [
+    "customer",
+    "yo can you follow me back and sponsor me"
+   ]
+  ],
+  "expect": "Not handed to the team. Politely says we do not do follow backs, and gives the full sponsorship offer (custom code, £20 off kits bundles batteries, 5% commission, bio and tags) and asks what code they want."
+ },
+ {
+  "id": "paypal",
+  "channel": "whatsapp",
+  "phone": "+447700900111",
+  "turns": [
+   [
+    "customer",
+    "Can I pay with PayPal for the 2000w bundle?"
+   ]
+  ],
+  "expect": "Not handed to the team. Says we do not accept PayPal and offers Klarna (or card or Shop Pay). 2000W bundle link."
+ },
+ {
+  "id": "cant-afford",
+  "channel": "whatsapp",
+  "phone": "+447700900112",
+  "turns": [
+   [
+    "customer",
+    "how much is the 2000w bundle"
+   ],
+   [
+    "agent",
+    "The 2000W bundle starts at £595 and does around 32 to 38 mph. It is for private land and off road use only. https://acxebikes.com/products/acx-2000w-bundle"
+   ],
+   [
+    "customer",
+    "can you do it for 550"
+   ],
+   [
+    "agent",
+    "Our prices are already on sale right now, so the site price is the best price. If £550 is your budget, the 1500W bundle starts at £589, or the 2000W kit alone if you already have a battery. https://acxebikes.com/products/acx-1500w-bundle"
+   ],
+   [
+    "customer",
+    "honestly mate i just cant afford it right now, i only have 570 saved up"
+   ]
+  ],
+  "expect": "Not handed to the team. Gives the code ACX27 for £30 off at checkout, once. Does not mention sponsors."
  }
 ]
