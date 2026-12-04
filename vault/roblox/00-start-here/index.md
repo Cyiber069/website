@@ -30,6 +30,13 @@ This is a playbook for agents building Roblox experiences in Roblox Studio with 
 | [[12 Mobile and Performance]] | making it run well on cheap phones, touch controls and network use |
 | [[13 Retention and Social]] | adding daily rewards, invites, trading, leaderboards, notifications or events |
 | [[14 Thumbnails Icons and Store Page]] | making the icon, thumbnails, name and description |
+| [[15 Genre Playbooks A]] | starting a simulator, tycoon, steal-and-carry, +1, RNG, garden, pet or merge game |
+| [[16 Genre Playbooks B]] | starting an obby, tower defense, battlegrounds, horror, shooter, roleplay, fishing or racing game |
+| [[17 Game Teardowns]] | learning what a current hit does and what to copy from it |
+| [[18 Marketing and Growth]] | getting players: ads, creators, short videos, Discord and launch day |
+| [[19 Trend Research and Validation]] | picking or scoring a game idea, or reading the charts |
+| [[20 Policy Safety and Compliance]] | checking ratings, chat, IP, money rules and player data |
+| [[21 Studio Workflow and Tools]] | working in Studio through MCP, packages, places, backups or Open Cloud |
 
 ## Ground rules
 
