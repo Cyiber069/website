@@ -9,7 +9,7 @@
 
 ## Rules
 1. Decide what pets do before designing any pet: earn currency, multiply a stat, give a passive ability, or are pure companions to raise. Why: Pet Simulator 99 pets break coins for income, Grow a Garden pets give garden passives, and Adopt Me pets are raised and shown off, and each purpose needs a different economy.
-2. Sell eggs per zone, each with a fixed pool whose best pet is better than anything in the previous zone. Why: in Pet Simulator 99 the egg decides the pet's type, rarity and size, so the next zone's egg is the next goal.
+2. Sell eggs per zone, each with a fixed pool whose best pet is better than anything in the previous zone. Why: when the egg decides which pets are possible, the next zone's egg becomes the next goal by itself.
 3. Show the full pool and odds on every egg before hatching, including free eggs, and show how luck boosts change them. Why: Robux-bought random items must show odds, and consistent odds screens build trust across free and paid eggs; see [[Showing Odds To Players]].
 4. Add variants of each pet (for example a gold and a rainbow version) that are made by combining copies of the base pet. Why: each variant step turns one pet into several goals, so a modest pet list carries a long collection.
 5. Make variant crafting consume copies at a fixed ratio with a success chance shown before confirming, or with no chance at all. Why: a variant recipe turns duplicates into progress instead of clutter.

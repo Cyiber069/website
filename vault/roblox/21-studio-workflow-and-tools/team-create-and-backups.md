@@ -26,7 +26,7 @@
 16. Take an Open Cloud data store snapshot before publishing an update that changes how data is saved. Why: the snapshot guarantees a restorable copy from the old format; one snapshot per day is allowed.
 17. Keep code in Git as well when the game uses Script Sync or Rojo, and commit before every agent session. Why: place version history is per place, while Git gives file-level history and diffs.
 18. Write the version note or commit message in plain English describing player-visible change. Why: the owner reads these to decide what to publish and what to roll back.
-19. Leave Team Create on even for solo work on a published game. Why: cloud auto-save and collaborator history protect against a crashed Studio.
+19. Rule of thumb: leave Team Create on even for solo work on a published game. Why: cloud auto-save and collaborator history protect against a crashed Studio.
 
 ## Checklist
 - [ ] Collaborators have the lowest permission that works.
@@ -53,7 +53,9 @@ local function restoreToHoursAgo(key: string, hours: number)
 		return
 	end
 	local value, info = store:GetVersionAsync(key, first.Version)
-	store:SetAsync(key, value, info:GetUserIds(), info:GetMetadata())
+	local options = Instance.new("DataStoreSetOptions")
+	options:SetMetadata(info:GetMetadata())
+	store:SetAsync(key, value, info:GetUserIds(), options)
 end
 ```
 

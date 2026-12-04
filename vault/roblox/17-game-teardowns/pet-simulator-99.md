@@ -24,6 +24,7 @@
 14. Keep merchandise linked to the game with redeemable codes only if you can support it. Why: the studio's toy line includes in-game codes, a channel only large games can run.
 15. Avoid hype tactics that your community will read as a cash grab. Why: the studio's 2021 NFT sale and a 2023 copyright takedown campaign both drew strong backlash.
 16. Keep the free path playable even if paying is faster. Why: critics call the free tier nearly impossible for competitive play, which is the kind of reputation that limits growth with parents and younger players.
+17. Check `PolicyService:GetPolicyInfoForPlayerAsync()` for `ArePaidRandomItemsRestricted` and `IsPaidItemTradingAllowed`, and give restricted players a non-random path and no trading of paid outcomes. Why: Roblox requires an alternative for those players, and paid luck passes also count as probability modifiers that must be explained in numbers before purchase.
 
 ## Checklist
 - [ ] A new player hatches the first pet within two minutes.
@@ -59,4 +60,4 @@
 - https://videogameschronicle.com/guide/pet-simulator-99-release-date-and-everything-we-know-so-far — December 1 launch, about 99 pets, Pet Box transfer limits and window.
 - https://rowatcher.com/news/pet-simulator-99-inside-roblox-s-most-aggressive-monetization-machine — game pass prices, exclusive eggs, event cadence, retired pets, trading plaza, update count, value drop (analytics site, prices and values are estimates).
 - https://rowatcher.com/news/inside-big-games-how-pet-simulator-became-a-100m-roblox-empire — studio history, Saturday 5 PM GMT updates, creator program, toys, NFT and takedown backlash, free-tier criticism (analytics site, revenue figures are estimates).
-- https://create.roblox.com/docs/production/monetization/paid-random-items — paid random items must disclose odds.
+- https://create.roblox.com/docs/production/monetization/paid-random-items — paid eggs and luck boosts count as paid random items; odds before purchase; PolicyService restriction and trading checks.
