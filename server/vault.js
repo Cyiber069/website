@@ -40,6 +40,7 @@ function graph(wsId) {
   if (!ws) return { nodes: [], edges: [], words: 0, ideas: 0 };
   const base = path.join(VAULT_DIR, wsId), sdir = skillsDir(ws);
   const nodes = [];
+  const sparks = (n, text) => ideas(text).forEach((t, i) => nodes.push({ id: n.id + '#' + (i + 1), title: t, kind: 'idea', parent: n.id, index: i + 1, chapter: n.chapter, chapterName: n.chapterName, words: 0, links: [] }));
   const add = (file, id, chapter, chapterName, isIndex, extra) => {
     const text = fs.readFileSync(file, 'utf8');
     const title = (text.match(/^#\s+(.+)$/m) || [, pretty(path.basename(file, '.md'))])[1].trim();
@@ -52,14 +53,17 @@ function graph(wsId) {
   for (const file of walk(base)) {
     const rel = path.relative(base, file).split(path.sep).join('/');
     const chapter = rel.includes('/') ? rel.split('/')[0] : 'root';
-    add(file, rel, chapter, pretty(chapter), /(^|\/)index\.md$/.test(rel));
+    const { n, text } = add(file, rel, chapter, pretty(chapter), /(^|\/)index\.md$/.test(rel), chapter === 'lessons' || chapter === 'inbox' ? { yours: true } : {});
+    if (/^##\s+Rules\b/im.test(text)) sparks(n, text); // a page's numbered rules become ideas on the map
   }
-  // Each skill file is its own cluster, with one spark per rule.
+  // The skill library is one cluster around the master playbook, with one spark per rule.
   for (const file of walk(sdir)) {
     const name = path.basename(file, '.md'), id = SKILL_PREFIX + path.relative(sdir, file).split(path.sep).join('/');
-    const { n, text } = add(file, id, 'skill:' + name, null, true, { skill: true, core: CORE_DOCS.test(name) });
-    ideas(text).forEach((t, i) => nodes.push({ id: id + '#' + (i + 1), title: t, kind: 'idea', parent: id, index: i + 1, chapter: n.chapter, chapterName: n.chapterName, words: 0, links: [] }));
+    const { n, text } = add(file, id, 'skills', 'Skill library', /^MASTER_PLAYBOOK/i.test(name), { skill: true, core: CORE_DOCS.test(name) });
+    sparks(n, text);
   }
+  const names = new Map(nodes.filter(n => n.isIndex && !n.skill).map(n => [n.chapter, n.title])); // "04 UI and HUD", not "04 Ui And Hud"
+  for (const n of nodes) if (names.has(n.chapter)) n.chapterName = names.get(n.chapter);
   const byTitle = new Map(nodes.filter(n => n.kind === 'note').map(n => [n.title.toLowerCase(), n.id]));
   const edges = [], seen = new Set();
   const link = (a, b) => { const k = a < b ? a + '|' + b : b + '|' + a; if (a !== b && !seen.has(k)) { seen.add(k); edges.push([a, b]); } };
@@ -96,7 +100,8 @@ function readingList(wsId, agent) {
     const all = walk(sdir);
     for (const s of agent.skills) files.push(...all.filter(f => path.basename(f).toLowerCase().startsWith(s.toLowerCase())));
   }
-  for (const ch of agent.reads || []) files.push(...walk(path.join(base, ch)));
+  // Big chapters: only the index is required; it lists every page so the agent opens the ones its task needs.
+  for (const ch of agent.reads || []) { const idx = path.join(base, ch, 'index.md'); files.push(...(fs.existsSync(idx) ? [idx] : walk(path.join(base, ch)))); }
   const lessons = path.join(base, 'lessons', agent.id + '.md');
   if (fs.existsSync(lessons)) files.push(lessons);
   return [...new Set(files)];

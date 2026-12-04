@@ -330,23 +330,45 @@ function md(text) {
 }
 async function mountVault() {
   const v = $('#view');
-  v.innerHTML = `<canvas id="galaxy" aria-label="Map of the vault. Drag to rotate, scroll to zoom, select a star to read the note."></canvas><div class="vault-hud" id="vhud"></div><div class="legend" id="vlegend"></div><div id="vreader"></div>`;
-  galaxy = Galaxy($('#galaxy'), { onSelect: (id, rule) => id ? showNote(id, rule) : closeNote() });
+  v.innerHTML = `<canvas id="galaxy" aria-label="Map of the brain. Drag to rotate, scroll to zoom, select a star to read it."></canvas>
+    <div class="vault-hud" id="vhud"></div>
+    <div class="vbar"><button class="vbtn" data-act="vreset">Core</button><button class="vbtn" data-act="vsearch">Search <kbd>/</kbd></button><button class="vbtn" data-act="vwatch" aria-pressed="false"><span class="vdot"></span>Watch agents</button><button class="vbtn" data-act="vstats">Pages</button><button class="vbtn" data-act="vrefresh">Refresh</button></div>
+    <div class="vtools" role="toolbar" aria-label="Map controls"><button data-act="vzoom" data-id="0.8" aria-label="Zoom out">&minus;</button><button data-act="vzoom" data-id="1.25" aria-label="Zoom in">+</button><button data-act="vreset" aria-label="Back to the core">&#8634;</button><button data-act="vlinks" aria-label="Show or hide links" aria-pressed="true">&#8734;</button><button data-act="vpause" aria-label="Pause or play" aria-pressed="false">&#10074;&#10074;</button></div>
+    <div id="vsearchbox" hidden><input id="vq" placeholder="Search pages and ideas" autocomplete="off"><div id="vresults"></div></div>
+    <div id="vstatsbox" hidden></div><div id="vreader"></div>`;
+  galaxy = Galaxy($('#galaxy'), { onSelect: (id, rule) => id ? showNote(id, rule) : closeNote(), onAgent: (id) => { villagePick = id; location.hash = '#village'; }, onFps: (f) => { const e = $('#vfps'); if (e) e.textContent = f + ' fps'; } });
   try { vaultGraph = await api('/api/vault?ws=' + wsId); } catch { vaultGraph = { nodes: [], edges: [], words: 0 }; }
   if (route !== 'vault' || !galaxy) return;
   galaxy.setData(vaultGraph);
-  const notes = vaultGraph.nodes.filter(n => n.kind !== 'idea');
-  $('#vhud').innerHTML = vaultGraph.nodes.length ? `<h1>The brain</h1><p>${vaultGraph.ideas ? vaultGraph.ideas.toLocaleString() + ' ideas across ' : ''}${notes.length} notes, ${vaultGraph.words.toLocaleString()} words. A signal fires from the core when an agent reads a note.</p>`
-    : `<h1>The vault is empty</h1><p>Add markdown notes under vault/${esc(wsId)}/ and they appear here.</p>`;
-  if (vaultGraph.nodes.length) {
-    const groups = {};
-    for (const n of notes) { const g = n.skill ? 'Skill library' : n.chapterName; (groups[g] = groups[g] || []).push(n); }
-    $('#vhud').innerHTML += `<label class="notepick">Open a note<select id="vpick"><option value="">Choose a note…</option>${Object.keys(groups).sort().map(g =>
-      `<optgroup label="${esc(g)}">${groups[g].sort((a, b) => b.isIndex - a.isIndex || a.title.localeCompare(b.title)).map(n => `<option value="${esc(n.id)}">${esc(n.title)}</option>`).join('')}</optgroup>`).join('')}</select></label>`;
-    $('#vpick').onchange = (e) => e.target.value && showNote(e.target.value);
-  }
-  $('#vlegend').innerHTML = galaxy.chapters().map(c => `<button data-act="vfocus" data-id="${esc(c.id)}"><span class="dot" style="color:${c.color}"></span>${esc(c.name)}${c.ideas ? ` <span class="faint num">${c.ideas}</span>` : ''}</button>`).join('');
+  galaxy.setAgents(ws().agents.map(a => ({ id: a.id, name: a.name, color: a.color, reads: (a.reads || []).concat(a.skills && a.skills.length ? ['skills'] : []) })));
+  const st = vaultStats();
+  $('#vhud').innerHTML = vaultGraph.nodes.length ? `<div class="vkicker"><span class="vdot"></span>Brain <span class="faint" id="vfps"></span></div><h1>${esc(ws().name)}</h1>
+    <p>The brain your agents read: <b>${st.pages}</b> pages and <b>${st.ideas.toLocaleString()}</b> ideas, ${st.words.toLocaleString()} words, with <b>${st.yours}</b> of your own lessons and notes.</p>`
+    : `<h1>The brain is empty</h1><p>Add markdown notes under vault/${esc(wsId)}/ and they appear here.</p>`;
   if (openNote) showNote(openNote);
+}
+function vaultStats() {
+  const g = vaultGraph, notes = g.nodes.filter(n => n.kind !== 'idea'), deg = new Map();
+  for (const [a, b] of g.edges) for (const x of [a, b]) if (!x.includes('#')) deg.set(x, (deg.get(x) || 0) + 1);
+  const groups = {}; for (const n of g.nodes) if (n.kind === 'idea') groups[n.chapter] = (groups[n.chapter] || 0) + 1;
+  const name = (c) => (g.nodes.find(n => n.chapter === c) || {}).chapterName || c;
+  return { pages: notes.length, ideas: g.ideas || 0, links: g.edges.length, words: g.words || 0, yours: notes.filter(n => n.yours).length,
+    groups: Object.entries(groups).sort((a, b) => b[1] - a[1]).map(([c, k]) => ({ id: c, name: name(c), n: k })),
+    connected: notes.filter(n => !n.isIndex).map(n => ({ id: n.id, name: (n.chapterName || '') + ' › ' + n.title, n: deg.get(n.id) || 0 })).sort((a, b) => b.n - a.n).slice(0, 8) };
+}
+function vaultStatsPanel() {
+  const st = vaultStats(), bars = (list, act) => { const max = Math.max(1, ...list.map(x => x.n)); return list.map(x => `<button class="vbar-row" data-act="${act}" data-id="${esc(x.id)}"><span class="grow">${esc(x.name)}</span><span class="num">${x.n}</span><i style="width:${(x.n / max * 100).toFixed(1)}%"></i></button>`).join(''); };
+  return `<div class="vstats"><button class="vx" data-act="vstats" aria-label="Close">&times;</button>
+    <div class="vtiles">${[['Pages', st.pages, `${st.words.toLocaleString()} words`, '#8b7bff'], ['Ideas', st.ideas.toLocaleString(), 'numbered rules on the pages', '#4ccb86'], ['Links', st.links.toLocaleString(), 'between pages and ideas', '#6aa9ff'], ['Yours', st.yours, 'lessons and notes from your reviews', '#ff8fd8']]
+      .map(([l, n, d, c]) => `<div class="vtile" style="--c:${c}"><b>${n}</b><span>${l}</span><small>${d}</small></div>`).join('')}</div>
+    <div class="vcols"><div class="vcol"><h3><span class="vdot" style="background:#4ccb86"></span>Ideas by group</h3><p class="faint">Click to fly there</p>${bars(st.groups, 'vfly')}</div>
+    <div class="vcol"><h3><span class="vdot" style="background:#6aa9ff"></span>Most connected</h3><p class="faint">Links to other pages · click to open</p>${bars(st.connected, 'vopen')}</div></div></div>`;
+}
+function vaultSearch(q) {
+  q = q.trim().toLowerCase(); const r = $('#vresults'); if (!r) return;
+  if (!q) { r.innerHTML = ''; return; }
+  const hits = galaxy.nodes().filter(n => n.title.toLowerCase().includes(q)).sort((a, b) => (a.kind === 'idea') - (b.kind === 'idea')).slice(0, 12);
+  r.innerHTML = hits.length ? hits.map(n => `<button data-act="vhit" data-id="${esc(n.id)}"><span>${esc(n.title)}</span><small class="faint">${n.kind === 'idea' ? 'Idea · ' : ''}${esc(n.chapterName || '')}</small></button>`).join('') : '<div class="faint" style="padding:8px">Nothing found</div>';
 }
 async function showNote(id, rule) {
   openNote = id; galaxy && galaxy.select(rule ? id + '#' + rule : id);
@@ -618,6 +640,17 @@ document.addEventListener('click', (e) => {
   else if (a === 'gameRemove') act(async () => { await api('/api/games/' + id, { remove: true }); await load(); render(true); toast('Removed'); });
   else if (a === 'closeNote') closeNote();
   else if (a === 'vfocus') galaxy && galaxy.focus(id);
+  else if (a === 'vreset') { galaxy && galaxy.reset(); closeNote(); }
+  else if (a === 'vzoom') galaxy && galaxy.zoomBy(Number(id));
+  else if (a === 'vlinks') el.setAttribute('aria-pressed', String(galaxy.toggleLinks()));
+  else if (a === 'vpause') el.setAttribute('aria-pressed', String(galaxy.togglePause()));
+  else if (a === 'vwatch') { const on = el.getAttribute('aria-pressed') !== 'true'; el.setAttribute('aria-pressed', String(on)); galaxy.setWatch(on); toast(on ? 'Following the agents: the map flies to each page they read' : 'Stopped following'); }
+  else if (a === 'vstats') { const b = $('#vstatsbox'); b.hidden = !b.hidden; if (!b.hidden) b.innerHTML = vaultStatsPanel(); }
+  else if (a === 'vfly') { $('#vstatsbox').hidden = true; galaxy.flyTo(id); }
+  else if (a === 'vopen') { $('#vstatsbox').hidden = true; galaxy.flyTo(id); showNote(id); }
+  else if (a === 'vsearch') { const b = $('#vsearchbox'); b.hidden = !b.hidden; if (!b.hidden) { $('#vq').value = ''; vaultSearch(''); $('#vq').focus(); } }
+  else if (a === 'vhit') { $('#vsearchbox').hidden = true; galaxy.flyTo(id); const [nid, rule] = id.split('#'); showNote(nid, rule ? Number(rule) : null); }
+  else if (a === 'vrefresh') { galaxy.destroy(); galaxy = null; render(true); }
   else if (a === 'wl') { const n = vaultGraph && vaultGraph.nodes.find(n => n.title.toLowerCase() === el.dataset.title.toLowerCase()); n ? showNote(n.id) : toast('That note does not exist yet', true); }
 });
 document.addEventListener('submit', (e) => {
@@ -668,7 +701,7 @@ function connect() {
   es.addEventListener('state', bump);
   es.addEventListener('event', (m) => {
     bump();
-    try { const ev = JSON.parse(m.data); if (galaxy && ev.noteId) { const a = agent(ev.agentId); galaxy.pulse(ev.noteId, a.color, a.name); } } catch {}
+    try { const ev = JSON.parse(m.data); if (galaxy && ev.noteId) { const a = agent(ev.agentId); galaxy.pulse(ev.noteId, a.color, a.name, a.id); } } catch {}
   });
   es.onopen = () => act(load);
 }
@@ -684,3 +717,11 @@ document.addEventListener('drop', (e) => {
   else act(async () => importFiles(await droppedFiles(e.dataTransfer)));
 });
 document.addEventListener('paste', (e) => { if (route === 'chat' && e.clipboardData && e.clipboardData.files.length) addPics(e.clipboardData.files); });
+// Brain map: "/" searches, Escape closes the search and the stats panel.
+document.addEventListener('input', (e) => { if (e.target.id === 'vq') vaultSearch(e.target.value); });
+document.addEventListener('keydown', (e) => {
+  if (route !== 'vault' || !galaxy) return;
+  if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); $('#vsearchbox').hidden = false; $('#vq').value = ''; vaultSearch(''); $('#vq').focus(); }
+  else if (e.key === 'Escape') { $('#vsearchbox').hidden = true; $('#vstatsbox').hidden = true; }
+  else if (e.key === 'Enter' && e.target.id === 'vq') { const b = $('#vresults button'); if (b) b.click(); }
+});

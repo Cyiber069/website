@@ -91,7 +91,7 @@ function buildPrompt(t, p, ws, agent) {
 - template/: the base project new games start from; library/house/catalog.json: thousands of ready assets with Roblox ids, free for the owner's games (search it before making anything new)
 - .claude/skills/: art, audio and thumbnail know-how. Ignore its tools/ folder: those need RoAutomation's own keys.` : '',
     t.chat ? chatContext(ws.id) : '',
-    files.length ? `READ BEFORE YOU START (required, use the Read tool on each):\n${files.map(f => '- ' + f).join('\n')}` : '',
+    files.length ? `READ BEFORE YOU START (required, use the Read tool on each):\n${files.map(f => '- ' + f).join('\n')}\nEach chapter index.md lists that chapter's pages: also open the pages that match this task (not all of them).` : '',
     `YOUR TASK: ${t.title}\n${(t.detail || '').split('<cli>').join(q(CLI))}`,
     fb ? `FEEDBACK ON EARLIER ATTEMPTS (fix all of this first):\n${fb}` : '',
     `COMMANDS (run them with your shell tool, Bash or PowerShell, exactly as written):
