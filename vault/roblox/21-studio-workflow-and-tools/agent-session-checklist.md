@@ -25,7 +25,7 @@
 15. Save at the end with `save_place` and a version note describing the player-visible change, and do not publish. Why: publishing is the owner's decision.
 16. Hand off with: the done-condition and whether it is met, every changed script or path, every instance or asset added, tests run with results, known issues, and what the owner must do next (review, publish, restart servers). Why: the owner needs a complete list of changes made outside any diff.
 17. Report anything you could not verify as unverified rather than working. Why: "should work" in a hand-off becomes a live bug.
-18. When the session teaches something new about the factory's process, add a dated line under "Lessons from launched games" in the matching skill file only for launched games, and otherwise note it in the hand-off. Why: the playbooks improve only from recorded lessons.
+18. When a launched game teaches something new, add a dated line under "Lessons from launched games" in the matching skill file; for unlaunched work, put the lesson in the hand-off instead. Why: the playbooks improve only from recorded lessons.
 
 ## Checklist
 - [ ] Owner approval and a one-line done-condition recorded.
