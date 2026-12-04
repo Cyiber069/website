@@ -81,7 +81,7 @@ return SafeTeleport
 ```lua
 --!strict
 -- Server: warn and save before a delayed restart
-game.ServerRestartScheduled:Connect(function(restartTime: number, source: Enum.ServerRestartSource, attributes)
+game.ServerRestartScheduled:Connect(function(restartTime, source, attributes) -- see the DataModel reference for exact types
 	-- broadcast restartTime to clients for a countdown, then save every player now
 end)
 ```
