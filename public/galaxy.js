@@ -42,8 +42,8 @@
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const light = Math.min(innerWidth, innerHeight) < 700; // phones get fewer particles
     let W = 0, H = 0, dpr = 1, nodes = [], edges = [], hubs = [], byId = new Map(), agents = [], agentEdges = [], dust = [], disk = [], signals = [];
-    let yaw = 0.6, pitch = innerWidth < 700 ? 0.75 : 0.2, zoom = 1, zoomT = 1, selected = null, hover = null, pulses = [], raf = 0, dead = false, dim = null;
-    let showLinks = true, paused = still, watch = false, clock = 0, last = 0, fpsN = 0, fpsT = 0;
+    let yaw = 0.6, pitch = innerWidth < 700 ? 0.75 : 0.2, zoom = 1.2, zoomT = 1.2, selected = null, hover = null, pulses = [], raf = 0, dead = false, dim = null;
+    let groups = null, showLinks = true, paused = still, watch = false, clock = 0, last = 0, fpsN = 0, fpsT = 0;
     const cam = { x: 0, y: 0, z: 0 }, camT = { x: 0, y: 0, z: 0 }, core = { x: 0, y: 0, z: 0 };
     const ptrs = new Map(); let moved = 0, pinch = 0, lastTouch = 0, down = [0, 0];
     const bg = nebula();
@@ -96,6 +96,7 @@
       });
       signals = Array.from({ length: still ? 0 : Math.min(90, Math.ceil(edges.length / 12)) }, (_, i) => ({ e: Math.floor(rng('s' + i)() * edges.length), u: rng('u' + i)(), v: 0.004 + rng('v' + i)() * 0.006 }));
       if (selected && !byId.has(selected)) selected = null;
+      groups = null;
       linkAgents();
     }
 
@@ -205,10 +206,13 @@
           for (const e of list) { ctx.moveTo(e.a.p.sx, e.a.p.sy); ctx.lineTo(e.b.p.sx, e.b.p.sy); }
           ctx.stroke();
         };
-        const live = edges.filter(e => !(off(e.a) && off(e.b)));
-        line(live.filter(e => e.idea), '#e6e0ff', 0.5, 0.11);
-        line(live.filter(e => !e.idea && !e.cross), '#d9d2ff', 0.7, 0.2);
-        line(live.filter(e => e.cross), '#c7b8ff', 0.6, 0.12);
+        if (!groups || groups.dim !== dim) { // regroup only when the focused chapter changes, not every frame
+          const live = edges.filter(e => !(off(e.a) && off(e.b)));
+          groups = { dim, idea: live.filter(e => e.idea), inner: live.filter(e => !e.idea && !e.cross), cross: live.filter(e => e.cross) };
+        }
+        if (zoom > 1.3 || dim) line(groups.idea, '#e6e0ff', 0.5, 0.11); // thousands of short lines: only once you zoom in
+        line(groups.inner, '#d9d2ff', 0.7, 0.2);
+        line(groups.cross, '#c7b8ff', 0.6, 0.12);
         line(agentEdges.filter(e => !off(e.b)), '#b79cff', 0.6, 0.1);
         if (sel) line(edges.filter(e => e.a === sel || e.b === sel).concat(agentEdges.filter(e => e.a === sel)), '#ffffff', 1.3, 0.8);
       }
@@ -224,6 +228,7 @@
         for (const n of list) {
           const tw = still ? 1 : 0.8 + 0.2 * Math.sin(t / 650 + n.tw), f = fade(n.p.z) * (off(n) ? 0.15 : 1), hot = n === sel || n === hover;
           const r = n.size * n.p.k * (hot ? 1.8 : 1);
+          if (n.kind === 'idea' && !hot && r < 1.1) { ctx.globalAlpha = 0.7 * tw * f; ctx.fillStyle = n.color; ctx.fillRect(n.p.sx - 1, n.p.sy - 1, 2, 2); continue; } // tiny sparks: a dot is enough
           glow(n.p, n.color, r * (n.kind === 'idea' ? 4 : 5.5), (n.kind === 'idea' ? 0.6 : 0.9) * tw * f);
           if (n.kind !== 'idea' || hot) glow(n.p, '#ffffff', r * 1.7, (hot ? 1 : 0.85) * f);
         }
@@ -336,7 +341,7 @@
         camT.x = n.x * 0.75; camT.y = n.y * 0.75; camT.z = n.z * 0.75; zoomT = n.kind === 'idea' ? 3 : n.isIndex ? 2 : 2.6;
         if (!n.isIndex) selected = n.id;
       },
-      reset() { camT.x = camT.y = camT.z = 0; zoomT = 1; selected = null; dim = null; },
+      reset() { camT.x = camT.y = camT.z = 0; zoomT = 1.2; selected = null; dim = null; },
       zoomBy(f) { zoomT = Math.min(6, Math.max(0.4, zoomT * f)); },
       toggleLinks() { return (showLinks = !showLinks); },
       togglePause() { return (paused = !paused); },

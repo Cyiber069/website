@@ -4,7 +4,7 @@
 
 ## What this workspace is
 
-This is a playbook for agents building Roblox experiences in Roblox Studio with Luau. Its single goal is retention: players who enjoy the first session, come back the next day, and keep finding reasons to return. Every chapter is written as rules plus the reason each rule works, so you can adapt a rule when a game's genre does not fit the example.
+This is a playbook for agents building Roblox experiences in Roblox Studio with Luau. Its single goal is retention: players who enjoy the first session, come back the next day, and keep finding reasons to return. Every chapter has an index listing its pages; open the pages that match your task. Each page is numbered rules plus the reason each rule works, so you can adapt a rule when a game's genre does not fit the example.
 
 ## Notes in this chapter
 
@@ -25,6 +25,11 @@ This is a playbook for agents building Roblox experiences in Roblox Studio with 
 | [[07 Playtesting]] | checking work before hand-off |
 | [[08 Launch and LiveOps]] | publishing, measuring and updating |
 | [[09 Luau Standards]] | writing or reviewing any code |
+| [[10 Rarity and RNG]] | adding eggs, lucky blocks, drop tables, mutations or luck boosts |
+| [[11 Characters VFX and Assets]] | making effects, rigs, animations, pets, sounds or picking Creator Store assets |
+| [[12 Mobile and Performance]] | making it run well on cheap phones, touch controls and network use |
+| [[13 Retention and Social]] | adding daily rewards, invites, trading, leaderboards, notifications or events |
+| [[14 Thumbnails Icons and Store Page]] | making the icon, thumbnails, name and description |
 
 ## Ground rules
 

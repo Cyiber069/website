@@ -10,7 +10,7 @@
 ## Rules
 1. Use Roblox's definitions: D1 is the share of new users who return the day after their first visit, D7 return on day 7, D30 on day 30, grouped by the date of first play. Why: mixing definitions makes numbers from different tools look better or worse than they are.
 2. Remember that cohort data arrives late: a cohort's D7 appears seven days after its first-play date and its D30 thirty days after. Why: judging an update on D30 the next day reads an old cohort, not the change.
-3. Compare your numbers against the similar-experience benchmarks and percentiles in Roblox Analytics, not against one universal target. Why: Roblox benchmarks retention by genre because a good obby D1 and a good roleplay D1 differ.
+3. Compare your numbers against the benchmark set on the Experience Overview, toggling between similar experiences and your genre, not against one universal target. Why: a good obby D1 and a good roleplay D1 differ, and Roblox's scorecard colours your KPIs against that peer group.
 4. Treat the common "aim for 20 to 25% D1" as a folk rule of thumb, not a Roblox figure. Why: it circulates on forums without a source, and genre ranges published by third parties are also unsourced estimates.
 5. Fix D1 first by improving the core loop, the first-time experience and performance on every device. Why: Roblox's retention guide ties D1 to those three, and no later system saves a game players quit on day one.
 6. Get players to the fun within the first five minutes. Why: Roblox's guide names five minutes as the target, and every minute before the fun is lost D1; see [[First Reward Inside Thirty Seconds]].
@@ -20,7 +20,7 @@
 10. Wait for a meaningful cohort before drawing conclusions, as a rule of thumb at least a few hundred new users per cohort. Why: small cohorts swing wildly from day to day.
 11. Read retention together with 7-day playtime per user, 7-day conversion and 7-day and 30-day revenue per user from cohort analytics. Why: a change that lifts D1 but cuts playtime or spending can still hurt the game.
 12. Watch performance metrics (crashes, frame rate, errors) beside D1, especially on phones. Why: Roblox lists performance as a D1 lever, and a crash on a low-end phone looks like a design problem in retention data; see [[12 Mobile and Performance]].
-13. Track retention by the source players came from, such as home recommendations, search, share links and ads, when the dashboard offers it. Why: players from different sources behave differently, and a bad ad campaign can make good design look bad.
+13. Break retention down by acquisition source (Home Recommendations versus Other, such as external links and ads) on the Retention page before reacting to a drop. Why: Roblox notes a drop can come from a shift in traffic mix rather than a worse game.
 14. Do not chase retention numbers with dark patterns such as punishing streak loss or fake urgency. Why: they can lift a metric briefly while damaging trust, and they break Roblox rules; see [[Fair Offer Design]].
 
 ## Checklist
@@ -50,4 +50,5 @@
 
 ## Sources
 - https://create.roblox.com/docs/production/analytics/retention — D1, D7, D30 definitions, cohort timing, cohort metrics, levers for each stage, five-minute fun target
+- https://devforum.roblox.com/t/analytics-view-retention-by-acquisition-source-and-select-your-benchmark-set/4010157 — retention by acquisition source, similar-experience and genre benchmark sets
 - https://rowatcher.com/news/retention-benchmarks-by-roblox-genre-what-good-actually-looks-like — the folk 20 to 25% D1 rule and unsourced genre ranges
