@@ -18,7 +18,8 @@
           "skills": [
             "MASTER_PLAYBOOK",
             "NEW_GAME_CHECKLIST",
-            "REUSABLE_TEMPLATE_PLAN"
+            "REUSABLE_TEMPLATE_PLAN",
+            "14"
           ]
         },
         {
@@ -34,7 +35,8 @@
             "MASTER_PLAYBOOK",
             "02",
             "07",
-            "REUSABLE_TEMPLATE_PLAN"
+            "REUSABLE_TEMPLATE_PLAN",
+            "14"
           ],
           "writer": true
         },
@@ -51,7 +53,8 @@
             "MASTER_PLAYBOOK",
             "07",
             "08",
-            "09"
+            "09",
+            "14"
           ],
           "tools": [
             "studio"
@@ -69,7 +72,8 @@
             "MASTER_PLAYBOOK",
             "04",
             "13",
-            "03"
+            "03",
+            "14"
           ],
           "tools": [
             "studio"
@@ -86,7 +90,8 @@
           "skills": [
             "MASTER_PLAYBOOK",
             "09",
-            "04"
+            "04",
+            "14"
           ],
           "tools": [
             "studio"
@@ -153,7 +158,8 @@
           ],
           "role": "You keep the vault tidy: turn repeated review feedback into clear rules, merge duplicates, and fix broken links. You never delete a lesson without replacing it with a better rule.",
           "skills": [
-            "MASTER_PLAYBOOK"
+            "MASTER_PLAYBOOK",
+            "14"
           ]
         },
         {
@@ -247,7 +253,8 @@
           ],
           "skills": [
             "MASTER_PLAYBOOK",
-            "06"
+            "06",
+            "14"
           ],
           "writer": true,
           "role": "You design the shop: passes, products, starter pack and price steps, following the monetization skill and Roblox's rules. Never sell random items without showing the odds, never use fake urgency."

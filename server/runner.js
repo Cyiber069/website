@@ -86,6 +86,10 @@ function buildPrompt(t, p, ws, agent) {
     `YOUR ROLE\n${agent.role}`,
     `PROJECT: ${p.name}\n${p.brief || '(no brief written yet)'}`,
     `WORKING FOLDER: ${S.projectDir(p)}\nKeep every file you create inside this folder.\nSHARED LIBRARY (read-only unless you are the Librarian): ${S.LIBRARY_DIR}. Images, models, audio and scripts the owner imported; reuse them before making new ones.`,
+    S.kitDir() ? `ROAUTOMATION KIT (read-only, never edit it; copy what you use into your working folder): ${S.kitDir()}
+- starters/<id>/: whole playable games to fork (starter.json says what it is; read its guide.md before changing anything; base.rbxl is the world, src/ the code)
+- template/: the base project new games start from; library/house/catalog.json: thousands of ready assets with Roblox ids, free for the owner's games (search it before making anything new)
+- .claude/skills/: art, audio and thumbnail know-how. Ignore its tools/ folder: those need RoAutomation's own keys.` : '',
     t.chat ? chatContext(ws.id) : '',
     files.length ? `READ BEFORE YOU START (required, use the Read tool on each):\n${files.map(f => '- ' + f).join('\n')}` : '',
     `YOUR TASK: ${t.title}\n${(t.detail || '').split('<cli>').join(q(CLI))}`,
@@ -214,6 +218,7 @@ function startLive(t, p, ws, agent, cap) {
   if (tools.includes('studio')) args.splice(args.indexOf('Grep') + 1, 0, 'mcp__Roblox_Studio');
   if (tools.includes('blender')) args.splice(args.indexOf('Grep') + 1, 0, 'mcp__blender');
   if (V.skillsDir(ws)) args.push('--add-dir', V.skillsDir(ws));
+  if (S.kitDir()) args.push('--add-dir', S.kitDir());
   if (model) args.push('--model', model);
   const child = spawnClaude(args, {
     cwd: S.projectDir(p),

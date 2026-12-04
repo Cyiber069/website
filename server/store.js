@@ -7,6 +7,13 @@ const ROOT = path.join(__dirname, '..');
 const DATA_DIR = process.env.NIGHTSHIFT_DATA || path.join(ROOT, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 const PROJECTS_DIR = path.join(DATA_DIR, 'projects');
+// The RoAutomation workspace on this PC (starters, template, house asset catalog), found where its app keeps it.
+function kitDir() {
+  const home = require('os').homedir();
+  let d = path.join(home, 'RoAutomation');
+  try { d = JSON.parse(fs.readFileSync(path.join(home, '.roautomation', 'workspace.json'), 'utf8')).path || d; } catch {}
+  return fs.existsSync(path.join(d, 'starters')) ? d : '';
+}
 
 const config = JSON.parse(fs.readFileSync(path.join(ROOT, 'config', 'workspaces.json'), 'utf8'));
 
@@ -73,4 +80,4 @@ function spentToday() {
 const LIBRARY_DIR = path.join(DATA_DIR, 'library'); // assets the owner imports; agents may read them
 fs.mkdirSync(LIBRARY_DIR, { recursive: true });
 module.exports = { LIBRARY_DIR, ROOT, DATA_DIR, PROJECTS_DIR, config, get db() { return db; }, save, flush, id, now,
-  listeners, emit, event, changed, workspace, agentOf, project, task, projectDir, spentToday };
+  kitDir, listeners, emit, event, changed, workspace, agentOf, project, task, projectDir, spentToday };

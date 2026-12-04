@@ -332,6 +332,20 @@ async function api(req, res, url) {
       S.db.tasks.push(Object.assign(R.newTask(R.desk(w.id).id, 'librarian', 'File the imported notes into the brain', `New notes are in ${path.join(V.VAULT_DIR, w.id, 'inbox')}. Move each one into the chapter folder under ${path.join(V.VAULT_DIR, w.id)} that it is about. If no chapter fits, create one (a folder named NN-topic with an index.md that links its notes). Make every note follow the vault format: line 1 "# Title" (unique), line 3 "> one-sentence summary", [[Title]] links to related notes. Merge duplicates, keep the owner's facts, invent nothing. When the inbox is empty, submit a short list of where each note went for review.`, 'owner'), { sortInbox: true }));
     S.changed(); return send(res, 200, out);
   }
+  if (p === '/api/starters') { // RoAutomation's starter games found on this PC
+    const k = S.kitDir(); if (!k) return send(res, 200, []);
+    const out = [];
+    for (const d of fs.readdirSync(path.join(k, 'starters'))) { try { const j = JSON.parse(fs.readFileSync(path.join(k, 'starters', d, 'starter.json'), 'utf8')); out.push({ id: d, name: String(j.name || d), line: String(j.line || ''), genre: String(j.genre || '') }); } catch {} }
+    return send(res, 200, out);
+  }
+  if (p === '/api/starters/start' && m === 'POST') { // the Lead starts a new game from a starter
+    const w = S.workspace(body.ws), k = S.kitDir(), id = String(body.id || '');
+    if (!w || !k || !/^[\w-]+$/.test(id) || !fs.existsSync(path.join(k, 'starters', id, 'starter.json'))) return bad(res, 'No such starter');
+    const j = JSON.parse(fs.readFileSync(path.join(k, 'starters', id, 'starter.json'), 'utf8'));
+    const pr = createProject({ workspace: w.id, name: String(j.name || id) + ' (new game)', brief: `Started from the RoAutomation starter "${j.name}" (${j.genre}): ${j.line}`, kickoff: false });
+    S.db.tasks.push(R.newTask(pr.id, w.agents.find(a => a.isLead).id, 'Start a new game from the ' + j.name + ' starter', `Copy ${path.join(k, 'starters', id)} into your working folder (the starter stays untouched). Read its guide.md fully. Write a short plan: the owner's own theme and names to replace the starter's (the guide says what must change first), which systems stay, and the first three tasks for the team. Then submit for review the plan plus one line telling the owner to open base.rbxl from the working folder in Roblox Studio, so the Builder can put the src/ code into it.`));
+    S.changed(); return send(res, 200, { projectId: pr.id });
+  }
   if (p === '/api/library') { // everything imported, grouped by kind
     const walk = (d, base = d) => fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name), base) : [path.relative(base, path.join(d, e.name)).split(path.sep).join('/')]) : [];
     return send(res, 200, walk(S.LIBRARY_DIR).slice(0, 3000));

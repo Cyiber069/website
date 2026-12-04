@@ -20,7 +20,7 @@ const ICON = {
   more: ic('<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>'),
 };
 
-let village = null, villagePick = null, libList = null, pendingPics = [];
+let village = null, villagePick = null, libList = null, starters = null, pendingPics = [];
 let ST = null, wsId = localStorage.getItem('ns_ws') || '', route = 'home', dirty = false;
 let reviewTab = 'pending', marketSort = '', marketData = null, marketErr = '', galaxy = null, vaultGraph = null, openNote = null, access = null;
 const ws = () => ST.workspaces.find(w => w.id === wsId) || ST.workspaces[0];
@@ -433,11 +433,14 @@ function addPics(files) {
 function viewLibrary() {
   setTop('Library', 'Drop files or whole folders. Pictures, models, sounds and scripts go to the library for agents to reuse; notes go to the Brain, and the Librarian files them into the right chapter.');
   if (!libList) api('/api/library').then(l => { libList = l; if (route === 'library') render(true); }).catch(() => { libList = []; });
+  if (!starters) api('/api/starters').then(l => { starters = l; if (route === 'library') render(true); }).catch(() => { starters = []; });
+  const starterCard = starters && starters.length ? `<div class="card libgroup"><header><h2 class="grow">Starter games</h2><span class="count">${starters.length}</span></header><div class="body dim">Whole playable games from your RoAutomation folder. Pick one and the Lead turns it into a new game with your own theme.</div><div class="starters">${starters.map(s =>
+    `<div class="starter"><b>${esc(s.name)}</b><span class="pill">${esc(s.genre)}</span><div class="dim">${esc(s.line)}</div><button class="btn small primary" data-act="useStarter" data-id="${esc(s.id)}">Start a game from this</button></div>`).join('')}</div></div>` : '';
   const groups = {}; for (const f of libList || []) (groups[f.split('/')[0]] = groups[f.split('/')[0]] || []).push(f);
   const names = { images: 'Pictures', models: 'Models', audio: 'Sounds', scripts: 'Scripts', other: 'Other files' };
   return `<div class="drop card" id="dropZone" tabindex="0"><b>Drop files or folders here</b><span class="dim">or</span>
       <div class="row wrap" style="justify-content:center"><label class="btn">Choose files<input type="file" multiple hidden id="libFiles"></label><label class="btn">Choose a folder<input type="file" webkitdirectory multiple hidden id="libFolder"></label></div></div>
-    ${!libList ? '<div class="empty">Loading&hellip;</div>' : !libList.length ? '<div class="card"><div class="empty"><b>Nothing here yet</b>Drop your template packs, pictures and models above.</div></div>'
+    ${starterCard}${!libList ? '<div class="empty">Loading&hellip;</div>' : !libList.length ? '<div class="card"><div class="empty"><b>Nothing here yet</b>Drop your template packs, pictures and models above.</div></div>'
       : Object.keys(groups).map(g => `<div class="card libgroup"><header><h2 class="grow">${names[g] || esc(g)}</h2><span class="count">${groups[g].length}</span></header><div class="libitems">${groups[g].slice(0, 300).map(f =>
         g === 'images' ? `<a class="libimg" href="/api/library/file?path=${encodeURIComponent(f)}" target="_blank" rel="noopener" title="${esc(f)}"><img src="/api/library/file?path=${encodeURIComponent(f)}" alt="${esc(f.split('/').pop())}" loading="lazy"></a>` : `<span class="pill mono" title="${esc(f)}">${esc(f.split('/').slice(1).join('/'))}</span>`).join('')}</div></div>`).join('')}`;
 }
@@ -599,6 +602,7 @@ document.addEventListener('click', (e) => {
   else if (a === 'openReview') { e.preventDefault(); act(() => openReview(id)); }
   else if (a === 'rtab') { reviewTab = id; render(true); }
   else if (a === 'msort') { marketSort = id; render(true); }
+  else if (a === 'useStarter') act(async () => { await api('/api/starters/start', { ws: ws().id, id }); toast('The Lead is starting your new game'); await load(); location.hash = '#projects'; });
   else if (a === 'marketRefresh') { marketData = null; marketErr = ''; render(true); loadMarket(true); }
   else if (a === 'pause') act(() => api('/api/projects/' + id, { paused: !proj(id).paused }));
   else if (a === 'taskAct') act(() => api(`/api/tasks/${id}/action`, { action: el.dataset.do }));
