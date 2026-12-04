@@ -197,16 +197,16 @@ function viewProjects() {
 }
 
 function viewMarket() {
-  setTop('Market', marketData ? `Live player counts from Roblox's public charts, fetched ${ago(new Date(marketData.fetchedAt).toISOString())} ago.${marketData.comparedTo ? ' Change is versus ' + new Date(marketData.comparedTo).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + '.' : ' Change appears after the next refresh.'}`.replace('now ago', 'just now') : 'Live data from Roblox\'s public charts.',
+  setTop('Market', marketData ? `Live player counts from Roblox's public charts, fetched ${ago(new Date(marketData.fetchedAt).toISOString())} ago. 24h growth compares live players with a reading about a day earlier; it fills in once the app has been running at least 6 hours.`.replace('now ago', 'just now') : 'Live data from Roblox\'s public charts.',
     `<button class="btn" data-act="marketRefresh">Refresh</button>`);
   if (marketErr) return `<div class="card"><div class="empty"><b>Could not load the charts</b>${esc(marketErr)}</div></div>`;
   if (!marketData) { loadMarket(); return `<div class="card"><div class="empty">Loading charts…</div></div>`; }
   const sort = marketData.sorts.find(s => s.id === marketSort) || marketData.sorts[0];
   if (!sort) return `<div class="card"><div class="empty">Roblox returned no charts.</div></div>`;
   return `<div class="tabs" role="tablist">${marketData.sorts.map(s => `<button role="tab" aria-selected="${s.id === sort.id}" data-act="msort" data-id="${esc(s.id)}">${esc(s.name)}</button>`).join('')}</div>
-    <div class="card" style="margin-top:14px"><div class="tablewrap"><table><thead><tr><th class="r">#</th><th>Game</th><th>Genre</th><th class="r">Playing now</th><th class="r">Change</th><th class="r">Likes</th></tr></thead><tbody>
+    <div class="card" style="margin-top:14px"><div class="tablewrap"><table><thead><tr><th class="r">#</th><th>Game</th><th>Genre</th><th class="r">Playing now</th><th class="r">24h growth</th><th class="r">Age</th><th class="r">Visits</th><th class="r">Likes</th></tr></thead><tbody>
     ${sort.games.map(g => `<tr><td class="r faint">${g.rank}</td><td><a href="https://www.roblox.com/games/${g.placeId}" target="_blank" rel="noopener" style="color:inherit">${esc(g.name)}</a></td><td class="dim">${esc(g.genre)}</td>
-      <td class="r">${g.players.toLocaleString()}</td><td class="r ${g.change > 0 ? 'up' : g.change < 0 ? 'down' : 'faint'}">${g.change === null ? '–' : (g.change > 0 ? '+' : '') + g.change.toLocaleString()}</td><td class="r dim">${g.likePct === null ? '–' : g.likePct + '%'}</td></tr>`).join('')}
+      <td class="r">${g.players.toLocaleString()}</td><td class="r ${g.growthPct > 0 ? 'up' : g.growthPct < 0 ? 'down' : 'faint'}">${g.growthPct == null ? '–' : (g.growthPct > 0 ? '+' : '') + g.growthPct + '%'}</td><td class="r dim">${g.ageDays == null ? '–' : g.ageDays < 1 ? 'today' : g.ageDays + 'd'}</td><td class="r dim">${g.visits == null ? '–' : Intl.NumberFormat('en', { notation: 'compact' }).format(g.visits)}</td><td class="r dim">${g.likePct === null ? '–' : g.likePct + '%'}</td></tr>`).join('')}
     </tbody></table></div></div>`;
 }
 async function loadMarket(refresh) {

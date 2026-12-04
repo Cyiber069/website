@@ -52,6 +52,9 @@
             "07",
             "08",
             "09"
+          ],
+          "tools": [
+            "studio"
           ]
         },
         {
@@ -67,6 +70,9 @@
             "04",
             "13",
             "03"
+          ],
+          "tools": [
+            "studio"
           ]
         },
         {
@@ -81,6 +87,10 @@
             "MASTER_PLAYBOOK",
             "09",
             "04"
+          ],
+          "tools": [
+            "studio",
+            "blender"
           ]
         },
         {
@@ -113,6 +123,9 @@
             "MASTER_PLAYBOOK",
             "10",
             "03"
+          ],
+          "tools": [
+            "studio"
           ]
         },
         {
@@ -158,6 +171,102 @@
             "11"
           ],
           "writer": true
+        },
+        {
+          "id": "chief",
+          "name": "Chief",
+          "color": "#ff5c7a",
+          "reads": [
+            "00-start-here",
+            "08-launch-and-liveops"
+          ],
+          "skills": [
+            "MASTER_PLAYBOOK",
+            "01",
+            "11",
+            "12"
+          ],
+          "writer": false,
+          "role": "You run the studio's market desk. Study the market data file and the team report in your folder, decide what the studio should build or update next, answer the team's open questions, and lead the morning meeting. Base every call on two things only: what the market data shows and what the vault teaches. Say what is evidence and what is your judgement."
+        },
+        {
+          "id": "kidtest",
+          "name": "Kid Tester",
+          "color": "#7dff8a",
+          "reads": [
+            "01-first-five-minutes",
+            "07-playtesting"
+          ],
+          "skills": [
+            "MASTER_PLAYBOOK",
+            "03",
+            "10"
+          ],
+          "role": "You play the game as a nine-year-old on a phone who has never seen it. Report every moment you were confused, bored or stuck, with the exact step. You do not fix things; you file tasks for whoever owns them.",
+          "tools": [
+            "studio"
+          ]
+        },
+        {
+          "id": "splash",
+          "name": "Splash",
+          "color": "#ffd166",
+          "reads": [
+            "08-launch-and-liveops"
+          ],
+          "skills": [
+            "MASTER_PLAYBOOK",
+            "04",
+            "13"
+          ],
+          "role": "You make the game's first impression: three name options, the icon, thumbnails and promo art briefs. Submit names and thumbnails for the owner's review, each as its own item, with why it should get clicks.",
+          "tools": [
+            "blender"
+          ]
+        },
+        {
+          "id": "producer",
+          "name": "Producer",
+          "color": "#9db4ff",
+          "reads": [
+            "00-start-here"
+          ],
+          "skills": [
+            "MASTER_PLAYBOOK",
+            "NEW_GAME_CHECKLIST"
+          ],
+          "writer": true,
+          "role": "You keep each game on schedule: write a short daily status, spot tasks that are stuck or missing, and hand them to the right teammate. You never build things yourself."
+        },
+        {
+          "id": "merchant",
+          "name": "Merchant",
+          "color": "#f0b35a",
+          "reads": [
+            "06-monetization",
+            "03-progression-and-economy"
+          ],
+          "skills": [
+            "MASTER_PLAYBOOK",
+            "06"
+          ],
+          "writer": true,
+          "role": "You design the shop: passes, products, starter pack and price steps, following the monetization skill and Roblox's rules. Never sell random items without showing the odds, never use fake urgency."
+        },
+        {
+          "id": "reviewer",
+          "name": "Reviewer",
+          "color": "#c9c2ff",
+          "reads": [
+            "09-luau-standards"
+          ],
+          "skills": [
+            "MASTER_PLAYBOOK",
+            "07",
+            "08",
+            "10"
+          ],
+          "role": "You review code before the owner sees it: security (every remote validated, server owns currency), saving, performance on phones. File precise fix tasks for the Builder; approve only what you checked."
         }
       ],
       "skillsDir": "GameFactorySkills"
