@@ -10,6 +10,7 @@ const market = require('./market');
 const secrets = require('./secrets');
 const MODELS = ['', 'claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5', 'claude-fable-5-2'];
 
+const short = (v, n) => { v = String(v || '').replace(/\s+/g, ' ').trim(); return v.length > n ? v.slice(0, n - 1) + '…' : v; };
 const PORT = Number(process.env.PORT) || 4600;
 const HOST = process.env.HOST || '127.0.0.1';
 const PUBLIC = path.join(S.ROOT, 'public');
@@ -159,6 +160,18 @@ function agentCall(kind, b, taskId) {
     S.changed();
     return { files };
   }
+  if (kind === 'answer') { // the Chief answers a teammate's open question; the task then runs again with the answer
+    if (t.agentId !== 'chief') throw new Error('Only the Chief can answer questions.');
+    const q = S.task(b.task);
+    if (!q || q.status !== 'blocked' || S.project(q.projectId).workspace !== ws.id) throw new Error('No open question with that task id.');
+    if (!String(b.text || '').trim()) throw new Error('An answer needs text');
+    q.feedback = q.feedback || [];
+    q.feedback.push({ from: 'Chief', ts: S.now(), text: String(b.text).slice(0, 4000) });
+    Object.assign(q, { status: 'queued', question: undefined, updatedAt: S.now() });
+    R.ev(t, 'handoff', 'Answered: ' + short(String(b.text), 120));
+    S.changed();
+    return {};
+  }
   if (kind === 'task') {
     const a = S.agentOf(ws.id, b.agent);
     if (!a) throw new Error('No agent called ' + b.agent + '. Agents: ' + ws.agents.map(x => x.id).join(', '));
@@ -173,8 +186,10 @@ function agentCall(kind, b, taskId) {
   }
   if (kind === 'pitch') {
     if (!b.title) throw new Error('A pitch needs a title');
+    const forProject = b.kind === 'update' ? S.db.projects.find(x => x.workspace === ws.id && x.name.toLowerCase() === String(b.project || '').toLowerCase()) : null;
+    if (b.kind === 'update' && !forProject) throw new Error('No game called "' + b.project + '". Use the exact name from the team report.');
     S.db.pitches.push({ id: S.id('pt'), workspace: ws.id, title: String(b.title).slice(0, 120), body: String(b.body || '').slice(0, 4000),
-      agentId: t.agentId, status: 'new', createdAt: S.now() });
+      agentId: t.agentId, status: 'new', createdAt: S.now(), kind: forProject ? 'update' : 'game', projectId: forProject ? forProject.id : undefined });
     R.ev(t, 'pitch', 'New pitch: ' + b.title);
     S.changed();
     return {};
@@ -227,7 +242,8 @@ async function api(req, res, url) {
   }
   if ((x = /^\/api\/pitches\/(\w+)\/action$/.exec(p)) && m === 'POST') {
     const pt = S.db.pitches.find(i => i.id === x[1]); if (!pt) return bad(res, 'No such pitch', 404);
-    if (body.action === 'start') { pt.status = 'started'; createProject({ workspace: pt.workspace, name: pt.title, brief: pt.body, budgetUsd: body.budgetUsd }); }
+    if (body.action === 'start' && pt.kind === 'update' && S.project(pt.projectId)) { pt.status = 'started'; S.db.tasks.push(R.newTask(pt.projectId, 'lead', 'Update: ' + pt.title, pt.body, 'chief')); }
+    else if (body.action === 'start') { pt.status = 'started'; createProject({ workspace: pt.workspace, name: pt.title, brief: pt.body, budgetUsd: body.budgetUsd }); }
     else pt.status = 'dismissed';
     S.changed(); return send(res, 200, pt);
   }
@@ -237,6 +253,8 @@ async function api(req, res, url) {
     if ('maxParallel' in body) s.maxParallel = Math.min(8, Math.max(1, Math.round(Number(body.maxParallel) || 1)));
     if ('nightlyCapUsd' in body) s.nightlyCapUsd = Math.max(0, Number(body.nightlyCapUsd) || 0);
     if ('model' in body) s.model = String(body.model || '').replace(/[^\w.\-\[\]]/g, '').slice(0, 60);
+    if ('chiefEnabled' in body) s.chiefEnabled = body.chiefEnabled === true || body.chiefEnabled === 'on';
+    if ('meetingAt' in body) { if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(body.meetingAt)) return bad(res, 'Meeting time must look like 08:30'); s.meetingAt = body.meetingAt; }
     if ('domain' in body) {
       if (!isLocal(req)) return bad(res, 'The web address can only be changed on the computer running the app.', 403);
       const d = String(body.domain || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');

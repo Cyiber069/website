@@ -87,14 +87,14 @@ function buildPrompt(t, p, ws, agent) {
     `PROJECT: ${p.name}\n${p.brief || '(no brief written yet)'}`,
     `WORKING FOLDER: ${S.projectDir(p)}\nKeep every file you create inside this folder.`,
     files.length ? `READ BEFORE YOU START (required, use the Read tool on each):\n${files.map(f => '- ' + f).join('\n')}` : '',
-    `YOUR TASK: ${t.title}\n${t.detail || ''}`,
+    `YOUR TASK: ${t.title}\n${(t.detail || '').split('<cli>').join(q(CLI))}`,
     fb ? `FEEDBACK ON EARLIER ATTEMPTS (fix all of this first):\n${fb}` : '',
     `COMMANDS (run them with your shell tool, Bash or PowerShell, exactly as written):
 - Progress line for the owner:      node ${q(CLI)} note "what you are doing"
 - Submit work for owner review:     node ${q(CLI)} review --title "..." --summary "what it is and how you checked it" --file relative/path [--file another]
 - Hand work to a teammate:          node ${q(CLI)} task --agent <id> --title "..." --detail "everything they need"
 - Pitch a new project:              node ${q(CLI)} pitch --title "..." --body "hook, loop, why now, risks"
-- Blocked and need the owner:       node ${q(CLI)} ask "one clear question"`,
+- Blocked and need the owner:       node ${q(CLI)} ask "one clear question"${agent.id === 'chief' ? `\n- Answer a teammate's question:      node ${q(CLI)} answer --task <task id> --text "..."\n- Suggest an update to a game:      node ${q(CLI)} pitch --kind update --project "<game name>" --title "..." --body "..."` : ''}`,
     `TEAMMATES\n${team}`,
     `RULES
 - Follow the vault notes and your lessons file over your own habits.
@@ -204,6 +204,10 @@ function startLive(t, p, ws, agent, cap) {
     '--max-budget-usd', cap.toFixed(2), '--allowedTools', 'Bash', 'Read', 'Edit', 'Write', 'Glob', 'Grep', '--add-dir', V.VAULT_DIR];
   // On Windows without Git for Windows, Claude Code runs shell commands through its PowerShell tool instead of Bash.
   if (WIN) args.splice(args.indexOf('Grep') + 1, 0, 'PowerShell');
+  // Roblox Studio's built-in MCP server and Blender's MCP server, once connected to Claude Code on this PC.
+  const tools = agent.tools || [];
+  if (tools.includes('studio')) args.splice(args.indexOf('Grep') + 1, 0, 'mcp__Roblox_Studio');
+  if (tools.includes('blender')) args.splice(args.indexOf('Grep') + 1, 0, 'mcp__blender');
   if (V.skillsDir(ws)) args.push('--add-dir', V.skillsDir(ws));
   if (model) args.push('--model', model);
   const child = spawnClaude(args, {
@@ -339,6 +343,7 @@ async function tick() {
   try { await tickOnce(); } finally { ticking = false; }
 }
 async function tickOnce() {
+  try { chiefSchedule(); } catch (e) { console.error('chief schedule:', e.message); }
   const s = S.db.settings;
   const queued = S.db.tasks.filter(t => t.status === 'queued');
   if (!queued.length) return;
@@ -368,7 +373,7 @@ async function tickOnce() {
       if (cap < 0.05) continue; // the rest of the budget is promised to tasks still running
     }
     fs.mkdirSync(S.projectDir(p), { recursive: true });
-    if (ws.hasMarket && agent.id === 'pulse') {
+    if (ws.hasMarket && (agent.id === 'pulse' || agent.id === 'chief')) {
       try { fs.writeFileSync(path.join(S.projectDir(p), 'market-data.json'), JSON.stringify(market.view(await market.get()), null, 1)); } catch {}
       if (t.status !== 'queued' || running.has(t.id)) continue;
     }
@@ -392,8 +397,66 @@ function stop(t, sync) {
   if (r.child && r.child.pid) kill(r.child.pid, sync);
 }
 
+// ---- The Chief's day ----
+// Free all day: market data is fetched every 30 minutes (no AI). AI is used twice a day: a study session before
+// the meeting (our games against the market, update ideas) and the meeting itself (reports, answers, 3 ideas).
+const pad = (n) => String(n).padStart(2, '0');
+const localDay = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+function chiefDesk() {
+  let p = S.db.projects.find(x => x.workspace === 'roblox' && x.chiefDesk);
+  if (!p) {
+    p = { id: S.id('pj'), workspace: 'roblox', name: "Chief's desk", chiefDesk: true, brief: 'Where the Chief studies the market, runs the morning meeting and writes game and update ideas.', budgetUsd: S.db.settings.chiefBudgetUsd || 5, spentUsd: 0, paused: false, checks: [], createdAt: S.now() };
+    S.db.projects.push(p);
+  }
+  fs.mkdirSync(S.projectDir(p), { recursive: true });
+  return p;
+}
+// What the team did in the last day, plus questions waiting on an answer. Written for the Chief to read.
+function teamReport(desk) {
+  const since = Date.now() - 864e5, ws = S.workspace('roblox');
+  const name = (id) => (ws.agents.find(a => a.id === id) || { name: id }).name;
+  const projects = S.db.projects.filter(p => p.workspace === 'roblox' && !p.chiefDesk);
+  let out = `# Team report, ${localDay()}\n\n## Games in progress\n`;
+  for (const p of projects) {
+    const ts = S.db.tasks.filter(t => t.projectId === p.id);
+    fs.mkdirSync(S.projectDir(p), { recursive: true });
+    out += `\n### ${p.name}${p.paused ? ' (paused)' : ''}\n${(p.brief || '').slice(0, 400)}\n`;
+    out += `Folder: ${S.projectDir(p)}\nTasks: ${ts.filter(t => t.status === 'done').length} done, ${ts.filter(t => ['queued', 'running', 'checking'].includes(t.status)).length} open, ${ts.filter(t => t.status === 'blocked').length} waiting on an answer.\n`;
+    for (const t of ts.filter(t => Date.parse(t.updatedAt) > since)) out += `- ${name(t.agentId)}: ${t.title} (${t.status})${t.result ? ' -> ' + short(t.result, 220) : ''}\n`;
+  }
+  out += '\n## Open questions from the team\n';
+  const qs = S.db.tasks.filter(t => t.status === 'blocked' && t.question && projects.some(p => p.id === t.projectId));
+  out += qs.length ? qs.map(t => `- task ${t.id} (${name(t.agentId)}, ${S.project(t.projectId).name}): ${t.question}`).join('\n') : '- none';
+  fs.writeFileSync(path.join(S.projectDir(desk), 'team-report.md'), out + '\n');
+}
+function chiefSchedule() {
+  const s = S.db.settings, ws = S.workspace('roblox');
+  if (!s.chiefEnabled || !ws || !ws.agents.some(a => a.id === 'chief') || mode() !== 'live') return;
+  const [h, m] = String(s.meetingAt || '08:30').split(':').map(Number), now = new Date(), day = localDay(now);
+  const meeting = new Date(now); meeting.setHours(h, m, 0, 0);
+  const study = new Date(meeting.getTime() - (s.studyMinutesBefore || 90) * 60000);
+  s.chiefRuns = s.chiefRuns || {};
+  const queue = (key, title, detail) => {
+    if (s.chiefRuns[key] === day) return;
+    s.chiefRuns[key] = day;
+    const desk = chiefDesk();
+    teamReport(desk);
+    S.db.tasks.push(newTask(desk.id, 'chief', title, detail, 'schedule'));
+    S.event({ projectId: desk.id, agentId: 'chief', kind: 'start', text: 'Scheduled: ' + title });
+    S.changed();
+  };
+  // Only today's slots, and never a missed one from hours ago (the PC may have been off).
+  if (now >= study && now - study < 3 * 36e5) queue('study', `Study our games against the market (${day})`,
+    'Read team-report.md and market-data.json in your folder. For every game in progress, open its folder and decide what update would help it most given what is trending now. Send each as an update idea: node <cli> pitch --kind update --project "<exact game name>" --title "..." --body "what to add, why now, evidence from the data". At most two per game. Then write study-notes.md with what you found and submit it for review.');
+  if (now >= meeting && now - meeting < 3 * 36e5) queue('meeting', `Morning meeting (${day})`,
+    'Read team-report.md and market-data.json in your folder, and any study-notes.md from this morning. 1) Answer every open question in the report: node <cli> answer --task <id> --text "your answer, based on the market data and the vault". 2) Pitch exactly three new game ideas with the pitch command: hook, core loop, why now (cite the data), and what could kill it. 3) Write meeting-notes.md: what the market did, what each game should do today, and your three ideas in one line each. Submit it for review.');
+}
+
 function boot(p) {
   port = p;
+  // Free market history all day, so growth figures exist when the Chief studies them.
+  const poll = () => market.get(true).catch(() => {});
+  setTimeout(poll, 5000); setInterval(poll, 30 * 60000);
   for (const t of S.db.tasks) if (t.status === 'running' || t.status === 'checking') { t.status = 'queued'; t.attempts = Math.max(0, (t.attempts || 1) - 1); }
   setInterval(() => tick().catch(e => console.error('runner:', e.message)), 1500);
 }

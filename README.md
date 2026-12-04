@@ -44,6 +44,17 @@ Open **Settings** in the app on the computer and it shows a private link to open
 
 On Windows, click **Allow** when the firewall asks about Node.js. If the phone still cannot connect, allow `node.exe` under Windows Defender Firewall > Allowed apps.
 
+## Connect Roblox Studio and Blender
+
+Agents marked for it (Builder, Frame, Scenic, Playtest, Kid Tester for Studio; Scenic and Splash for Blender) can work inside these programs once Claude Code on this PC is connected to them.
+
+- **Roblox Studio** (built in): open Studio, go to **Assistant Settings > MCP Servers > Quick connect** and turn on **Claude Code**. Keep Studio open with your place while agents work. Studio's warning applies: a connected client can read and change your open place, so work on a copy.
+- **Blender**: follow https://github.com/ahujasid/mcp-for-blender (its setup adds the Blender addon and registers it with Claude Code). Keep Blender open with the addon connected.
+
+## The Chief
+
+Every day at the meeting time in Settings (08:30 by default, this PC's clock) the Chief reads the market and a report of what the team did, answers the team's open questions, pitches three game ideas and writes meeting notes for review. 90 minutes earlier it studies each game in progress and suggests updates. Market data is collected every 30 minutes for free; only these two sessions use AI. It works in its own project, "Chief's desk", which has its own budget.
+
 ## How agents work
 
 Each task launches Claude Code in the project's own folder (`data/projects/<id>/`) with:

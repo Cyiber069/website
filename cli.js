@@ -17,7 +17,7 @@ for (let i = 0; i < rest.length; i++) {
   else free.push(a);
 }
 if (free.length) opts.text = free.join(' ');
-if (!['note', 'review', 'task', 'pitch', 'ask'].includes(cmd)) { console.error('Unknown command. Use: note, review, task, pitch, ask'); process.exit(1); }
+if (!['note', 'review', 'task', 'pitch', 'ask', 'answer'].includes(cmd)) { console.error('Unknown command. Use: note, review, task, pitch, ask, answer'); process.exit(1); }
 
 fetch(`${url}/api/agent/${cmd}`, {
   method: 'POST',

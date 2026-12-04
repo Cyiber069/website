@@ -190,9 +190,9 @@ function viewProjects() {
   return `<div class="grid cols">
     <div class="card"><header><h2>Projects</h2></header>${ST.projects.length ? ST.projects.map(p => projRow(p) + `<div class="proj" style="padding-top:0"><div class="dim summary">${esc((p.brief || 'No brief yet.').slice(0, 400))}</div>
       ${(p.checks || []).length ? `<div class="row wrap">${p.checks.map(c => `<span class="pill mono">${esc(c)}</span>`).join('')}</div>` : ''}</div>`).join('') : '<div class="empty"><b>No projects yet</b>Create one to put the team to work.</div>'}</div>
-    <div class="card"><header><h2 class="grow">Pitches</h2><span class="count">${pitches.length}</span></header>
-      ${pitches.length ? pitches.map(p => `<div class="need"><div class="row">${avatar(agent(p.agentId))}<b class="grow">${esc(p.title)}</b><span class="faint">${ago(p.createdAt)}</span></div><div class="summary dim">${esc(p.body)}</div>
-        <div class="row"><button class="btn small primary" data-act="pitch" data-do="start" data-id="${p.id}">Start this project</button><button class="btn small ghost" data-act="pitch" data-do="dismiss" data-id="${p.id}">Dismiss</button></div></div>`).join('')
+    <div class="card"><header><h2 class="grow">Ideas</h2><span class="count">${pitches.length}</span></header>
+      ${pitches.length ? pitches.map(p => `<div class="need"><div class="row">${avatar(agent(p.agentId))}<b class="grow">${p.kind === 'update' ? `<span class="pill">Update for ${esc(proj(p.projectId).name)}</span> ` : ''}${esc(p.title)}</b><span class="faint">${ago(p.createdAt)}</span></div><div class="summary dim">${esc(p.body)}</div>
+        <div class="row"><button class="btn small primary" data-act="pitch" data-do="start" data-id="${p.id}">${p.kind === 'update' ? 'Give to the Lead' : 'Start this project'}</button><button class="btn small ghost" data-act="pitch" data-do="dismiss" data-id="${p.id}">Dismiss</button></div></div>`).join('')
       : `<div class="empty"><b>No pitches waiting</b>${ws().hasMarket ? 'Give Pulse a task like "Pitch three games from today\'s market data" and ideas will show up here.' : 'Agents can pitch new projects; they show up here.'}</div>`}</div></div>`;
 }
 
@@ -247,6 +247,8 @@ function viewSettings() {
       <label>Mode<select name="mode"><option value="auto" ${s.mode === 'auto' ? 'selected' : ''}>Live when Claude Code is available</option><option value="demo" ${s.mode === 'demo' ? 'selected' : ''}>Always demo (no AI, no cost)</option></select></label>
       <div class="two"><label>Agents working at once<input name="maxParallel" type="number" min="1" max="8" value="${s.maxParallel}"></label>
       <label>Daily spending cap (USD)<input name="nightlyCapUsd" type="number" min="0" step="1" value="${s.nightlyCapUsd}"></label></div>
+      <div class="two"><label class="check"><input type="hidden" name="chiefEnabled" value="off"><input type="checkbox" name="chiefEnabled" ${s.chiefEnabled !== false ? 'checked' : ''}> Chief holds a daily meeting and studies our games 90 minutes before it</label>
+      <label>Meeting time (this PC's clock)<input name="meetingAt" type="time" value="${esc(s.meetingAt || '08:30')}"></label></div>
       <label>Default model for every agent (each agent can be given its own on the Team page)<select name="model">${ST.models.map(mo => `<option value="${mo}" ${s.model === mo ? 'selected' : ''}>${mo ? MODEL_NAMES[mo] : 'Whatever Claude Code is set to'}</option>`).join('')}${ST.models.includes(s.model) ? '' : `<option selected value="${esc(s.model)}">${esc(s.model)}</option>`}</select></label>
       <p class="dim" style="margin:0">Spending is what Claude Code reports per task. On a Claude subscription it is an equivalent estimate, not a charge. When a project or the daily cap runs out, agents stop until you raise it.</p>
       <div class="actions"><button class="btn primary">Save</button></div></div></form>
