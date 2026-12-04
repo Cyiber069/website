@@ -378,7 +378,7 @@ function render(force) {
   if (route === 'village') {
     setTop('Village', 'Every agent has a house. Working agents glow at their workbench; idle ones wander, and sleep after 8 pm. Click a house.');
     v.classList.add('flush');
-    if (!village) { v.innerHTML = '<canvas id="villageCanvas" width="320" height="180" aria-label="Pixel village of the team"></canvas><div id="vpanel"></div>'; v._html = null; village = Village($('#villageCanvas'), (id) => { villagePick = id; render(true); }); }
+    if (!village) { v.innerHTML = '<canvas id="villageCanvas" width="960" height="540" aria-label="Pixel village of the team"></canvas><div id="vpanel"></div>'; v._html = null; village = Village($('#villageCanvas'), (id) => { villagePick = id; render(true); }); }
     const busy = {}; for (const t of ST.tasks) if (['running', 'checking'].includes(t.status)) busy[t.agentId] = t.title;
     village.set(ws().agents, busy);
     const a = villagePick && ws().agents.find(x => x.id === villagePick);

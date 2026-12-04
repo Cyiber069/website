@@ -51,6 +51,7 @@
     function frame(now) {
       if (dead) return;
       raf = requestAnimationFrame(frame);
+      ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0); // world is 320x180; the canvas is 3x so name tags stay sharp
       const hour = new Date().getHours(), night = hour >= 20 || hour < 6;
       // ground
       px(0, 0, W, H, night ? '#1d3a2a' : '#4fae5a');
