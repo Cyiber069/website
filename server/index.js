@@ -25,8 +25,8 @@ const send = (res, code, body, headers) => {
   res.end(data);
 };
 const bad = (res, msg, code = 400) => send(res, code, { error: msg });
-const readBody = (req) => new Promise((resolve, reject) => {
-  let b = ''; req.on('data', d => { b += d; if (b.length > 2e6) req.destroy(); });
+const readBody = (req, limit = 2e6) => new Promise((resolve, reject) => {
+  let b = ''; req.on('data', d => { b += d; if (b.length > limit) { reject(new Error('That upload is too big.')); req.destroy(); } });
   req.on('end', () => { try { resolve(b ? JSON.parse(b) : {}); } catch { reject(new Error('Invalid JSON')); } });
 });
 // A request counts as "on this computer" only when it comes from loopback, names a local address, and was not
@@ -67,6 +67,8 @@ function publicState(wsId) {
     tasks: db.tasks.filter(t => pids.has(t.projectId)),
     reviews: db.reviews.filter(r => pids.has(r.projectId) && r.status !== 'withdrawn'),
     pitches: db.pitches.filter(p => p.workspace === wsId),
+    chats: (db.chats || []).filter(c => c.workspace === wsId).slice(-100),
+    games: (db.games || []).filter(g => g.workspace === wsId),
     events: db.events.filter(e => !e.projectId || pids.has(e.projectId)).slice(-250),
   };
 }
@@ -178,7 +180,9 @@ function agentCall(kind, b, taskId) {
     if (!b.title) throw new Error('A task needs a title');
     const open = S.db.tasks.filter(x => x.projectId === p.id && ['queued', 'running', 'checking'].includes(x.status)).length;
     if (open >= 40) throw new Error('Too many open tasks in this project. Finish some first.');
-    const nt = R.newTask(p.id, a.id, b.title, b.detail, t.agentId);
+    const target = b.project ? S.db.projects.find(x => x.workspace === ws.id && x.name.toLowerCase() === String(b.project).toLowerCase()) : p;
+    if (!target) throw new Error('No game called "' + b.project + '".');
+    const nt = R.newTask(target.id, a.id, b.title, b.detail, t.agentId);
     S.db.tasks.push(nt);
     R.ev(t, 'handoff', `Handed work to ${a.name}: ${nt.title}`);
     S.changed();
@@ -205,7 +209,7 @@ S.listeners.add((type, payload) => {
 
 async function api(req, res, url) {
   const p = url.pathname, q = url.searchParams, m = req.method;
-  const body = m === 'POST' ? await readBody(req) : {};
+  const body = m === 'POST' ? await readBody(req, /^\/api\/(import|chat)$/.test(p) ? 60e6 : 2e6) : {};
   let x;
   if (p === '/api/state') return send(res, 200, publicState(q.get('ws') || S.config.workspaces[0].id));
   if (p === '/api/stream') {
@@ -288,6 +292,72 @@ async function api(req, res, url) {
     if (!R.cfReady()) return bad(res, 'Save the account ID and the token first.');
     try { await R.cfChat([{ role: 'user', content: 'Reply with the single word: ready' }], 16, AbortSignal.timeout(30000)); return send(res, 200, { ok: true }); }
     catch (e) { return bad(res, e.quota ? 'The key works, but today\'s free credits are already used up.' : 'Cloudflare said: ' + e.message, 502); }
+  }
+  if (p === '/api/chat' && m === 'POST') {
+    const w = S.workspace(body.ws); if (!w) return bad(res, 'Unknown workspace');
+    const text = String(body.text || '').trim().slice(0, 8000), imgs = Array.isArray(body.images) ? body.images.slice(0, 6) : [];
+    if (!text && !imgs.length) return bad(res, 'Write a message or add a picture');
+    const hq = R.desk(w.id), id = S.id('ch'), saved = [];
+    fs.mkdirSync(path.join(S.projectDir(hq), 'chat'), { recursive: true });
+    imgs.forEach((im, i) => {
+      const mt = /^data:image\/(png|jpe?g|gif|webp);base64,/.exec(String(im.data || ''));
+      if (!mt) throw new Error('Pictures must be PNG, JPG, GIF or WebP');
+      const buf = Buffer.from(String(im.data).slice(mt[0].length), 'base64');
+      if (buf.length > 10e6) throw new Error('Each picture must be under 10 MB');
+      const rel = `chat/${id}-${i + 1}.${mt[1].replace('jpeg', 'jpg')}`;
+      fs.writeFileSync(path.join(S.projectDir(hq), rel), buf); saved.push(rel);
+    });
+    S.db.chats.push({ id, workspace: w.id, from: 'owner', text, images: saved, ts: S.now(), projectId: hq.id });
+    const waiting = S.db.tasks.some(t => t.chat && t.projectId === hq.id && ['queued', 'running'].includes(t.status));
+    if (R.mode() !== 'live') S.db.chats.push({ id: S.id('ch'), workspace: w.id, from: 'lead', text: 'I can only reply once agents are live. Open Settings and follow the checklist.', ts: S.now() });
+    else if (!waiting) S.db.tasks.push(Object.assign(R.newTask(hq.id, (w.agents.find(a => a.isLead) || w.agents[0]).id, 'Reply to the owner in chat', '', 'owner'), { chat: true }));
+    S.changed(); return send(res, 200, {});
+  }
+  if (p === '/api/import' && m === 'POST') { // files and folders dropped on the Library page
+    const w = S.workspace(body.ws); if (!w) return bad(res, 'Unknown workspace');
+    const kinds = { images: /\.(png|jpe?g|gif|webp|svg)$/i, models: /\.(rbxm|rbxmx|rbxl|rbxlx|fbx|obj|glb|gltf|blend|stl)$/i, audio: /\.(mp3|ogg|wav|flac)$/i, scripts: /\.(lua|luau)$/i, notes: /\.(md|txt)$/i };
+    const out = { images: 0, models: 0, audio: 0, scripts: 0, notes: 0, other: 0 };
+    for (const f of (body.files || []).slice(0, 500)) {
+      const parts = String(f.path || '').split(/[\\/]+/).map(x => x.replace(/[^\w .()+-]/g, '_').trim()).filter(x => x && x !== '.' && x !== '..');
+      if (!parts.length) continue;
+      const buf = Buffer.from(String(f.data || ''), 'base64');
+      if (buf.length > 50e6) continue;
+      const name = parts.join('/'), kind = Object.keys(kinds).find(k => kinds[k].test(name)) || 'other';
+      out[kind]++;
+      const dest = kind === 'notes' ? path.join(V.VAULT_DIR, w.id, 'inbox', parts.join('-').replace(/\.txt$/i, '.md')) : path.join(S.LIBRARY_DIR, kind, name);
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.writeFileSync(dest, kind === 'notes' && !/^#\s/.test(buf.toString('utf8')) ? `# ${parts[parts.length - 1].replace(/\.\w+$/, '')}\n\n> Imported by the owner; not yet sorted.\n\n` + buf.toString('utf8') : buf);
+    }
+    if (out.notes && R.mode() === 'live' && w.agents.some(a => a.id === 'librarian') && !S.db.tasks.some(t => t.sortInbox && ['queued', 'running'].includes(t.status)))
+      S.db.tasks.push(Object.assign(R.newTask(R.desk(w.id).id, 'librarian', 'File the imported notes into the brain', `New notes are in ${path.join(V.VAULT_DIR, w.id, 'inbox')}. Move each one into the chapter folder under ${path.join(V.VAULT_DIR, w.id)} that it is about. If no chapter fits, create one (a folder named NN-topic with an index.md that links its notes). Make every note follow the vault format: line 1 "# Title" (unique), line 3 "> one-sentence summary", [[Title]] links to related notes. Merge duplicates, keep the owner's facts, invent nothing. When the inbox is empty, submit a short list of where each note went for review.`, 'owner'), { sortInbox: true }));
+    S.changed(); return send(res, 200, out);
+  }
+  if (p === '/api/library') { // everything imported, grouped by kind
+    const walk = (d, base = d) => fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name), base) : [path.relative(base, path.join(d, e.name)).split(path.sep).join('/')]) : [];
+    return send(res, 200, walk(S.LIBRARY_DIR).slice(0, 3000));
+  }
+  if (p === '/api/library/file') {
+    const f = path.resolve(S.LIBRARY_DIR, q.get('path') || '');
+    if (!f.startsWith(S.LIBRARY_DIR + path.sep) || !fs.existsSync(f)) return bad(res, 'No such file', 404);
+    return send(res, 200, fs.readFileSync(f), { 'Content-Type': MIME[path.extname(f).toLowerCase()] || 'application/octet-stream', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; sandbox" });
+  }
+  if (p === '/api/games' && m === 'POST') { // add a game by its Roblox link or place ID
+    const w = S.workspace(body.ws); if (!w) return bad(res, 'Unknown workspace');
+    const placeId = (/games\/(\d+)/.exec(String(body.link)) || /^\s*(\d+)\s*$/.exec(String(body.link)) || [])[1];
+    if (!placeId) return bad(res, 'Paste the game link (roblox.com/games/...) or its place ID');
+    let u; try { u = await market.getJson(`https://apis.roblox.com/universes/v1/places/${placeId}/universe`); } catch { return bad(res, 'Could not reach Roblox. Try again.', 502); }
+    if (!u || !u.universeId) return bad(res, 'Roblox has no game with that place ID', 404);
+    if (S.db.games.some(g => g.workspace === w.id && g.universeId === u.universeId)) return bad(res, 'That game is already on the list');
+    S.db.games.push({ id: S.id('gm'), workspace: w.id, universeId: u.universeId, placeId: Number(placeId), name: 'Loading…', robux: null, projectId: null, history: [], createdAt: S.now() });
+    await R.refreshGames().catch(() => {});
+    S.changed(); return send(res, 200, {});
+  }
+  if ((x = /^\/api\/games\/(\w+)$/.exec(p)) && m === 'POST') {
+    const g = S.db.games.find(y => y.id === x[1]); if (!g) return bad(res, 'No such game', 404);
+    if (body.remove) S.db.games = S.db.games.filter(y => y !== g);
+    if ('robux' in body) g.robux = body.robux === '' || body.robux === null ? null : Math.max(0, Math.round(Number(body.robux) || 0));
+    if ('projectId' in body) g.projectId = S.project(body.projectId) ? body.projectId : null;
+    S.changed(); return send(res, 200, {});
   }
   if (p === '/api/vault') return S.workspace(q.get('ws')) ? send(res, 200, V.graph(q.get('ws'))) : bad(res, 'Unknown workspace', 404);
   if (p === '/api/vault/note') { const t = V.note(q.get('ws'), q.get('id') || ''); return t === null ? bad(res, 'No such note', 404) : send(res, 200, { text: t }); }

@@ -74,4 +74,4 @@ async function get(force) {
 }
 
 const view = (c) => ({ fetchedAt: c.fetchedAt, comparedTo: c.comparedTo, sorts: c.sorts });
-module.exports = { get, view };
+module.exports = { get, view, getJson };

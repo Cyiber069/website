@@ -5,6 +5,10 @@ const money = (n) => '$' + (Number(n) || 0).toFixed(2);
 const ago = (iso) => { const s = (Date.now() - new Date(iso)) / 1000; return s < 45 ? 'now' : s < 3600 ? Math.round(s / 60) + 'm' : s < 86400 ? Math.round(s / 3600) + 'h' : new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
 const ic = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICON = {
+  village: ic('<path d="M3 21h18M5 21v-8l4-3 4 3v8M13 21v-6l3-2 3 2v6"/><path d="M8 8l1-5 1 5M17 10l1-4 1 4"/>'),
+  chat: ic('<path d="M4 5h16v11H9l-5 4z"/><path d="M8 10h8M8 13h5"/>'),
+  library: ic('<rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="16" rx="1"/><path d="M17 5l3.5 1-3.5 14"/>'),
+  games: ic('<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v3M5.500 12.500h3"/><circle cx="16" cy="11.500" r="1"/><circle cx="18" cy="13.500" r="1"/>'),
   home: ic('<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>'),
   team: ic('<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17.5" cy="9" r="2.4"/><path d="M16 14.200c3 .2 5 2.5 5 5.8"/>'),
   tasks: ic('<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/>'),
@@ -16,6 +20,7 @@ const ICON = {
   more: ic('<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>'),
 };
 
+let village = null, villagePick = null, libList = null, pendingPics = [];
 let ST = null, wsId = localStorage.getItem('ns_ws') || '', route = 'home', dirty = false;
 let reviewTab = 'pending', marketSort = '', marketData = null, marketErr = '', galaxy = null, vaultGraph = null, openNote = null, access = null;
 const ws = () => ST.workspaces.find(w => w.id === wsId) || ST.workspaces[0];
@@ -54,17 +59,21 @@ function renderShell() {
   $('#wsMenu').innerHTML = ST.workspaces.map(x => `<button data-ws="${x.id}" aria-current="${x.id === w.id}"><b>${esc(x.name)}</b> <span class="dim">· ${esc(x.tagline)}</span></button>`).join('');
   const items = [
     ['home', 'Home', c.needs ? `<span class="count hot">${c.needs}</span>` : ''],
+    ['village', 'Village', ''],
+    ['chat', 'Lead chat', ST.tasks.some(t => t.chat && ['queued', 'running'].includes(t.status)) ? '<span class="count live">…</span>' : ''],
     ['team', 'Team', c.working.length ? `<span class="count live">${c.working.length}</span>` : ''],
     ['tasks', 'Tasks', ''],
     ['review', 'Review', c.pending.length ? `<span class="count hot">${c.pending.length}</span>` : ''],
     ['projects', 'Projects', c.pitches.length ? `<span class="count">${c.pitches.length}</span>` : ''],
+    ['games', 'My games', ''],
     ['vault', 'Brain', ''],
+    ['library', 'Library', ''],
     ...(w.hasMarket ? [['market', 'Market', '']] : []),
     ['settings', 'Settings', ''],
   ];
   const link = ([id, label, badge]) => `<a href="#${id}" data-k="${id}" ${route === id ? 'aria-current="page"' : ''}><i class="chip">${ICON[id]}</i><span>${label}</span>${badge}</a>`;
-  $('#nav').innerHTML = `<div class="group">Workspace</div>` + items.slice(0, 5).map(link).join('') + `<div class="group">Knowledge</div>` + items.slice(5).map(link).join('');
-  const main = ['home', 'review', 'tasks', 'projects', 'vault'];
+  $('#nav').innerHTML = `<div class="group">Workspace</div>` + items.slice(0, 8).map(link).join('') + `<div class="group">Knowledge</div>` + items.slice(8).map(link).join('');
+  const main = ['home', 'chat', 'review', 'games', 'vault'];
   $('#tabbar').innerHTML = items.filter(i => main.includes(i[0])).map(link).join('') + `<a href="#" data-k="more" data-act="more"><i class="chip">${ICON.more}</i><span>More</span></a>`;
   const live = ST.mode === 'live';
   $('#sideFoot').innerHTML = `<span class="pill ${live ? 'live' : 'demo'}"><span class="dot ${c.working.length ? 'pulse' : ''}"></span>${live ? 'Agents live' : 'Demo mode'}</span>
@@ -355,7 +364,7 @@ async function showNote(id, rule) {
 function closeNote() { openNote = null; const r = $('#vreader'); if (r) r.innerHTML = ''; galaxy && galaxy.select(null); }
 
 /* ---------- render ---------- */
-const VIEWS = { home: viewHome, team: viewTeam, tasks: viewTasks, review: viewReview, projects: viewProjects, market: viewMarket, settings: viewSettings };
+const VIEWS = { chat: viewChat, library: viewLibrary, games: viewGames, home: viewHome, team: viewTeam, tasks: viewTasks, review: viewReview, projects: viewProjects, market: viewMarket, settings: viewSettings };
 function render(force) {
   if (!ST) return;
   renderShell();
@@ -366,6 +375,18 @@ function render(force) {
     if (!galaxy) mountVault();
     return;
   }
+  if (route === 'village') {
+    setTop('Village', 'Every agent has a house. Working agents glow at their workbench; idle ones wander, and sleep after 8 pm. Click a house.');
+    v.classList.add('flush');
+    if (!village) { v.innerHTML = '<canvas id="villageCanvas" width="320" height="180" aria-label="Pixel village of the team"></canvas><div id="vpanel"></div>'; v._html = null; village = Village($('#villageCanvas'), (id) => { villagePick = id; render(true); }); }
+    const busy = {}; for (const t of ST.tasks) if (['running', 'checking'].includes(t.status)) busy[t.agentId] = t.title;
+    village.set(ws().agents, busy);
+    const a = villagePick && ws().agents.find(x => x.id === villagePick);
+    $('#vpanel').innerHTML = a ? `<div class="row">${avatar(a)}<b class="grow">${esc(a.name)}</b><button class="btn small ghost" data-act="vclose">Close</button></div><p class="dim">${esc(a.role)}</p><p>${busy[a.id] ? 'Working on: <b>' + esc(busy[a.id]) + '</b>' : 'Free right now.'}</p><button class="btn small primary" data-act="newTask" data-agent="${a.id}">Give a task</button>` : '';
+    $('#vpanel').hidden = !a;
+    return;
+  }
+  if (village) { village.destroy(); village = null; v._html = null; }
   if (galaxy) { galaxy.destroy(); galaxy = null; v._html = null; }
   v.classList.remove('flush');
   const f = document.activeElement;
@@ -380,9 +401,93 @@ function render(force) {
 }
 function go() {
   const r = location.hash.slice(1) || 'home';
-  route = VIEWS[r] || r === 'vault' ? r : 'home';
+  route = VIEWS[r] || r === 'vault' || r === 'village' ? r : 'home';
   if (ST && route === 'market' && !ws().hasMarket) route = 'home';
   if (ST) { render(true); $('#view').scrollTop = 0; }
+}
+
+/* ---------- Lead chat ---------- */
+function viewChat() {
+  const lead = ws().agents.find(a => a.isLead) || ws().agents[0];
+  const thinking = ST.tasks.some(t => t.chat && ['queued', 'running'].includes(t.status));
+  setTop('Lead chat', 'Talk to the Lead. Send pictures too. It can answer, or hand work to the team.');
+  const pic = (c, f) => `<a href="/api/file?project=${c.projectId}&path=${encodeURIComponent(f)}" target="_blank" rel="noopener"><img src="/api/file?project=${c.projectId}&path=${encodeURIComponent(f)}" alt="Picture you sent" loading="lazy"></a>`;
+  return `<div class="chat card">
+    <div class="msgs" id="msgs">${ST.chats.length ? ST.chats.map(c => `<div class="msg ${c.from}">${c.from === 'lead' ? avatar(lead) : ''}<div class="bubble"><div class="summary">${esc(c.text)}</div>${(c.images || []).map(f => pic(c, f)).join('')}<time>${ago(c.ts)}</time></div></div>`).join('')
+      : `<div class="empty"><b>Say hi to the Lead</b>Ask for a plan, an idea check, or drop a screenshot of something you like.</div>`}
+      ${thinking ? `<div class="msg lead">${avatar(lead)}<div class="bubble dim">Thinking&hellip;</div></div>` : ''}</div>
+    <form data-form="chat" class="composer">
+      <div class="pics">${pendingPics.map((p, i) => `<span><img src="${p}" alt="Picture to send"><button type="button" class="btn small ghost" data-act="unpic" data-id="${i}" aria-label="Remove picture">×</button></span>`).join('')}</div>
+      <div class="row"><label class="btn small" title="Add pictures">+ Picture<input type="file" accept="image/*" multiple hidden id="picInput"></label>
+        <textarea name="text" id="chatText" rows="2" placeholder="Message the Lead (you can also paste or drop pictures here)"></textarea><button class="btn primary">Send</button></div>
+    </form></div>`;
+}
+function addPics(files) {
+  [...files].filter(f => f.type.startsWith('image/')).slice(0, 6 - pendingPics.length).forEach(f => {
+    if (f.size > 10e6) return toast('Pictures must be under 10 MB', true);
+    const r = new FileReader(); r.onload = () => { pendingPics.push(r.result); render(true); }; r.readAsDataURL(f);
+  });
+}
+
+/* ---------- Library: drop files and folders, they sort themselves ---------- */
+function viewLibrary() {
+  setTop('Library', 'Drop files or whole folders. Pictures, models, sounds and scripts go to the library for agents to reuse; notes go to the Brain, and the Librarian files them into the right chapter.');
+  if (!libList) api('/api/library').then(l => { libList = l; if (route === 'library') render(true); }).catch(() => { libList = []; });
+  const groups = {}; for (const f of libList || []) (groups[f.split('/')[0]] = groups[f.split('/')[0]] || []).push(f);
+  const names = { images: 'Pictures', models: 'Models', audio: 'Sounds', scripts: 'Scripts', other: 'Other files' };
+  return `<div class="drop card" id="dropZone" tabindex="0"><b>Drop files or folders here</b><span class="dim">or</span>
+      <div class="row wrap" style="justify-content:center"><label class="btn">Choose files<input type="file" multiple hidden id="libFiles"></label><label class="btn">Choose a folder<input type="file" webkitdirectory multiple hidden id="libFolder"></label></div></div>
+    ${!libList ? '<div class="empty">Loading&hellip;</div>' : !libList.length ? '<div class="card"><div class="empty"><b>Nothing here yet</b>Drop your template packs, pictures and models above.</div></div>'
+      : Object.keys(groups).map(g => `<div class="card libgroup"><header><h2 class="grow">${names[g] || esc(g)}</h2><span class="count">${groups[g].length}</span></header><div class="libitems">${groups[g].slice(0, 300).map(f =>
+        g === 'images' ? `<a class="libimg" href="/api/library/file?path=${encodeURIComponent(f)}" target="_blank" rel="noopener" title="${esc(f)}"><img src="/api/library/file?path=${encodeURIComponent(f)}" alt="${esc(f.split('/').pop())}" loading="lazy"></a>` : `<span class="pill mono" title="${esc(f)}">${esc(f.split('/').slice(1).join('/'))}</span>`).join('')}</div></div>`).join('')}`;
+}
+async function importFiles(list) { // list: [{ file, path }]
+  if (!list.length) return;
+  toast(`Importing ${list.length} file${list.length === 1 ? '' : 's'}…`);
+  const read = (f) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = no; r.readAsDataURL(f); });
+  const total = { images: 0, models: 0, audio: 0, scripts: 0, notes: 0, other: 0 };
+  let batch = [], size = 0;
+  const flush = async () => { if (!batch.length) return; const r = await api('/api/import', { ws: wsId, files: batch }); for (const k in r) total[k] += r[k]; batch = []; size = 0; };
+  for (const { file, path } of list) {
+    if (file.size > 50e6) { toast(`${file.name} is over 50 MB, skipped`, true); continue; }
+    if (size + file.size > 30e6) await flush();
+    batch.push({ path, data: await read(file) }); size += file.size;
+  }
+  await flush();
+  libList = null; await load(); render(true);
+  toast(Object.entries(total).filter(([, n]) => n).map(([k, n]) => `${n} ${k}`).join(', ') + ' imported' + (total.notes ? '. The Librarian will file the notes.' : ''));
+}
+async function droppedFiles(dt) { // walks dropped folders
+  const out = [], walk = (entry, pre) => new Promise(done => {
+    if (entry.isFile) entry.file(f => { out.push({ file: f, path: pre + f.name }); done(); }, done);
+    else { const rd = entry.createReader(), all = []; const next = () => rd.readEntries(es => { if (!es.length) Promise.all(all.map(e => walk(e, pre + entry.name + '/'))).then(done); else { all.push(...es); next(); } }, done); next(); }
+  });
+  const entries = [...dt.items].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  if (entries.length) await Promise.all(entries.map(e => walk(e, '')));
+  else for (const f of dt.files) out.push({ file: f, path: f.name });
+  return out;
+}
+
+/* ---------- My games ---------- */
+function spark(h) {
+  if (!h || h.length < 2) return '<span class="faint">Graph appears after a few readings</span>';
+  const max = Math.max(...h.map(p => p[1]), 1), t0 = h[0][0], span = (h[h.length - 1][0] - t0) || 1;
+  const pts = h.map(([t, v]) => `${(t - t0) / span * 300},${60 - v / max * 56}`).join(' ');
+  return `<svg class="spark" viewBox="0 0 300 62" preserveAspectRatio="none" role="img" aria-label="Players over the last week"><polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
+}
+function viewGames() {
+  setTop('My games', 'Your published games with live stats from Roblox, refreshed every 30 minutes. Robux is typed by you: Roblox only shows earnings in the Creator Dashboard.');
+  const n = (v) => v == null ? '–' : Number(v).toLocaleString();
+  return `<form class="card" data-form="addGame"><div class="body row wrap"><input name="link" placeholder="Paste a game link, e.g. https://www.roblox.com/games/123456/My-Game" required style="flex:1;min-width:220px"><button class="btn primary">Add game</button></div></form>
+    ${ST.games.length ? `<div class="games">${ST.games.map(g => { const votes = (g.up || 0) + (g.down || 0); return `<div class="card game">
+      <header><h2 class="grow"><a href="https://www.roblox.com/games/${g.placeId}" target="_blank" rel="noopener">${esc(g.name)}</a></h2><button class="btn small ghost" data-act="gameRemove" data-id="${g.id}">Remove</button></header>
+      <div class="body grid">
+        <div class="gstats"><div><b>${n(g.playing)}</b><span>playing now</span></div><div><b>${n(g.visits)}</b><span>visits</span></div><div><b>${n(g.favourites)}</b><span>favourites</span></div><div><b>${votes ? Math.round(100 * g.up / votes) + '%' : '–'}</b><span>likes</span></div></div>
+        <div class="sparkwrap">${spark(g.history)}</div>
+        <div class="two"><label>Robux earned (from your Creator Dashboard)<input type="number" min="0" value="${g.robux ?? ''}" data-act-change="gameRobux" data-id="${g.id}" placeholder="Type it in"></label>
+          <label>Project<select data-act-change="gameProject" data-id="${g.id}"><option value="">Not linked</option>${ST.projects.filter(p => !p.desk).map(p => `<option value="${p.id}" ${g.projectId === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label></div>
+        <span class="faint">Made ${g.created ? new Date(g.created).toLocaleDateString() : '–'} · last updated ${g.updated ? ago(g.updated) + ' ago' : '–'} · checked ${g.checkedAt ? ago(g.checkedAt) + ' ago' : 'not yet'}</span>
+      </div></div>`; }).join('')}</div>` : '<div class="card"><div class="empty"><b>No games yet</b>Paste the link of a game you published to start tracking it.</div></div>'}`;
 }
 
 /* ---------- dialogs ---------- */
@@ -475,7 +580,7 @@ function more() {
   const w = ws();
   dialog(`<div class="dbody"><h2>${esc(w.name)}</h2>
     ${ST.workspaces.filter(x => x.id !== w.id).map(x => `<button class="btn" data-ws="${x.id}" data-close>Switch to ${esc(x.name)}</button>`).join('')}
-    <a class="btn" href="#team" data-close>Team</a>${w.hasMarket ? '<a class="btn" href="#market" data-close>Market</a>' : ''}<a class="btn" href="#settings" data-close>Settings</a></div>`);
+    <a class="btn" href="#village" data-close>Village</a><a class="btn" href="#team" data-close>Team</a><a class="btn" href="#tasks" data-close>Tasks</a><a class="btn" href="#projects" data-close>Projects</a><a class="btn" href="#library" data-close>Library</a>${w.hasMarket ? '<a class="btn" href="#market" data-close>Market</a>' : ''}<a class="btn" href="#settings" data-close>Settings</a></div>`);
 }
 
 /* ---------- events ---------- */
@@ -504,6 +609,9 @@ document.addEventListener('click', (e) => {
   else if (a === 'testAgents') act(async () => { testing = true; agentTest = null; render(true); try { agentTest = await api('/api/agents/test', {}); } finally { testing = false; } await load(); render(true); });
   else if (a === 'clearDemo') act(async () => { const r = await api('/api/demo/clear', {}); await load(); render(true); toast(`Cleared ${r.removedTasks + r.removedReviews} demo items${r.requeued ? `; ${r.requeued} task${r.requeued === 1 ? '' : 's'} ${r.live ? 'queued to run for real' : 'stopped until agents are live'}` : ''}`); });
   else if (a === 'copyCmd') { const i = $('#installCmd'); i.select(); if (navigator.clipboard) navigator.clipboard.writeText(i.value).then(() => toast('Copied'), () => toast('Press Ctrl+C to copy')); else toast('Press Ctrl+C to copy'); }
+  else if (a === 'vclose') { villagePick = null; render(true); }
+  else if (a === 'unpic') { pendingPics.splice(Number(id), 1); render(true); }
+  else if (a === 'gameRemove') act(async () => { await api('/api/games/' + id, { remove: true }); await load(); render(true); toast('Removed'); });
   else if (a === 'closeNote') closeNote();
   else if (a === 'vfocus') galaxy && galaxy.focus(id);
   else if (a === 'wl') { const n = vaultGraph && vaultGraph.nodes.find(n => n.title.toLowerCase() === el.dataset.title.toLowerCase()); n ? showNote(n.id) : toast('That note does not exist yet', true); }
@@ -529,7 +637,18 @@ document.addEventListener('submit', (e) => {
   e.preventDefault();
   act(async () => { await api('/api/settings', { domain: new FormData(f).get('domain') }); access = null; toast('Saved'); await load(); render(true); });
 });
+document.addEventListener('submit', (e) => {
+  const c = e.target.closest('[data-form=chat]'), g = e.target.closest('[data-form=addGame]');
+  if (!c && !g) return;
+  e.preventDefault();
+  if (c) act(async () => { const text = $('#chatText').value; await api('/api/chat', { ws: wsId, text, images: pendingPics.map(data => ({ data })) }); pendingPics = []; $('#chatText').value = ''; await load(); render(true); const m = $('#msgs'); if (m) m.scrollTop = m.scrollHeight; });
+  else act(async () => { toast('Looking up the game…'); await api('/api/games', { ws: wsId, link: new FormData(g).get('link') }); await load(); render(true); toast('Game added'); });
+});
 document.addEventListener('change', (e) => {
+  if (e.target.id === 'picInput') return addPics(e.target.files);
+  if (e.target.id === 'libFiles' || e.target.id === 'libFolder') return act(() => importFiles([...e.target.files].map(f => ({ file: f, path: f.webkitRelativePath || f.name }))));
+  const gm = e.target.closest('[data-act-change=gameRobux], [data-act-change=gameProject]');
+  if (gm) return act(async () => { await api('/api/games/' + gm.dataset.id, gm.dataset.actChange === 'gameRobux' ? { robux: gm.value } : { projectId: gm.value }); await load(); toast('Saved'); });
   const el = e.target.closest('[data-act-change]'); if (!el) return;
   const body = { ws: wsId, agentId: el.dataset.agent };
   if (el.dataset.actChange === 'agentModel') body.model = el.value; else body.freeFirst = el.checked;
@@ -550,3 +669,14 @@ function connect() {
   es.onopen = () => act(load);
 }
 go(); act(load).then(connect);
+
+// Pictures dropped or pasted on the chat; files and folders dropped on the library.
+document.addEventListener('dragover', (e) => { if (route === 'chat' || route === 'library') { e.preventDefault(); $('#dropZone')?.classList.add('over'); } });
+document.addEventListener('dragleave', () => $('#dropZone')?.classList.remove('over'));
+document.addEventListener('drop', (e) => {
+  if (route !== 'chat' && route !== 'library') return;
+  e.preventDefault(); $('#dropZone')?.classList.remove('over');
+  if (route === 'chat') addPics(e.dataTransfer.files);
+  else act(async () => importFiles(await droppedFiles(e.dataTransfer)));
+});
+document.addEventListener('paste', (e) => { if (route === 'chat' && e.clipboardData && e.clipboardData.files.length) addPics(e.clipboardData.files); });

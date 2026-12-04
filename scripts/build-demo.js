@@ -247,6 +247,7 @@ ${shim}
 </script>
 <script>
 ${read('public/galaxy.js')}
+${read('public/village.js')}
 </script>
 <script>
 ${app}

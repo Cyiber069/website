@@ -85,14 +85,15 @@ function buildPrompt(t, p, ws, agent) {
     `You are ${agent.name}, an agent on the "${ws.name}" team inside the Nightshift control room. You work alone on one task and the owner reviews the result later, so nobody can answer questions while you work.`,
     `YOUR ROLE\n${agent.role}`,
     `PROJECT: ${p.name}\n${p.brief || '(no brief written yet)'}`,
-    `WORKING FOLDER: ${S.projectDir(p)}\nKeep every file you create inside this folder.`,
+    `WORKING FOLDER: ${S.projectDir(p)}\nKeep every file you create inside this folder.\nSHARED LIBRARY (read-only unless you are the Librarian): ${S.LIBRARY_DIR}. Images, models, audio and scripts the owner imported; reuse them before making new ones.`,
+    t.chat ? chatContext(ws.id) : '',
     files.length ? `READ BEFORE YOU START (required, use the Read tool on each):\n${files.map(f => '- ' + f).join('\n')}` : '',
     `YOUR TASK: ${t.title}\n${(t.detail || '').split('<cli>').join(q(CLI))}`,
     fb ? `FEEDBACK ON EARLIER ATTEMPTS (fix all of this first):\n${fb}` : '',
     `COMMANDS (run them with your shell tool, Bash or PowerShell, exactly as written):
 - Progress line for the owner:      node ${q(CLI)} note "what you are doing"
 - Submit work for owner review:     node ${q(CLI)} review --title "..." --summary "what it is and how you checked it" --file relative/path [--file another]
-- Hand work to a teammate:          node ${q(CLI)} task --agent <id> --title "..." --detail "everything they need"
+- Hand work to a teammate:          node ${q(CLI)} task --agent <id> --title "..." --detail "everything they need" [--project "<game name>"]
 - Pitch a new project:              node ${q(CLI)} pitch --title "..." --body "hook, loop, why now, risks"
 - Blocked and need the owner:       node ${q(CLI)} ask "one clear question"${agent.id === 'chief' ? `\n- Answer a teammate's question:      node ${q(CLI)} answer --task <task id> --text "..."\n- Suggest an update to a game:      node ${q(CLI)} pitch --kind update --project "<game name>" --title "..." --body "..."` : ''}`,
     `TEAMMATES\n${team}`,
@@ -168,6 +169,10 @@ async function finish(t, p, acc, run) {
     ev(t, 'error', why);
     return setStatus(t, 'blocked', { question: 'This task failed: ' + short(why, 300) + ' Retry it, or reply with guidance.' });
   }
+  if (t.chat) { // a chat reply goes to the chat, not to review
+    S.db.chats.push({ id: S.id('ch'), workspace: p.workspace, from: 'lead', text: String(acc.result || '').slice(0, 8000) || '(no reply)', ts: S.now() });
+    return setStatus(t, 'done');
+  }
   if ((p.checks || []).length) {
     setStatus(t, 'checking');
     ev(t, 'check', 'Running quality checks');
@@ -201,7 +206,7 @@ function startLive(t, p, ws, agent, cap) {
   const model = s.agentModels[ws.id + ':' + agent.id] || s.model;
   const key = secrets.get('anthropic');
   const args = ['-p', '--output-format', 'stream-json', '--verbose', '--permission-mode', 'acceptEdits',
-    '--max-budget-usd', cap.toFixed(2), '--allowedTools', 'Bash', 'Read', 'Edit', 'Write', 'Glob', 'Grep', '--add-dir', V.VAULT_DIR];
+    '--max-budget-usd', cap.toFixed(2), '--allowedTools', 'Bash', 'Read', 'Edit', 'Write', 'Glob', 'Grep', '--add-dir', V.VAULT_DIR, '--add-dir', S.LIBRARY_DIR];
   // On Windows without Git for Windows, Claude Code runs shell commands through its PowerShell tool instead of Bash.
   if (WIN) args.splice(args.indexOf('Grep') + 1, 0, 'PowerShell');
   // Roblox Studio's built-in MCP server and Blender's MCP server, once connected to Claude Code on this PC.
@@ -402,10 +407,11 @@ function stop(t, sync) {
 // the meeting (our games against the market, update ideas) and the meeting itself (reports, answers, 3 ideas).
 const pad = (n) => String(n).padStart(2, '0');
 const localDay = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-function chiefDesk() {
-  let p = S.db.projects.find(x => x.workspace === 'roblox' && x.chiefDesk);
+// One HQ project per workspace: the Chief's sessions, chat with the Lead and import sorting run there, with their own budget.
+function desk(wsId = 'roblox') {
+  let p = S.db.projects.find(x => x.workspace === wsId && x.desk);
   if (!p) {
-    p = { id: S.id('pj'), workspace: 'roblox', name: "Chief's desk", chiefDesk: true, brief: 'Where the Chief studies the market, runs the morning meeting and writes game and update ideas.', budgetUsd: S.db.settings.chiefBudgetUsd || 5, spentUsd: 0, paused: false, checks: [], createdAt: S.now() };
+    p = { id: S.id('pj'), workspace: wsId, name: 'Studio HQ', desk: true, brief: 'Where the Chief runs the market desk and the morning meeting, the Lead answers the owner in chat, and the Librarian files imported notes.', budgetUsd: S.db.settings.chiefBudgetUsd || 5, spentUsd: 0, paused: false, checks: [], createdAt: S.now() };
     S.db.projects.push(p);
   }
   fs.mkdirSync(S.projectDir(p), { recursive: true });
@@ -415,7 +421,7 @@ function chiefDesk() {
 function teamReport(desk) {
   const since = Date.now() - 864e5, ws = S.workspace('roblox');
   const name = (id) => (ws.agents.find(a => a.id === id) || { name: id }).name;
-  const projects = S.db.projects.filter(p => p.workspace === 'roblox' && !p.chiefDesk);
+  const projects = S.db.projects.filter(p => p.workspace === 'roblox' && !p.desk);
   let out = `# Team report, ${localDay()}\n\n## Games in progress\n`;
   for (const p of projects) {
     const ts = S.db.tasks.filter(t => t.projectId === p.id);
@@ -439,10 +445,10 @@ function chiefSchedule() {
   const queue = (key, title, detail) => {
     if (s.chiefRuns[key] === day) return;
     s.chiefRuns[key] = day;
-    const desk = chiefDesk();
-    teamReport(desk);
-    S.db.tasks.push(newTask(desk.id, 'chief', title, detail, 'schedule'));
-    S.event({ projectId: desk.id, agentId: 'chief', kind: 'start', text: 'Scheduled: ' + title });
+    const hq = desk();
+    teamReport(hq);
+    S.db.tasks.push(newTask(hq.id, 'chief', title, detail, 'schedule'));
+    S.event({ projectId: hq.id, agentId: 'chief', kind: 'start', text: 'Scheduled: ' + title });
     S.changed();
   };
   // Only today's slots, and never a missed one from hours ago (the PC may have been off).
@@ -452,8 +458,33 @@ function chiefSchedule() {
     'Read team-report.md and market-data.json in your folder, and any study-notes.md from this morning. 1) Answer every open question in the report: node <cli> answer --task <id> --text "your answer, based on the market data and the vault". 2) Pitch exactly three new game ideas with the pitch command: hook, core loop, why now (cite the data), and what could kill it. 3) Write meeting-notes.md: what the market did, what each game should do today, and your three ideas in one line each. Submit it for review.');
 }
 
+// The conversation the Lead sees when it replies in chat.
+function chatContext(wsId) {
+  const msgs = S.db.chats.filter(c => c.workspace === wsId).slice(-20);
+  const hq = desk(wsId);
+  return `THIS TASK IS A CHAT WITH THE OWNER. Your final message is sent to the owner as your chat reply, so write it as a short, plain chat message (no headings). Do the work yourself only if it is quick; otherwise hand tasks to the team with the task command (use --project to put them in the right game) and say what you started. Pictures are files in ${S.projectDir(hq)}; look at them with the Read tool.\n\nCONVERSATION (oldest first):\n` +
+    msgs.map(c => `${c.from === 'owner' ? 'OWNER' : 'YOU'}: ${c.text}${(c.images || []).length ? '\n  [pictures: ' + c.images.join(', ') + ']' : ''}`).join('\n');
+}
+
+// ---- My Games: public stats from Roblox, refreshed with the market (no AI) ----
+async function refreshGames() {
+  const games = S.db.games || [];
+  if (!games.length) return;
+  const ids = games.map(g => g.universeId).join(',');
+  const [info, votes] = await Promise.all([market.getJson('https://games.roblox.com/v1/games?universeIds=' + ids), market.getJson('https://games.roblox.com/v1/games/votes?universeIds=' + ids).catch(() => ({ data: [] }))]);
+  const now = Date.now();
+  for (const g of games) {
+    const i = (info.data || []).find(x => x.id === g.universeId), v = (votes.data || []).find(x => x.id === g.universeId);
+    if (!i) continue;
+    Object.assign(g, { name: i.name, placeId: i.rootPlaceId, playing: i.playing, visits: i.visits, favourites: i.favoritedCount, created: i.created, updated: i.updated, up: v ? v.upVotes : g.up, down: v ? v.downVotes : g.down, checkedAt: S.now() });
+    g.history = (g.history || []).filter(([t]) => now - t < 7 * 864e5).concat([[now, i.playing]]); // a week of 30-minute readings
+  }
+  S.changed();
+}
+
 function boot(p) {
   port = p;
+  setTimeout(() => refreshGames().catch(() => {}), 8000); setInterval(() => refreshGames().catch(() => {}), 30 * 60000);
   // Free market history all day, so growth figures exist when the Chief studies them.
   const poll = () => market.get(true).catch(() => {});
   setTimeout(poll, 5000); setInterval(poll, 30 * 60000);
@@ -511,4 +542,4 @@ function clearDemo() {
   return { removedTasks: removeIds.size, removedReviews: reviews, requeued, live };
 }
 
-module.exports = { boot, stop, mode, newTask, ev, setStatus, liveAvailable, cliInfo, testAgents, clearDemo, running, cfReady, cfUsedUp, cfChat };
+module.exports = { desk, refreshGames, boot, stop, mode, newTask, ev, setStatus, liveAvailable, cliInfo, testAgents, clearDemo, running, cfReady, cfUsedUp, cfChat };

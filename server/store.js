@@ -12,7 +12,7 @@ const config = JSON.parse(fs.readFileSync(path.join(ROOT, 'config', 'workspaces.
 
 const blank = () => ({
   settings: { mode: 'auto', chiefEnabled: true, meetingAt: '08:30', studyMinutesBefore: 90, chiefBudgetUsd: 5, maxParallel: 3, model: '', nightlyCapUsd: 25, agentModels: {}, agentFreeFirst: {}, cfAccountId: '', cfModel: '@cf/zai-org/glm-4.7-flash', cfBaseUrl: '', token: crypto.randomBytes(18).toString('hex') },
-  projects: [], tasks: [], reviews: [], events: [], pitches: [], spendLog: [],
+  projects: [], tasks: [], reviews: [], events: [], pitches: [], spendLog: [], chats: [], games: [],
 });
 
 fs.mkdirSync(PROJECTS_DIR, { recursive: true });
@@ -70,5 +70,7 @@ function spentToday() {
   return db.spendLog.filter(s => s.ts.slice(0, 10) === day).reduce((a, s) => a + s.usd, 0);
 }
 
-module.exports = { ROOT, DATA_DIR, PROJECTS_DIR, config, get db() { return db; }, save, flush, id, now,
+const LIBRARY_DIR = path.join(DATA_DIR, 'library'); // assets the owner imports; agents may read them
+fs.mkdirSync(LIBRARY_DIR, { recursive: true });
+module.exports = { LIBRARY_DIR, ROOT, DATA_DIR, PROJECTS_DIR, config, get db() { return db; }, save, flush, id, now,
   listeners, emit, event, changed, workspace, agentOf, project, task, projectDir, spentToday };
