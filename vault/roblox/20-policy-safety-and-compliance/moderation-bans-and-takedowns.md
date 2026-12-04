@@ -47,7 +47,7 @@ local function banForExploit(userId: number, evidence: string)
 	local okHistory, pages = pcall(Players.GetBanHistoryAsync, Players, userId)
 	local priorBans = 0
 	if okHistory and pages then
-		priorBans = #(pages :: BanHistoryPages):GetCurrentPage()
+		priorBans = #(pages :: BanHistoryPages):GetCurrentPage() -- shortcut: first page only, page through if bans pile up
 	end
 	local duration = if priorBans == 0 then DAY elseif priorBans == 1 then 7 * DAY else -1
 	local ok, err = pcall(Players.BanAsync, Players, {

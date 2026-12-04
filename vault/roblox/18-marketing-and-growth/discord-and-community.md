@@ -15,7 +15,7 @@
 5. Create the Discord server before launch with a small set of channels: rules, announcements, update notes, codes, bug reports, suggestions, creations, and general chat. Why: Roblox's strategy guide recommends a moderated server with rules, announcements, bugs, suggestions and creative channels; more channels split a small community.
 6. Set the server's verification level to at least Medium (verified email and account older than 5 minutes) and raise it to High during raids. Why: Discord documents these levels as the main brake on spam and raid accounts.
 7. Turn on the explicit image filter for all members and require 2FA for anyone with moderation powers. Why: Discord recommends both, and a young audience plus a compromised mod account is the worst case.
-8. Use Discord's built-in AutoMod for slurs, scam phrases ("free robux", "nitro") and mention spam before adding bots. Why: built-in tools need no third-party permissions; every bot with admin rights is another account that can be compromised.
+8. Use Discord's built-in moderation filters for slurs, scam phrases ("free robux", "nitro") and mention spam before adding bots, and give any bot only the permissions it needs. Why: rule of thumb; every bot with admin rights is another account that can be compromised.
 9. Give moderator and admin roles only to trusted adults the owner knows, with the fewest permissions that do the job. Why: Discord warns permission changes can't be undone, and a leaked admin can wipe the server.
 10. Write short, plain rules that match Roblox Community Standards: no personal info, no dating, no real-money trading or account selling, no scams, no harassment. Why: players carry Discord conflicts back into the game, so one rule set across both keeps moderation consistent.
 11. Ban any trading of Roblox items or accounts for real money or off-platform goods in the community, and pin a scam warning. Why: real-money trading breaks Roblox's Terms, and scams against kids are the most common community harm.
@@ -33,7 +33,7 @@
 - [ ] The Discord link is only in the game page's social link slots; in-game text names it in words only.
 - [ ] No reward or progress requires Discord or any off-platform action.
 - [ ] Verification level is Medium or higher; explicit image filter on; 2FA required for moderators.
-- [ ] AutoMod blocks scam phrases and mention spam.
+- [ ] Built-in filters block scam phrases and mention spam.
 - [ ] Rules match Roblox Community Standards and ban real-money trading.
 - [ ] Moderators are trusted adults with minimum permissions.
 - [ ] Bug reports use one structured channel.
@@ -61,4 +61,5 @@ In-game wording that follows the social link rules: "Join our community for snea
 - https://create.roblox.com/docs/production/promotion/social-media-links — Discord as an allowed link type, 3 links, 16+ visibility, no links or invites in game
 - https://create.roblox.com/docs/get-started/strategies — moderated community server and its channels, behind-the-scenes posts
 - https://discord.com/safety/360043653152-four-steps-to-a-super-safe-server — verification levels, explicit image filter, 2FA for moderators, role permissions
+- https://discord.com/terms — users must be at least 13 (or older where local law requires)
 - https://create.roblox.com/docs/production/promotion/experience-events — Notify Me, inbox and push notifications at event start

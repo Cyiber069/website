@@ -11,12 +11,12 @@
 1. Decide what pets do before designing any pet: earn currency, multiply a stat, give a passive ability, or are pure companions to raise. Why: Pet Simulator 99 pets break coins for income, Grow a Garden pets give garden passives, and Adopt Me pets are raised and shown off, and each purpose needs a different economy.
 2. Sell eggs per zone, each with a fixed pool whose best pet is better than anything in the previous zone. Why: in Pet Simulator 99 the egg decides the pet's type, rarity and size, so the next zone's egg is the next goal.
 3. Show the full pool and odds on every egg before hatching, including free eggs, and show how luck boosts change them. Why: Robux-bought random items must show odds, and consistent odds screens build trust across free and paid eggs; see [[Showing Odds To Players]].
-4. Add variants of each pet (for example a gold and a rainbow version) that are made by combining copies of the base pet. Why: Pet Simulator 99 counts its gold, rainbow and shiny variants on top of more than 2,000 base pets, so every pet gets several more goals.
+4. Add variants of each pet (for example a gold and a rainbow version) that are made by combining copies of the base pet. Why: each variant step turns one pet into several goals, so a modest pet list carries a long collection.
 5. Make variant crafting consume copies at a fixed ratio with a success chance shown before confirming, or with no chance at all. Why: a variant recipe turns duplicates into progress instead of clutter.
-6. Add a raise-to-upgrade path for companion games: pets age through named stages through care tasks, and four fully grown pets of the same kind fuse into a glowing version. Why: Adopt Me's neon pets need four full-grown pets, and mega neons need four neons, sixteen pets in total, a long goal that is pure play time.
-7. Put a "huge" or mythical tier at the top with very low odds and several free routes to it (minigames, codes, events), not only Robux eggs. Why: Pet Simulator 99 Huge pets come from exclusive eggs but also from minigames, codes and trading, so free players can still dream.
-8. Price exclusive Robux eggs with bundle discounts and show the odds of the top tier on the egg. Why: Pet Simulator 99 sells an exclusive egg at 400 Robux with packs of 3 and 10 at 1,200 and 3,200 Robux, a pattern players recognise, and odds disclosure is mandatory.
-9. Cap equipped pets (start around 3 and grow to about 8 through progress or a pass) and make equipping the best team one button. Why: Grow a Garden starts with 3 active pet slots expandable to 8, which keeps the team a choice.
+6. Add a raise-to-upgrade path for companion games: pets age through named stages through care tasks, and four fully grown pets of the same kind fuse into a glowing version. Why: Adopt Me's neon pets need four full-grown pets, and mega neons need four neons, sixteen pets in total, a long goal earned through play time.
+7. Put a "huge" or mythical tier at the top with very low odds and several free routes to it (minigames, codes, events), not only Robux eggs. Why: Pet Simulator 99 Huge pets come from exclusive eggs but also from minigames, toy codes, the marketplace and trading, so free players can still dream.
+8. Sell exclusive Robux eggs in single and bundle sizes, and print the odds of the top tier on the egg itself. Why: Pet Simulator 99's exclusive Robux eggs are known for low Huge odds, so honest odds on the egg set expectations, and disclosure is mandatory anyway.
+9. Cap equipped pets (start around 3 and raise the cap through progress or a pass) and make equipping the best team one button. Why: Grow a Garden allows only 3 active pets in a garden at the start, which makes choosing the team part of the game.
 10. Give pets visible size, glow and trails by rarity, and let other players inspect a pet in one tap. Why: pets are status, and status needs to be readable from across the map; see [[Pets And Followers]].
 11. Render following pets on the client, simplify them at distance, and cap how many other players' pets each client draws. Why: a full server of players each followed by 8 animated pets is a frame-rate problem on phones.
 12. Add hatch animations that skip for common results and slow down for rare ones, and offer multi-hatch and auto-hatch passes. Why: a fixed long animation turns hatching 100 eggs into a chore, while a rare reveal should feel big.
@@ -91,8 +91,8 @@ end
 - [[Simulator Genre Playbook]]
 
 ## Sources
-- https://pocketgamer.com/roblox/pet-simulator-99-huge-pets/ — Huge pet routes: codes, minigames, trading, exclusive eggs, regular eggs, fusion machine
-- WebSearch results on Pet Simulator 99 (Sportskeeda Sad Egg guide, summarised in search) — exclusive egg price and pack prices; Fandom wiki summary of 2,000+ pets plus variants
-- WebSearch results on Adopt Me neon pets (Twinfinite, Sportskeeda, summarised in search) — four full-grown pets to a neon, four neons to a mega neon, age stage names
-- WebSearch results on Grow a Garden pets (Gamezebo and others, summarised in search) — 3 starting pet slots expandable to 8, pet passives
-- https://create.roblox.com/docs/production/monetization/paid-random-items — odds and paid-item trading flag
+- https://pocketgamer.com/roblox/pet-simulator-99-huge-pets/ — Huge pet routes: codes, minigames, trading, exclusive Robux eggs, regular eggs, fusion machine
+- https://thenerdstash.com/how-to-get-huge-pets-in-pet-simulator-99 — Huge pets from eggs after Rebirth 2, marketplace for gems, minigames, toy codes
+- https://bloxodes.com/articles/adopt-me-how-to-make-neon-pets — four full-grown pets to a neon, four neons to a mega neon, 16 pets in total
+- https://www.gamezebo.com/walkthroughs/grow-a-garden-pets/ — 3 active pets per garden, fixed pet abilities, hatch-speed pets, ageing improving abilities
+- https://create.roblox.com/docs/production/monetization/paid-random-items — odds before purchase and the paid-item trading flag
