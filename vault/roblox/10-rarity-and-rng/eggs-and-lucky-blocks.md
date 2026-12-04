@@ -13,7 +13,7 @@
 3. Check inventory space before charging and tell the player to make room. Why: charging and then failing to give the item is a lost purchase.
 4. Rate limit open requests on the server to the fastest legitimate speed, including auto-hatch. Why: remote spam is the easiest way to abuse an open loop; see [[Rate Limiting Client Requests]].
 5. Validate distance to the egg or block on the server using the character position. Why: otherwise exploiters open eggs from anywhere in the map.
-6. Offer 1x and 3x opens, with larger batches (rule of thumb: 8x or 10x) as a game pass or late unlock. Why: multi-open saves taps and is one of the most valued convenience purchases in pet games.
+6. Offer 1x and 3x opens, with larger batches (rule of thumb: 8x or 10x) as a game pass or late unlock. Why: multi-open saves taps and is a common convenience purchase in pet games.
 7. Offer auto-hatch as a toggle that the server repeats while the player stays in range. Why: it respects the player's time and keeps the open loop server-controlled.
 8. Keep the base reveal under about 2 to 3 seconds and let players skip or speed it (rule of thumb). Why: a long animation repeated hundreds of times becomes the thing players hate most.
 9. Play the reveal on the client from the result the server already saved. Why: the animation is decoration; the item is already the player's if they leave.
@@ -47,7 +47,8 @@ local function tryOpen(player: Player, egg: BasePart, cost: number, profile: any
 		return nil
 	end
 	lastOpen[player] = now
-	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local character = player.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") :: BasePart? else nil
 	if not root or (root.Position - egg.Position).Magnitude > MAX_DISTANCE then
 		return nil
 	end
