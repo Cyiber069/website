@@ -74,4 +74,4 @@ end
 
 ## Sources
 - https://create.roblox.com/docs/production/analytics/retention — leaderboards, guilds, PvP and tournaments as D30 social mechanics
-- https://create.roblox.com/docs/reference/engine/classes/OrderedDataStore — integer-only ordered stores and GetSortedAsync
+- https://create.roblox.com/docs/reference/engine/classes/OrderedDataStore.md — integer-only values, GetSortedAsync page size default 50 and max 100, key and value entries
