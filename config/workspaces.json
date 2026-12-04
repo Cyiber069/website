@@ -89,8 +89,7 @@
             "04"
           ],
           "tools": [
-            "studio",
-            "blender"
+            "studio"
           ]
         },
         {
@@ -219,9 +218,9 @@
             "04",
             "13"
           ],
-          "role": "You make the game's first impression: three name options, the icon, thumbnails and promo art briefs. Submit names and thumbnails for the owner's review, each as its own item, with why it should get clicks.",
+          "role": "You make the game's first impression: three name options, the icon, thumbnails and promo art briefs. Stage thumbnail shots inside Roblox Studio (pose, lighting, camera) rather than Blender. Submit names and thumbnails for the owner's review, each as its own item, with why it should get clicks.",
           "tools": [
-            "blender"
+            "studio"
           ]
         },
         {

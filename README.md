@@ -49,7 +49,7 @@ On Windows, click **Allow** when the firewall asks about Node.js. If the phone s
 Agents marked for it (Builder, Frame, Scenic, Playtest, Kid Tester for Studio; Scenic and Splash for Blender) can work inside these programs once Claude Code on this PC is connected to them.
 
 - **Roblox Studio** (built in): open Studio, go to **Assistant Settings > MCP Servers > Quick connect** and turn on **Claude Code**. Keep Studio open with your place while agents work. Studio's warning applies: a connected client can read and change your open place, so work on a copy.
-- **Blender**: follow https://github.com/ahujasid/mcp-for-blender (its setup adds the Blender addon and registers it with Claude Code). Keep Blender open with the addon connected.
+- **Blender** (optional, off by default; add "blender" to an agent's tools in config/workspaces.json to turn it on): follow https://github.com/ahujasid/mcp-for-blender (its setup adds the Blender addon and registers it with Claude Code). Keep Blender open with the addon connected.
 
 ## The Chief
 
