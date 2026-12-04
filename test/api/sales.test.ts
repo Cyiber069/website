@@ -103,18 +103,15 @@ describe('lead stage tracking', () => {
 });
 
 describe('never sounding unsure', () => {
-  it('turns "I\'m not sure about that one" into a confident holding line and an Urgent item', async () => {
+  it('turns "I\'m not sure about that one" into one honest line and a Teach me question, not an Urgent item', async () => {
     const r = await inbound('whatsapp', `${newPhone().e164.slice(1)}@c.us`, [{ external_id: 'u1', direction: 'in', body: 'unsure-reply I already have a kit but there is another box under the controller, a cable or management box?' }]);
-    expect(r.action).toBe('escalate');
+    expect(r.action).toBe('reply');
     expect(r.jobs).toHaveLength(1);
-    expect(r.jobs[0]!.source).toBe('holding');
     const text = r.jobs[0]!.parts.join(' ');
-    expect(text).not.toMatch(/not sure|unsure|don.?t know|no idea/i);
-    expect(text).toMatch(/check|passing this to the team/i);
-    const item = (await api('/api/urgent')).data.urgent.find((u: any) => u.conversation_id === r.conversation_id);
-    expect(item).toBeTruthy();
-    expect(item.category).toBe('unknown_fact');
-    expect(item.question).toContain('box under the controller');
+    expect(text).not.toMatch(/not sure|unsure|don.?t know|no idea|check|come back/i);
+    expect(text).toMatch(/exact detail/);
+    expect((await api('/api/urgent')).data.urgent.some((u: any) => u.conversation_id === r.conversation_id)).toBe(false);
+    expect(((await api('/api/kb')).data.gaps as { question: string }[]).some((g) => g.question.includes('box under the controller'))).toBe(true);
     await finish(r.jobs[0]!.id, { status: 'sent' });
   });
 });

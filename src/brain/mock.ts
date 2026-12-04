@@ -59,6 +59,13 @@ export function mockDecide(input: DecideInput, tone: ToneProfile, opts: { seesIm
       escalate: { question: last?.body ?? '', reason: 'Not sure (mock)', category: 'unknown_fact' },
     };
   }
+  // A small missing fact: a full reply with no promise to check, so no Urgent item is opened.
+  if (text.includes('small-gap')) {
+    return {
+      ...base, action: 'escalate', confidence: 0.9, parts: ['Mock: here is what the knowledge covers', "I don't have that exact detail on here so I won't guess on it"],
+      escalate: { question: last?.body ?? '', reason: 'One detail is missing (mock)', category: 'unknown_fact' },
+    };
+  }
   if (text.includes('warranty on the moon') || text.includes('unknown-question')) {
     return {
       ...base, action: 'escalate', confidence: 0.2, parts: ['Good question, let me check that for you'],

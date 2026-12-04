@@ -79,9 +79,13 @@ export function firstBudget(choice: ProviderChoice, deadlineAt: number): CallBud
 
 /** The recent part of the chat is what the brain reads: fewer tokens on every call. */
 export const HISTORY_KEEP = 200;   // the AI reads the whole chat, not just the last few messages
-const HISTORY_CHARS = 40000;   // about 11,000 tokens: with the whole catalogue the request stays under Haiku's 100,000 token price step
-/** The whole knowledge base for Claude, cached: about 69,000 tokens today (products, policies, pages, playbook, owner rules). */
-export const CLAUDE_KB_FULL_TOKENS = 75_000;
+const HISTORY_CHARS = 40000;   // about 11,000 tokens
+/**
+ * Claude reads the pinned core (owner rules, playbook, store facts) from the cached prefix plus this many matching
+ * excerpts. The whole knowledge base (about 300 KB) put every request on Haiku's 100,000 token price step, where
+ * the whole request costs 5 times as much, and made every cache write three times as big.
+ */
+const CLAUDE_TOP_CHUNKS = 24;
 /** Workers AI reads only the excerpts that match the question: about this many tokens, this many excerpts. */
 const WORKERS_KB_TOKENS = 3000;
 const WORKERS_TOP_CHUNKS = 8;
@@ -241,8 +245,7 @@ export async function decide(env: Env, inputIn: DecideInput, opts: DecideOptions
     const query = seen ? `${knowledgeQuery(call)}\n${seen.slice(0, 400)}` : knowledgeQuery(call);
     const knowledge = await buildKnowledgeContext(env, query, {
       budgetTokens: workers ? Math.min(knowledgeBudget(choice), WORKERS_KB_TOKENS) : knowledgeBudget(choice), include,
-      // Claude reads the whole catalogue from the cached prefix (about 69,000 tokens today), not a few excerpts.
-      ...(isClaudeChoice(choice) ? { fullTokens: CLAUDE_KB_FULL_TOKENS } : {}),
+      ...(isClaudeChoice(choice) ? { topChunks: CLAUDE_TOP_CHUNKS } : {}),
       ...(workers ? { matchesOnly: true, topChunks: WORKERS_TOP_CHUNKS } : {}),
     }).catch((err) => {
       console.error('knowledge lookup failed', err);

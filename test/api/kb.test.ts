@@ -152,6 +152,23 @@ describe('knowledge: starter content', () => {
     expect((await search('can i pay with klarna'))[0]!.title).toMatch(/klarna/i);
   });
 
+  // Claude no longer reads the whole knowledge base on every reply: the excerpts it gets must hold the answer.
+  it('finds the right entry for everyday customer questions', async () => {
+    const cases: [string, RegExp][] = [
+      ['how long is the warranty on the motor', /warranty|refund|return/i],
+      ['can i send it back if it does not fit my bike', /refund|return/i],
+      ['what is the top speed of the 3000w bundle', /3000w bundle/i],
+      ['does the 72v battery come with a charger', /72v battery/i],
+      ['how much is the key ignition', /key ignition/i],
+      ['will the fork extensions fit my bike', /fork extensions/i],
+      ['how long does delivery take to scotland', /shipping|delivery/i],
+    ];
+    for (const [q, want] of cases) {
+      const titles = (await search(q)).map((h) => `${h.title} ${h.heading}`);
+      expect(titles.some((t) => want.test(t)), `${q} -> ${titles.join(' | ')}`).toBe(true);
+    }
+  });
+
   it('survives hostile search text', async () => {
     for (const q of ['"', 'AND OR NOT', 'a:b (c) -d *', "'; DROP TABLE kb_docs; --", '']) {
       const res = await api(`/api/kb/search?q=${encodeURIComponent(q)}`);

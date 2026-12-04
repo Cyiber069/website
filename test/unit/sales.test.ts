@@ -4,7 +4,7 @@ import { checkFollowUp, fallbackFollowUp } from '../../src/brain/followup';
 import { cheapChoice } from '../../src/brain/llm';
 import { MOCK_PRODUCT, mockDecide } from '../../src/brain/mock';
 import { DECISION_SCHEMA, decideInstructions, ownerRules, renderConversation, validateDecision, validateSales, type RawDecision } from '../../src/brain/prompt';
-import { confidentHoldingLine, enforceDecision, inventedLinks, isShopping, knowledgeQuery, productLink, soundsUnsure } from '../../src/brain/rules';
+import { SOFT_LINE, confidentHoldingLine, enforceDecision, inventedLinks, isShopping, knowledgeQuery, productLink, soundsUnsure } from '../../src/brain/rules';
 import { analyzeTone } from '../../src/brain/tone';
 import { buildProductPicker } from '../../src/kb/picker';
 import { DEFAULT_SETTINGS } from '../../src/lib/settings';
@@ -45,7 +45,7 @@ describe('sales playbook in the prompt', () => {
     expect(text).toMatch(/asks about a sponsorship, working with us or their own creator code gets the sponsorship offer/);
     // The rules that were there before are all still there.
     expect(text).toMatch(/You are not a person and you never say or suggest that you are/);
-    expect(text).toMatch(/Escalating is a normal and correct result/);
+    expect(text).toMatch(/Case 2, a fact is missing/);
     expect(text).toMatch(/Never use a dash of any kind/);
     expect(text).toMatch(/Match the customer, one notch calmer/);
     expect(text).not.toMatch(/[‐-―]/);
@@ -53,9 +53,9 @@ describe('sales playbook in the prompt', () => {
 
   it('tells the model to sound confident and to treat parts of a kit they own as product support', () => {
     expect(text).toMatch(/It sounds confident and helpful, never unsure/);
-    expect(text).toMatch(/Never write "I'm not sure about that one"/);
-    expect(text).toMatch(/When the knowledge answers part of it, answer that part/);
-    expect(text).toMatch(/escalate with category product_support and put the customer's own description of the part/);
+    expect(text).toMatch(/Never write "I'm not sure", "no idea" or "I can't help"/);
+    expect(text).toMatch(/Never promise to check, to ask the team or the warehouse, or to come back/);
+    expect(text).toMatch(/use case 2 under escalate with category product_support and put the customer's own description of the part/);
   });
 
   it('has selling examples whose links are examples, and a sales field in every example answer', () => {
@@ -109,7 +109,7 @@ describe('never sounding unsure', () => {
     for (const p of ['let me check that for you', 'sure thing', 'make sure the battery is off', 'you know what i mean', 'I can help with that']) expect(soundsUnsure(p), p).toBe(false);
   });
 
-  it('turns an unsure reply into a question for the owner with a confident holding line', () => {
+  it('turns an unsure reply into a Teach me question with one honest line and no promise', () => {
     const h = [inMsg('Nah I already have a kit but there is another box under the controller and I think its a cable / Management box')];
     for (const phrase of PHRASES) {
       const d = enforce(raw({ parts: [phrase] }), h);
@@ -118,7 +118,7 @@ describe('never sounding unsure', () => {
       expect(d.escalate!.question).toContain('another box under the controller');
       expect(d.parts).toHaveLength(1);
       expect(soundsUnsure(d.parts[0]!)).toBe(false);
-      expect(d.parts[0]).toMatch(/check|find out/i);
+      expect(d.parts[0]).toBe(SOFT_LINE);
     }
   });
 

@@ -116,6 +116,17 @@ describe('inbound to reply', () => {
 });
 
 describe('owner in the loop', () => {
+  it('answers a small missing fact itself: no Urgent item, the question goes on Teach me', async () => {
+    const t = wa();
+    const r = await inbound('whatsapp', t, [msg('g1', 'small-gap what is the steerer size of the forks')]);
+    expect(r.action).toBe('reply');
+    expect(r.jobs[0]!.parts.join(' ')).toContain("I don't have that exact detail");
+    const list = await api('/api/urgent');
+    expect(list.data.urgent.some((u: any) => u.conversation_id === r.conversation_id)).toBe(false);
+    const gaps = (await api('/api/kb')).data.gaps as { question: string }[];
+    expect(gaps.some((g) => g.question.includes('steerer size'))).toBe(true);
+  });
+
   it('escalates what it does not know, sends a holding line, then sends the owner answer', async () => {
     const t = wa();
     const r = await inbound('whatsapp', t, [msg('m1', 'unknown-question about the frame')]);

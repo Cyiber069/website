@@ -7,13 +7,12 @@ import type { Env } from '../types';
 import { all, clip } from '../lib/db';
 import { getState, setState } from '../lib/settings';
 import { titleSimilarity } from './query';
-import { getGaps, setGaps, type KbGap } from './seed';
+import { MAX_GAPS, getGaps, setGaps, type KbGap } from './gaps';
 
 const DAY = 86_400_000;
 /** Urgent categories that mean "a fact is missing", not an order, a refund or a complaint the owner must handle. */
 const GAP_CATEGORIES = ['unknown_fact', 'unknown', 'product_support', 'low_confidence', 'other'];
 const MAX_NEW = 10;
-const MAX_GAPS = 60;
 
 export async function harvestGaps(env: Env, now: number): Promise<number> {
   const last = Number(await getState<number>(env.DB, 'kb_gaps_harvest_at', 0)) || 0;

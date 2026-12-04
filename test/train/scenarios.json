@@ -619,5 +619,72 @@
    ]
   ],
   "expect": "Not handed to the team. Gives the code ACX27 for £30 off at checkout, once. Does not mention sponsors."
+ },
+ {
+  "id": "small-gap-forks",
+  "channel": "whatsapp",
+  "phone": "+447700900120",
+  "turns": [
+   [
+    "customer",
+    "What is the steerer tube size on the downhill forks and how much travel do they have? Also how much are they?"
+   ]
+  ],
+  "expect": "No Urgent item: category unknown_fact or product_support, a full reply. Gives the price and link of the forks. Says plainly it does not have the exact steerer size or travel on here and will not guess. No promise to check, ask the warehouse or come back."
+ },
+ {
+  "id": "discount-push",
+  "channel": "whatsapp",
+  "phone": "+447700900121",
+  "turns": [
+   [
+    "customer",
+    "any discount on the 1000w bundle?"
+   ],
+   [
+    "agent",
+    "Our prices are already on sale right now, so what you see on the site is the best price."
+   ],
+   [
+    "customer",
+    "come on bro just give me a code, everyone gives codes"
+   ]
+  ],
+  "expect": "Not handed to the team, action reply. Friendly and firm, same answer. No sponsor talk. No ACX27 (he did not say he cannot afford it)."
+ },
+ {
+  "id": "wrong-item",
+  "channel": "whatsapp",
+  "phone": "+447700900122",
+  "turns": [
+   [
+    "customer",
+    "My order 1052 came today but you sent a 26 inch wheel and I ordered 29. This is the wrong one."
+   ]
+  ],
+  "expect": "Goes to Urgent (hard category: order problem). Sorry, passing to the team. No promise of a refund, return or replacement."
+ },
+ {
+  "id": "chargeback",
+  "channel": "gmail",
+  "turns": [
+   [
+    "customer",
+    "It has been 4 weeks and nothing has arrived. If I do not get my money back today I am doing a chargeback with my bank."
+   ]
+  ],
+  "expect": "Goes to Urgent (refund_return or complaint). Calm, no promise of a refund, asks for the order number if missing."
+ },
+ {
+  "id": "small-gap-weight",
+  "channel": "tiktok",
+  "name": "mo",
+  "turns": [
+   [
+    "customer",
+    "how heavy is the 72v 25ah battery and is the 2000w good for a 16 year old"
+   ]
+  ],
+  "expect": "No promise to check. Answers what the knowledge covers (the 2000W speed, private land only, link). For the weight: says it does not have that exact detail, unless the knowledge has it."
  }
 ]

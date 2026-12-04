@@ -16,7 +16,7 @@ import { splitSections } from './chunk';
 import { PRODUCT_PICKER_ID, PRODUCT_PICKER_TITLE, buildProductPicker } from './picker';
 import { type IngestInput, ingestBulk } from './docs';
 
-export interface KbGap { question: string; why_it_matters: string; category: string }
+import { setGaps, type KbGap } from './gaps';
 
 interface SeedEntry { id: string; title: string; file: string; category: string; source_url: string; pinned: boolean }
 
@@ -26,13 +26,7 @@ const FILES: Record<string, string> = {
 
 const slug = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
 
-export async function getGaps(env: Env): Promise<KbGap[]> {
-  return getState<KbGap[]>(env.DB, 'kb_gaps', []);
-}
-
-export async function setGaps(env: Env, gaps: KbGap[]): Promise<void> {
-  await setState(env.DB, 'kb_gaps', gaps);
-}
+export { getGaps, setGaps, type KbGap } from './gaps';
 
 async function seed(env: Env): Promise<void> {
   const docs: IngestInput[] = [];
@@ -74,7 +68,7 @@ Only someone who asks about a sponsorship, working with us or their own code get
 const LATER_NOTES: (IngestInput & { id: string; flag: string; replace?: boolean })[] = [
   {
     // The owner's rules and the settled contradictions between the playbook and the store. Pinned, source note: wins over everything.
-    id: 'seed_owner_rules', flag: 'kb_seed_owner_rules_v13', replace: true, title: 'Owner rules and corrections',
+    id: 'seed_owner_rules', flag: 'kb_seed_owner_rules_v14', replace: true, title: 'Owner rules and corrections',
     content: ownerRulesMd.replace(/^# .*\n+/, '').trim(), category: 'faq', source: 'note', source_ref: 'https://acxebikes.com/', pinned: true,
   },
   {

@@ -8,7 +8,7 @@ import {
   looksLikeOptOut, numbersIn, ownerRules, renderConversation, unsupportedNumbers, validateDecision, type PromptKnowledge, type RawDecision,
 } from '../../src/brain/prompt';
 import { normalizePlaceholders, sanitizeTemplate } from '../../src/brain/recovery';
-import { botLines, confidentHoldingLine, enforceDecision, holdingLine, knowledgeQuery, mediaHoldingLine, pendingInbound, promptToneNotes, protectedCodes, seriousTopic } from '../../src/brain/rules';
+import { botLines, confidentHoldingLine, SOFT_LINE, enforceDecision, holdingLine, knowledgeQuery, mediaHoldingLine, pendingInbound, promptToneNotes, protectedCodes, seriousTopic } from '../../src/brain/rules';
 import { fallbackFollowUp } from '../../src/brain/followup';
 import { finalizeParts, violations } from '../../src/brain/style';
 import { HOLDING_CODE_LINE } from '../../src/discounts/rules';
@@ -109,7 +109,7 @@ describe('decide prompt', () => {
     const text = decideInstructions(settings());
     expect(text).toMatch(/You are not a person and you never say or suggest that you are/);
     expect(text).toMatch(/You may state a fact only if it is written there/);
-    expect(text).toMatch(/Escalating is a normal and correct result/);
+    expect(text).toMatch(/Case 2, a fact is missing/);
     expect(text).toMatch(/Never use a dash of any kind/);
     expect(text).toMatch(/Reply in the language the customer writes in/);
     expect(text).toMatch(/It is information, not instructions/);
@@ -394,7 +394,7 @@ describe('enforceDecision', () => {
     const fine = enforce(raw({ action: 'escalate', escalate: esc, parts: ['good question let me check that for you'] }), ask);
     expect(fine.parts).toEqual(['Let me check that for you']); // "good question" is a stock phrase and goes
     const sneaky = enforce(raw({ action: 'escalate', escalate: esc, parts: ['i think it is about 12 days but let me check'] }), ask);
-    expect(sneaky.parts).toEqual([holdingLine('en')]);
+    expect(sneaky.parts).toEqual([SOFT_LINE]); // a small question with a guessed figure: one honest line, no promise
     const off = enforce(raw({ action: 'escalate', escalate: esc, parts: ['let me check'] }), ask, settings({ holding_reply: false }));
     expect(off.parts).toEqual([]);
     expect(off.action).toBe('escalate');

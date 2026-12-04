@@ -22,6 +22,8 @@ import { recordSalesRead } from '../sales/leads'; // SALES: lead stage tracking
 import { applyMeta, describeForBrain, parseMeta, type BrainMedia, type MediaExtra } from '../vision';
 import { parseVoiceMeta, transcribeForBrain, type BrainVoice } from '../speech';
 import { wordsOf } from '../brain/prompt';
+import { SOFT_CATEGORIES, promisesFollowUp } from '../brain/rules';
+import { noteGap } from '../kb/gaps';
 
 const KINDS: MessageKind[] = ['text', 'image', 'voice', 'video', 'sticker', 'document', 'other'];
 const MAX_MESSAGES = 40;
@@ -790,6 +792,14 @@ export async function processConversation(env: Env, convId: string, device: Devi
         category: 'low_confidence',
       };
       decision.parts = [];
+    }
+
+    // Small questions never ring the owner (owner, 2026-12-04): what the knowledge covers is sent as a normal reply
+    // and the question goes on Teach me. A reply that promises a check still opens an Urgent item, so the promise is kept.
+    if (act === 'escalate' && !draft && !openUrgent && decision.parts.length && SOFT_CATEGORIES.includes(decision.escalate?.category ?? '') && !decision.parts.some(promisesFollowUp)) {
+      const noted = await noteGap(env, decision.escalate!.question).catch((err) => { console.error('teach me note not stored', err); return false; });
+      if (noted) await logEvent(db, { type: 'gap', channel: conv!.channel, conversation_id: convId, message: `Could not fully answer ${who}: "${clip(decision.escalate!.question, 160)}". It is on Teach me.` });
+      act = 'reply';
     }
 
     /** Hand a queued job to the waiting extension, but only while it is still listening. */

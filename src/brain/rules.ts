@@ -80,6 +80,19 @@ export const soundsUnsure = (text: string): boolean => UNSURE.test(text.replace(
 const TEAM_LINE = "I'm passing this to the team now so it's sorted properly, and I'll come back to you as soon as I have an update";
 const CONFIDENT_HOLDING = ['Let me check that with the warehouse so I give you the right answer', TEAM_LINE];
 
+/**
+ * Small questions (owner, 2026-12-04): a missing fact, a part question or a discount push never opens an Urgent
+ * item. The customer gets what the knowledge covers and the question goes on Teach me (src/pipeline/inbound.ts).
+ */
+export const SOFT_CATEGORIES = ['unknown_fact', 'unknown', 'product_support', 'discount_price', 'other'];
+/** Closes a reply when one detail is missing. Honest and no promise: nobody follows up on a small question. */
+export const SOFT_LINE = "I don't have that exact detail on here so I won't guess on it";
+// shortcut: English only, a promise in another language is not seen. Add words here when a non English chat needs it.
+const FOLLOW_UP = /\b(?:let me (?:just )?(?:check|find out|confirm|ask|look)|i(?:'| wi)?ll (?:just )?(?:check|find out|ask|confirm|get back|come back|let you know|update you|look into)|(?:get|come) back to you|check(?:ing)? (?:\w+ ){0,3}with (?:the |our )?(?:team|warehouse|owner)|pass(?:ing|ed)? (?:this|that|it) (?:on |over )?to the team|the team will)\b/i;
+/** True when a message promises that someone checks or comes back. Such a reply always opens an Urgent item, so the promise is kept. */
+export const promisesFollowUp = (text: string): boolean =>
+  FOLLOW_UP.test(text.replace(/[\u2018\u2019\u02bc]/g, "'")) || Object.values(HOLDING).includes(text.trim());
+
 /** A confident holding line, varied a little per conversation. Plain and calm for an upset customer. */
 export function confidentHoldingLine(tone: ToneProfile, seed: string): string {
   if (tone.language !== 'en') return holdingLine(tone.language);
@@ -253,8 +266,8 @@ export function enforceDecision(d: RawDecision, ctx: EnforceContext): Enforced {
     if (final && out.action === 'reply') escalate('The draft promised a refund or a return, which only the owner may do', 'refund_return');
   }
 
-  // Never sound unsure (owner rule). A reply that says "not sure" or "no idea" becomes a question for
-  // the owner with a confident holding line, and the answer is learned through the Urgent flow.
+  // Never sound unsure (owner rule). A reply that says "not sure" or "no idea" becomes a missing fact: the
+  // sure parts are kept, the unsure ones are swapped for one honest line and the question goes on Teach me.
   if (out.action === 'reply' && out.parts.some(soundsUnsure)) {
     out.note = `${out.note} (the draft said it was not sure, so it went to the owner)`.trim();
     out.action = 'escalate';
@@ -264,7 +277,7 @@ export function enforceDecision(d: RawDecision, ctx: EnforceContext): Enforced {
       reason: 'The agent did not know this one. Your answer is saved so it knows next time.',
       category: out.escalate?.category && out.escalate.category !== 'low_confidence' ? out.escalate.category : 'unknown_fact',
     };
-    out.parts = [confidentHoldingLine(tone, lastText)];
+    out.parts = tone.language === 'en' ? [...out.parts.filter((p) => !soundsUnsure(p)), SOFT_LINE] : [confidentHoldingLine(tone, lastText)];
   }
 
   // Links come from the knowledge or the chat only. A made up link is parked for the owner like a made up figure.
@@ -309,7 +322,8 @@ export function enforceDecision(d: RawDecision, ctx: EnforceContext): Enforced {
     const list = out.parts.filter((p) => p.trim());
     const kept = list.filter(sure);
     // No parts at all is deliberate (a lone photo or voice note goes to the owner without a word): it stays silent.
-    out.parts = kept.length || !list.length ? kept : [confidentHoldingLine(tone, lastText)];
+    const soft = tone.language === 'en' && SOFT_CATEGORIES.includes(out.escalate?.category ?? '');
+    out.parts = kept.length || !list.length ? kept : [soft ? SOFT_LINE : confidentHoldingLine(tone, lastText)];
     if (!voice.holding_reply) out.parts = [];
   }
   if (out.action === 'ignore') out.parts = [];

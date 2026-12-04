@@ -51,3 +51,16 @@ describe('a free kit ask gets the sponsorship answer', () => {
     expect(run('is it free delivery on the kit')).not.toContain('5% commission');
   });
 });
+
+import { SOFT_LINE, promisesFollowUp, soundsUnsure } from '../../src/brain/rules';
+describe('small questions: no promise that nobody keeps', () => {
+  it('spots a promise to check or come back', () => {
+    for (const t of ['Let me check that with the warehouse so I give you the right answer', "I\u2019ll get back to you on that", 'Checking that with the team now', "I'm passing this to the team now so it's sorted properly", 'Good question, let me check that for you'])
+      expect(promisesFollowUp(t), t).toBe(true);
+  });
+  it('lets a full reply and the honest line through', () => {
+    for (const t of [SOFT_LINE, 'The 2000W does around 32 to 38 mph', 'Check the size chart on the product page', 'Our team builds every wheel by hand'])
+      expect(promisesFollowUp(t), t).toBe(false);
+    expect(soundsUnsure(SOFT_LINE)).toBe(false);
+  });
+});
