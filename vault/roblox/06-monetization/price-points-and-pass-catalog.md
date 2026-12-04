@@ -63,3 +63,4 @@ Launch catalogue for a pet simulator (prices are starting points for testing, no
 - https://create.roblox.com/docs/production/monetization/game-passes — promoted pass price limits and no paid random items
 - https://create.roblox.com/docs/production/monetization/roblox-plus — paid private server payouts for Plus subscribers
 - https://create.roblox.com/docs/production/monetization — private servers and paid access as options
+- https://devforum.roblox.com/t/what-is-a-good-price-threshold-for-game-passes/3598052 — developer experience with first-purchase prices and low spender share

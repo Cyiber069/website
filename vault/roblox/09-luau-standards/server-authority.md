@@ -1,30 +1,41 @@
 # Server-Authoritative Remotes
 
-> The client sends requests describing intent, the server validates every argument and decides the outcome, and nothing the client says is ever trusted.
+> The client sends intent, the server validates every argument and decides every outcome, and movement and physics the client controls get server sanity checks.
 
-## The threat model
+## When to use
+- Adding or reviewing any RemoteEvent or RemoteFunction.
+- Rewarding players for touching, collecting, reaching or killing something.
+- Hardening a live game after exploit reports (speed, teleport, fly, auto-farm).
 
-A player running exploit software can read every LocalScript and replicated ModuleScript, fire any RemoteEvent with any arguments at any rate, and change anything on their own client, including their character's position. They cannot read or change server scripts or server memory. Every rule below follows from that boundary. Why it matters for retention: one cheater inflating currency or ruining a leaderboard devalues the progress of every honest player.
+## Rules
+1. Assume every argument after the player has been forged, and that remotes can be fired at any rate. Why: Roblox's security guide says exploiters control everything on their client except the first Player argument.
+2. Send intent, never results: `RequestUpgrade("Speed")`, never `SetCoins(5000)` or `Buy(id, price)`. Why: any value the client supplies can be changed.
+3. Compute prices, rewards, damage, cooldowns and random rolls on the server only. Why: the server is the only source of truth that exploiters cannot edit.
+4. Validate in this order: rate limit, type, range or whitelist, ownership, state, plausibility. Why: cheap checks first, and each one closes a different hole.
+5. Reject `NaN`, infinite and non-integer numbers where integers are expected, and cap string lengths. Why: `NaN` passes many comparisons and breaks economy math.
+6. Check that instances passed in are real, the expected class, inside the expected folder and owned by or near the player. Why: clients can pass any instance they can see, or nil.
+7. Replicate state down with attributes or values set by the server, and keep remotes few and specific. Why: fewer entry points are easier to audit.
+8. Never invoke a RemoteFunction from server to client. Why: the client can refuse to return and hang the server thread forever.
+9. Fail silently toward the client and log the rejection on the server. Why: detailed errors teach attackers which check to bypass.
+10. Do not trust `Touched` or ProximityPrompt triggers for rewards without a server distance check. Why: exploiters can fire them at any range or frequency for parts they own.
+11. Check speed by comparing the root part's position between server samples (for example every 0.5-1 s) against max walk speed plus a lag tolerance. Why: the client owns its character's physics by default, so speed hacks only show up as impossible distance over time.
+12. Flag teleports as a single sample jump far beyond the allowed distance, unless the server itself moved the player. Why: legit teleports come from your own code and can be whitelisted with a short grace window.
+13. Respond to movement violations by rubber-banding (setting the character back to the last good position) and counting strikes, not by instant bans. Why: lag spikes and phones on bad networks trigger false positives.
+14. Never let the client set its own WalkSpeed, JumpPower or tool stats; set them on the server and re-check them in sanity checks. Why: client-side values are trivially changed.
+15. Keep valuable unanchored parts owned by the server with `SetNetworkOwner(nil)` when players should not move them. Why: exploiters can take network ownership of unanchored parts near them.
+16. For competitive movement (fighting, racing, sports), consider Roblox's Server Authority mode (Workspace AuthorityMode = Server), tested on a copy of the place first. Why: it runs movement on the server with client prediction, blocking speed and fly hacks, but it changes several engine settings and custom physics may need rework.
+17. Treat the Device Trust API and client-side detectors as extra signals only. Why: Roblox says they do not replace server-side validation.
+18. Ask "what happens if this fires 1,000 times a second with garbage?" for every new feature. Why: Roblox recommends this threat-model question; the answer shows the missing limit or check.
 
-## Design rules
+## Checklist
+- [ ] No remote accepts a price, amount, reward or outcome from the client.
+- [ ] Every handler checks rate, type, range, ownership, state and plausibility.
+- [ ] No server-to-client RemoteFunction calls exist.
+- [ ] World interactions verify distance on the server.
+- [ ] Movement sanity check runs with lag tolerance and rubber-band response.
+- [ ] Each new remote was fired with bad arguments in a test and did nothing.
 
-- **Send intent, not results.** `RequestUpgrade("speed")`, never `SetCoins(5000)` or `BuyItem(id, price)`. Why: any value the client supplies can be forged.
-- **The server computes everything that matters**: prices, rewards, damage, cooldowns, random rolls.
-- **State replicates down, requests go up.** Clients read state from replicated values or attributes set by the server.
-- **Keep remotes few and specific.** Why: each one is an entry point to audit.
-- **Avoid server-to-client RemoteFunction invocation.** A client can refuse to return and stall the server thread. Use RemoteEvents for server-to-client messages.
-
-## Validate every request
-
-The first parameter of `OnServerEvent`, the player, is supplied by Roblox and can be trusted. Everything after it cannot.
-
-1. **Type**: check with `typeof`; reject tables where strings are expected, and reject `NaN` and infinite numbers.
-2. **Range and whitelist**: IDs must exist in server config; numbers must be within bounds; strings within a length limit.
-3. **Ownership**: the instance or item referred to must belong to this player.
-4. **State**: the player can afford it, has unlocked it, is alive, is not on cooldown.
-5. **Plausibility**: the character is close enough to the thing they claim to use.
-6. **Rate**: see [[Rate Limiting Client Requests]].
-
+## Examples
 ```lua
 --!strict
 local MAX_REACH = 18
@@ -33,31 +44,49 @@ Remotes.Collect.OnServerEvent:Connect(function(player: Player, node: unknown)
 	if not RateLimit.check(player, "Collect") then return end
 	if typeof(node) ~= "Instance" or not node:IsA("BasePart") then return end
 	if not node:IsDescendantOf(workspace.Nodes) or not node:GetAttribute("Active") then return end
-
-	local character = player.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	if not root or not root:IsA("BasePart") then return end
 	if (root.Position - node.Position).Magnitude > MAX_REACH then return end
-
 	EconomyService.rewardCollect(player, node)
 end)
 ```
 
-Fail silently toward the client and log on the server. Why: detailed rejection messages teach an attacker what the checks are.
+```lua
+--!strict
+-- Movement sanity check (shape). Values are rule-of-thumb starting points.
+local CHECK_EVERY = 0.5
+local TOLERANCE = 1.5 -- multiplier for lag bursts
+local lastGood: { [Player]: Vector3 } = {}
 
-## Other trust boundaries
+task.spawn(function()
+	while true do
+		task.wait(CHECK_EVERY)
+		for _, player in game:GetService("Players"):GetPlayers() do
+			local char = player.Character
+			local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local hum = char and char:FindFirstChildOfClass("Humanoid")
+			if not root or not hum then continue end
+			local prev = lastGood[player]
+			local maxDist = hum.WalkSpeed * CHECK_EVERY * TOLERANCE + 4
+			local flat = Vector3.new(1, 0, 1)
+			if prev and ((root.Position - prev) * flat).Magnitude > maxDist and not Teleports.recent(player) then
+				root.CFrame = CFrame.new(prev) -- rubber-band
+				Strikes.add(player, "speed")
+			else
+				lastGood[player] = root.Position
+			end
+		end
+	end
+end)
+```
 
-- **Character movement** is client-controlled by default. For rewards tied to position or speed, add server sanity checks with tolerance for lag rather than exact matching.
-- **Touched events** can be spoofed for the player's own character; verify distance on the server.
-- **Client-side checks are for user experience only**: greying a button is helpful, never sufficient.
-- **Instances passed over remotes** may be nil if they do not exist on the server.
+## Related
+- [[Rate Limiting Client Requests]]
+- [[Code Layout In Roblox Services]]
+- [[Strict Typing And The Task Library]]
+- [[Studio Test Modes]]
+- [[Defining The Core Loop]]
 
-Economy handlers built this way are used in [[Defining The Core Loop]] and [[Rebirth And Prestige Systems]]. Test by firing remotes with wrong arguments from a client in a local server, as in [[Studio Test Modes]].
-
-## Check before you hand off
-
-- No remote accepts a price, amount, reward or outcome from the client.
-- Every handler checks type, whitelist or range, ownership, state and rate.
-- No server code invokes a RemoteFunction on a client.
-- Proximity is verified for world interactions.
-- Each new remote was fired with bad arguments in a test and did nothing.
+## Sources
+- https://create.roblox.com/docs/scripting/security/security-tactics — never trust client, network ownership, Touched and prompts, 1,000-per-second question, Device Trust
+- https://devforum.roblox.com/t/full-release-ship-fair-and-competitive-games-with-server-authority/4727993 — Server Authority release, AuthorityMode, settings it changes, limitations

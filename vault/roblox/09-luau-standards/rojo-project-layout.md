@@ -2,12 +2,31 @@
 
 > When code is edited outside Studio, mirror the Roblox service layout in a source folder with three roots, server, client and shared, mapped by one Rojo project file.
 
-## Why use a file-based project
+## When to use
+- Starting a game whose code agents will edit as files.
+- Adding new scripts or modules to a Rojo project.
+- Checking that a file will become the right instance type.
 
-Rojo syncs files on disk into Studio's instance tree. That allows version control, code review, external editors, and agents that work with files. Why adopt it early: moving an existing Studio-only project to files later means exporting and reorganising every script.
+## Rules
+1. Keep code in files and the world in the place: map only script containers, and build Workspace, Lighting and UI layout in Studio unless the owner chose a fully managed workflow. Why: syncing over hand-built content can overwrite it.
+2. Treat files as the source of truth for code and never edit synced scripts inside Studio. Why: Studio edits are lost on the next sync or cause conflicts.
+3. Use three roots that mirror the trust boundary: `src/server`, `src/client`, `src/shared`. Why: the folder a file sits in answers the security question; see [[Server-Authoritative Remotes]].
+4. Name files by instance type: `.server.luau` becomes a Script, `.client.luau` a LocalScript, any other `.luau` a ModuleScript. Why: a misnamed entry file silently becomes a module that never runs.
+5. Use a folder with an `init` file when a script needs child modules. Why: the folder becomes that script with the other files as children.
+6. Follow the module conventions in [[Code Layout In Roblox Services]]: one entry script per side, services and controllers as modules. Why: the same structure works in Studio-only and file-based projects.
+7. Commit the project file and the tool version manifest. Why: every agent then syncs identically.
+8. Never commit secrets such as Open Cloud API keys. Why: repositories are shared and copied.
+9. Do not introduce Rojo into a Studio-only project without the owner asking. Why: migrating an existing place is a project decision, not a side effect.
+10. After syncing, run the place in [[Studio Test Modes]] and report changed files by path. Why: a file that synced is not proof the game runs.
 
-## Folder structure
+## Checklist
+- [ ] Every new file sits under the root matching its trust level.
+- [ ] Entry scripts use `.server.luau` or `.client.luau`; modules use plain `.luau`.
+- [ ] The project file maps only intended containers.
+- [ ] No synced script was edited in Studio.
+- [ ] Hand-off lists changed paths and confirms the place ran.
 
+## Examples
 ```text
 project/
   default.project.json
@@ -15,63 +34,34 @@ project/
     server/            -> ServerScriptService.Server
       init.server.luau
       DataService.luau
-      EconomyService.luau
     client/            -> StarterPlayerScripts.Client
       init.client.luau
       HudController.luau
     shared/            -> ReplicatedStorage.Shared
-      Config/
-        UpgradeConfig.luau
+      Config/UpgradeConfig.luau
       Types.luau
       Remotes.luau
 ```
-
-File naming decides the instance type: a name ending in `.server.luau` becomes a Script, `.client.luau` becomes a LocalScript, and any other `.luau` file becomes a ModuleScript. A folder containing an `init` file becomes that script with the folder's other files as children. Why this matters: a misnamed file silently becomes a ModuleScript that never runs.
-
-## Project file
 
 ```json
 {
   "name": "my-game",
   "tree": {
     "$className": "DataModel",
-    "ServerScriptService": {
-      "Server": { "$path": "src/server" }
-    },
-    "ReplicatedStorage": {
-      "Shared": { "$path": "src/shared" }
-    },
+    "ServerScriptService": { "Server": { "$path": "src/server" } },
+    "ReplicatedStorage": { "Shared": { "$path": "src/shared" } },
     "StarterPlayer": {
-      "StarterPlayerScripts": {
-        "Client": { "$path": "src/client" }
-      }
+      "StarterPlayerScripts": { "Client": { "$path": "src/client" } }
     }
   }
 }
 ```
 
-## Rules
+## Related
+- [[Code Layout In Roblox Services]]
+- [[Using Studio MCP Tools Safely]]
+- [[Error Handling Logging And Testing]]
+- [[Studio Test Modes]]
 
-- **Code lives in files; the world lives in the place.** Map only script containers in the project file and leave Workspace, Lighting and interface layout to be built in Studio, unless the team has chosen a fully managed workflow. Why: syncing over hand-built map content can overwrite it.
-- **Files are the source of truth for code.** Do not edit synced scripts inside Studio; changes there are lost or cause conflicts.
-- **Three roots mirror the trust boundary.** Anything under `src/server` is never sent to clients; anything under `src/shared` or `src/client` is. Why: the folder a file sits in answers the security question; see [[Server-Authoritative Remotes]].
-- **Keep the same module conventions** as [[Code Layout In Roblox Services]]: one entry script per side, services and controllers as modules.
-- **Commit the project file and any tool version manifest.** Why: every contributor and agent then syncs identically.
-- **Do not commit secrets.** API keys for external tools stay out of the repository.
-
-## Working routine for agents
-
-1. Edit files under `src`.
-2. Sync to Studio with the Rojo plugin connected to a running `rojo serve`, or build a place file.
-3. Test using [[Studio Test Modes]].
-4. Report the files changed, by path.
-
-If Rojo is not part of the project, do not introduce it without being asked; apply the same structure directly in Studio instead.
-
-## Check before you hand off
-
-- Every new file sits under the correct root for its trust level.
-- Script files use the correct `.server.luau` or `.client.luau` suffix; modules use plain `.luau`.
-- The project file maps only intended containers.
-- No synced script was edited in Studio.
-- The hand-off lists changed file paths and confirms the project synced and ran.
+## Sources
+- https://create.roblox.com/docs/scripting/security/security-tactics — server-only containers are not replicated

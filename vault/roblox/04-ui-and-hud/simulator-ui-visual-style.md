@@ -73,7 +73,7 @@ local function styleButton(button: GuiButton, base: Color3)
 end
 ```
 
-Top simulators such as Pet Simulator 99 use exactly this vocabulary: a left-side stack of large rounded, outlined, gradient buttons with icons, gold accents for premium items and rarity-coloured card backings.
+Top simulators such as Pet Simulator 99 build on this same vocabulary: a left-side stack of large rounded, outlined, gradient buttons with icons, gold accents for premium items and rarity-coloured card backings.
 
 ## Related
 - [[Button Feel And UI Tweens]]

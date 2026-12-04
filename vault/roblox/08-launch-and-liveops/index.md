@@ -1,34 +1,20 @@
 # 08 Launch and LiveOps
 
-> This chapter covers releasing quietly first, what to measure once real players arrive, and how to keep a steady rhythm of updates afterwards.
+> Release quietly, clear the audience gates, measure what Roblox ranks on, and keep a steady, safe rhythm of updates, events and community work.
 
-## Why this chapter exists
+## Pages
+- [[Launch Metrics To Measure]]: which funnel, economy and custom events to log and how to read the Creator Analytics dashboards.
+- [[Soft Launch And Store Page]]: the quiet first release, Kids and Select eligibility, content questionnaire and an honest game page.
+- [[Discovery And Recommendation Signals]]: what Roblox has said its Home ranking uses and how to build for it.
+- [[Sponsored Ads And Ad Credits]]: when to buy traffic, campaign objectives, creatives and judging results.
+- [[Update Cadence]]: release rhythm, update notes, badges, safe rollout and server restarts.
+- [[Seasonal And Limited-Time Events]]: Experience Events, notifications, event rewards and live moments.
+- [[Community Groups And Codes]]: groups, allowed social links, server-validated codes and moderation.
+- [[Handling Spikes And Declines]]: what to do when a game blows up or fades.
 
-Launch is the start of the work that matters for retention, not the end. Real players behave differently from testers, and only live numbers reveal where they leave. A game that measures the right few things and responds on a predictable schedule improves steadily; a game that launches loudly without measurement spends its attention on players who meet the worst version.
-
-## Notes in this chapter
-
-- [[Soft Launch And Store Page]] covers releasing to a small audience first, the experience page, icon and thumbnails, and what must be true before promoting.
-- [[Launch Metrics To Measure]] defines session length, day-one retention, onboarding funnel and purchase conversion, and how to instrument them.
-- [[Update Cadence]] sets a sustainable rhythm of updates, what each should contain, and how to ship without breaking live servers or saved data.
-
-## How to use it
-
-1. Complete [[Playtest Checklist For PC And Phone]].
-2. Soft launch and read the onboarding funnel before anything else.
-3. Fix the biggest drop, then re-measure.
-4. Promote only once the opening holds players.
-5. Settle into a regular update rhythm.
-
-## Related chapters
-
-- The opening being measured is designed in [[01 First Five Minutes]].
-- Offers and conversion are designed in [[06 Monetization]].
-- The principles behind the priorities are in [[Retention Principles For Roblox Games]].
-
-## Principles
-
-- Measure a few things well rather than everything badly.
-- Change one significant thing per release so effects can be attributed.
-- Never ship an update that risks player data without a tested migration path.
-- Communicate with players in the places they already look: the experience description, in-game update notes and the community's social channels.
+## Read this first if
+- You are about to make a game public: [[Soft Launch And Store Page]], then [[Launch Metrics To Measure]].
+- New-player traffic is flat or falling: [[Discovery And Recommendation Signals]], then [[Handling Spikes And Declines]].
+- The owner asks about spending Robux on ads: [[Sponsored Ads And Ad Credits]].
+- You are shipping an update or event: [[Update Cadence]] and [[Seasonal And Limited-Time Events]].
+- You are adding codes, group rewards or social links: [[Community Groups And Codes]].

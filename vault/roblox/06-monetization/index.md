@@ -1,33 +1,19 @@
 # 06 Monetization
 
-> This chapter covers what to sell for Robux, how to grant purchases safely, how to comply with policy on random paid items, and how to keep offers fair.
+> What to sell for Robux, at what price and where, how to grant it safely on the server, and how to earn from engagement, subscriptions and ads without hurting retention or young players.
 
-## Why this chapter exists
+## Pages
+- [[Game Passes Versus Developer Products]]: choosing the purchase type, live pass ownership checks, free trials, platform prices.
+- [[ProcessReceipt Idempotency]]: granting each developer product exactly once, including store, ad and transfer receipts.
+- [[Paid Random Items Compliance]]: odds disclosure, server rolls, PolicyService restrictions and pity rules.
+- [[Fair Offer Design]]: what to sell, when to show it, honest discounts and ethics with a young audience.
+- [[Price Points And Pass Catalog]]: the standard simulator pass set, Robux price bands, currency ladders, starter packs and managed pricing.
+- [[Shop Placement And Limited-Time Offers]]: shop placement, contextual offers, rotations, restocks, season passes, gifting and tip jars.
+- [[Creator Rewards Subscriptions And Ads]]: Creator Rewards (the replacement for Premium Payouts), Roblox Plus, subscriptions, rewarded video and immersive ads.
 
-Revenue on Roblox comes from players who enjoy a game enough to stay, and who then choose to spend. Monetization therefore follows retention; it cannot substitute for it. The technical side matters just as much as the design side: a purchase that is charged but not delivered, or delivered twice, damages trust or the economy, and an offer that breaks platform policy can get an experience moderated.
-
-## Notes in this chapter
-
-- [[Game Passes Versus Developer Products]] explains the two purchase types, when to use each, and how to check ownership and prompt purchases.
-- [[ProcessReceipt Idempotency]] gives the pattern for granting developer products exactly once, even across retries and server changes.
-- [[Paid Random Items Compliance]] covers showing odds and using `PolicyService` to respect regional restrictions on paid random rewards.
-- [[Fair Offer Design]] sets out what to sell, when to show it, and what never to do.
-
-## How to use it
-
-1. Finish and playtest the free loop first; see [[Build Order From Prototype To Launch]].
-2. Choose a small catalogue: a few permanent passes and a few repeatable products.
-3. Implement granting on the server with saved purchase records.
-4. Test every purchase path in Studio, where test purchases do not charge real Robux.
-
-## Related chapters
-
-- Currency roles are in [[Soft And Hard Currencies]].
-- Shop interface rules are in [[Menus And Shop Screens]].
-- Purchase conversion is measured per [[Launch Metrics To Measure]].
-
-## Principles
-
-- The server grants; the client only asks the platform to open a prompt.
-- Free players must be able to progress and have fun. They are the community paying players want to play in.
-- Read the current Roblox policies before shipping any paid feature; policies change, and this playbook describes principles, not legal advice.
+## Read this first if
+- You are choosing what a new game sells: open [[Price Points And Pass Catalog]], then [[Fair Offer Design]].
+- You are writing purchase code: open [[Game Passes Versus Developer Products]] and [[ProcessReceipt Idempotency]].
+- The game has eggs, crates, spins or lucky blocks that Robux can reach: open [[Paid Random Items Compliance]].
+- You are placing the shop or planning a sale, event offer or gift button: open [[Shop Placement And Limited-Time Offers]].
+- Someone asks about Premium Payouts, subscriptions or ads: open [[Creator Rewards Subscriptions And Ads]].

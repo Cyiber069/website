@@ -1,65 +1,70 @@
 # Code Layout In Roblox Services
 
-> Put server-only code in ServerScriptService, shared modules and remotes in ReplicatedStorage, client code in StarterPlayerScripts, and keep almost all logic in ModuleScripts.
+> Put server-only code in ServerScriptService, shared modules and remotes in ReplicatedStorage, client code in StarterPlayerScripts, and build every system as a ModuleScript service with an explicit start.
 
-## Where things go
+## When to use
+- Creating any new script, module or folder in a game.
+- Adding a new system (shop, pets, quests) as a service or controller.
+- Reviewing where code lives before a security check.
 
-| Location | Contents | Why |
-| --- | --- | --- |
-| `ServerScriptService` | Server entry script, services, data, purchase handling | Never replicated to clients, so it cannot be read by exploiters |
-| `ServerStorage` | Server-only assets and templates to clone | Not replicated until the server places them |
-| `ReplicatedStorage` | Shared modules, config, type definitions, remotes, assets both sides need | Visible to server and client |
-| `StarterPlayer.StarterPlayerScripts` | Client entry script, controllers, input, camera | Runs once per player, survives respawn |
-| `StarterPlayer.StarterCharacterScripts` | Only code that must restart with each character | Re-runs on every respawn |
-| `StarterGui` | ScreenGui templates | Copied to each player's PlayerGui |
-| `ReplicatedFirst` | Minimal loading screen | Arrives before the rest |
-| `Workspace` | 3D world only | Keep scripts out so streaming and building stay simple |
+## Rules
+1. Put trusted logic (economy, data, purchases, rolls) only in ServerScriptService or ServerStorage. Why: those containers never replicate, so exploiters cannot read them.
+2. Treat everything in ReplicatedStorage, Workspace, StarterGui and player containers as readable by every player. Why: exploit tools decompile replicated scripts; no secrets, prices that must be trusted or admin tools go there.
+3. Use one server entry Script and one client entry LocalScript that require modules and start them in a declared order. Why: dozens of independent scripts start in an undefined order and produce timing bugs.
+4. Make every system a ModuleScript with one responsibility, named `XService` on the server, `XController` on the client, and no suffix for shared pure logic. Why: the name tells you where it may be required.
+5. Give each module two phases: `init` (set up state, no yielding, no other services called) and `start` (connect events, begin loops), run for all modules in order. Why: two phases remove circular-require deadlocks and "used before ready" bugs.
+6. Never do work at require time beyond defining values. Why: `require` caches and runs once; side effects there are hidden and order-dependent.
+7. Talk between services through plain function calls on the required module or a small signal, never through `_G` or shared globals. Why: explicit requires show dependencies and keep strict typing working.
+8. Keep tunables (prices, rates, drop tables, zone data) in config modules under `ReplicatedStorage.Shared.Config`, and keep server-only values (drop weights for paid items, secrets) in a server config. Why: content updates become data edits, and only safe values replicate.
+9. Create all remotes in one place and reference them through one `Remotes` module. Why: every network entry point is listed for security review; see [[Server-Authoritative Remotes]].
+10. Keep scripts out of Workspace models; tag instances with CollectionService and handle all of them from one module. Why: one handler for all tagged parts avoids duplicated scripts and works with streaming.
+11. Use `StarterCharacterScripts` only for code that must restart with each character. Why: everything else should survive respawn in StarterPlayerScripts.
+12. Get services once at the top with `game:GetService` and use `WaitForChild` on the client only for instances that may not have replicated yet. Why: it avoids nil errors on slow phones without masking real bugs on the server.
+13. Prefer a small house framework (the loader below) over adopting an external framework without the owner's approval. Why: the factory must understand and own every layer it ships.
 
-Rule: anything in `ReplicatedStorage` or under a player is readable by that player. Never place reward logic that must be trusted, secrets or admin tools there.
+## Checklist
+- [ ] No trusted logic or secret lives in a replicated container.
+- [ ] One server and one client entry script exist.
+- [ ] Each new module has one responsibility and a clear suffix.
+- [ ] Modules use `init` then `start`, with no side effects at require time.
+- [ ] Remotes are created and listed in one module.
+- [ ] No scripts sit inside Workspace models.
 
-## One entry point per side
-
-Use a single `Script` on the server and a single `LocalScript` on the client. Each requires modules and starts them in a defined order.
+## Examples
+| Location | Contents |
+| --- | --- |
+| `ServerScriptService.Server` | Entry script, services, data, purchases |
+| `ServerStorage` | Server-only assets, templates, server config |
+| `ReplicatedStorage.Shared` | Config, types, remotes, shared pure logic |
+| `StarterPlayerScripts.Client` | Entry LocalScript, controllers, input, camera |
+| `StarterGui` | ScreenGui templates |
+| `ReplicatedFirst` | Minimal loading screen |
 
 ```lua
 --!strict
 -- ServerScriptService/Server/init.server.luau
-local services = { "DataService", "EconomyService", "PurchaseService" }
+local ORDER = { "DataService", "EconomyService", "PetService", "PurchaseService" }
 
-local loaded = {}
-for _, name in services do
-	loaded[name] = require(script:WaitForChild(name))
+type Service = { init: (() -> ())?, start: (() -> ())? }
+local services: { Service } = {}
+
+for _, name in ORDER do
+	table.insert(services, require(script:WaitForChild(name)) :: any)
 end
-for _, name in services do
-	local service = loaded[name]
-	if service.start then
-		task.spawn(service.start)
-	end
+for _, service in services do
+	if service.init then service.init() end -- no yielding here
+end
+for _, service in services do
+	if service.start then task.spawn(service.start) end
 end
 ```
 
-Why: with dozens of independent scripts, start order is undefined and bugs depend on timing. One entry point makes order explicit and failures visible.
+## Related
+- [[Rojo Project Layout]]
+- [[Strict Typing And The Task Library]]
+- [[Server-Authoritative Remotes]]
+- [[StreamingEnabled Setup]]
+- [[Cost Curves And Tuning]]
 
-## Module conventions
-
-- One responsibility per ModuleScript, named for it: `DataService`, `ShopController`, `UpgradeConfig`.
-- Server modules end in `Service`, client modules in `Controller`, shared pure logic has neither suffix. Why: the name tells you where it may be required.
-- Modules return a table and have no side effects at require time beyond defining things; work begins in `start`. Why: avoids circular-require deadlocks.
-- Shared config holds prices, rates and curves used by both sides; see [[Cost Curves And Tuning]].
-- Create remotes in one place, a `Remotes` folder in `ReplicatedStorage`, and reference them through one module. Why: every network entry point is listed for security review; see [[Server-Authoritative Remotes]].
-
-## Finding instances
-
-- Get services with `game:GetService`.
-- On the client, use `WaitForChild` for replicated instances that may not have arrived; in streamed worlds follow [[StreamingEnabled Setup]].
-- Tag world objects with `CollectionService` instead of putting a script inside each. Why: one module handles all instances and nothing is duplicated.
-
-The file-based version of this layout is in [[Rojo Project Layout]].
-
-## Check before you hand off
-
-- No trusted logic or secret lives in a replicated location.
-- There is one server entry script and one client entry script.
-- New code is in ModuleScripts with single responsibilities and clear suffixes.
-- Remotes are created and listed in one place.
-- No scripts are parented inside Workspace models.
+## Sources
+- https://create.roblox.com/docs/scripting/security/security-tactics — keep logic in ServerScriptService, never ReplicatedStorage or Workspace; exploiters decompile replicated scripts

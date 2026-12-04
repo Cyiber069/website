@@ -1,33 +1,20 @@
 # 02 Core Loop
 
-> This chapter defines the repeating action-reward-upgrade cycle at the centre of the game and how to make each turn of it feel good and well paced.
+> The repeating action-reward-upgrade cycle at the centre of every game, the proven Roblox archetypes, the loops layered on top, and how to pace and protect them.
 
-## Why this chapter exists
+## Pages
+- [[Defining The Core Loop]]: the one-sentence loop template, its three parts, grey-box testing and server authority from day one.
+- [[Core Loop Archetypes On Roblox]]: simulator, tycoon, carry/steal, plus-one, merge, lucky block, growing, survival, battlegrounds and TD hybrids, with how the top game runs each.
+- [[Feedback And Juice]]: layered sound, motion, numbers and HUD response that make each action feel good on phones.
+- [[Session Pacing And Stopping Points]]: bursts and rests, overlapping timers, end-of-session moments and honest return hooks.
+- [[Secondary And Meta Loops]]: zones, gear, rebirth, collections, mutations, quests, passes and events layered on the core.
+- [[Social And Server Loops]]: stealing, raids, trading, co-op and showing off, made fair and server-authoritative.
+- [[Idle Active And AFK Play]]: balancing passive income, offline earnings, automation passes and the idle disconnect.
+- [[Core Loop Anti-Patterns]]: common loop mistakes, their playtest symptoms and fixes.
 
-Every retained player is repeating something. If that repeated thing is satisfying on its hundredth turn, progression and content multiply its value. If it is not, no amount of content rescues the game. This chapter is therefore the one to revisit whenever playtests show players leaving without a clear cause.
-
-## Notes in this chapter
-
-- [[Defining The Core Loop]] gives a one-sentence template for the loop, the tests it must pass, and how to prototype it in grey-box form.
-- [[Feedback And Juice]] lists the layers of response, sound, motion, numbers, that make each action feel rewarding, and how to keep them cheap on phones.
-- [[Session Pacing And Stopping Points]] covers the rhythm of a session: bursts and rests, where players naturally stop, and how to leave them wanting the next visit.
-
-## How to use it
-
-1. Write the loop sentence before writing code.
-2. Build it with placeholder parts and test whether it holds attention with zero progression.
-3. Add feedback layers, then re-test.
-4. Only then move to [[03 Progression and Economy]] to stretch the loop over hours.
-
-## Related chapters
-
-- The loop is introduced to new players in [[01 First Five Minutes]].
-- Server rules for the loop's actions are in [[Server-Authoritative Remotes]].
-- Order of work is in [[Build Order From Prototype To Launch]].
-
-## Signs the loop needs work
-
-- Testers stop playing as soon as nobody is watching them.
-- Players ask "what do I do now?" after the first upgrade.
-- The best strategy is to stand still and wait.
-- Upgrades change numbers but not what the player does or sees.
+## Read this first if
+- You are pitching or starting a new game: [[Defining The Core Loop]], then [[Core Loop Archetypes On Roblox]].
+- The game feels flat in playtests: [[Feedback And Juice]] and [[Core Loop Anti-Patterns]].
+- Players run out of things to do after one session: [[Secondary And Meta Loops]] and [[Session Pacing And Stopping Points]].
+- You are adding stealing, trading, PvP or co-op: [[Social And Server Loops]].
+- You are adding per-second income, auto features or AFK zones: [[Idle Active And AFK Play]].

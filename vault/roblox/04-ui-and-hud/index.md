@@ -1,32 +1,20 @@
 # 04 UI and HUD
 
-> This chapter covers where interface elements go on a phone screen, how to make them scale across devices, and how to build menus and shops that are quick to use.
+> How to lay out, style, animate and optimise Roblox interfaces so they read instantly on a phone, feel great to press, and work for every player and device.
 
-## Why this chapter exists
+## Pages
+- [[Mobile-First HUD Zones]]: where HUD elements go on a landscape phone and which zones belong to Roblox's own controls.
+- [[UI Scaling And Constraints]]: Scale versus Offset, constraints, one UIScale per screen, and when to use TextScaled.
+- [[Menus And Shop Screens]]: one-panel rules, shop card anatomy, Robux offers, and when a panel may open by itself.
+- [[Simulator UI Visual Style]]: the chunky, outlined, gradient look of top simulators built from UIStroke, UIGradient and UICorner.
+- [[Button Feel And UI Tweens]]: press states, tween timings, sounds and reduced-motion handling.
+- [[Notifications And Reward Popups]]: message tiers, toast queues, currency counters and number abbreviation.
+- [[Inventory Index And UI Performance]]: inventory grids, collection index pages, and keeping UI cheap on low-end phones.
+- [[UI Accessibility And Controller Support]]: text size, contrast, colour-blind safety, reduced motion and full gamepad navigation.
 
-The interface is how a player reads their progress and reaches every system. On Roblox it must share the screen with the platform's own controls: the top bar, and on touch devices the movement thumbstick and jump button. An interface designed on a desktop monitor and never checked on a phone will overlap those controls, shrink text below legibility, or put buttons where thumbs cannot reach. Each of those costs players who would otherwise have stayed.
-
-## Notes in this chapter
-
-- [[Mobile-First HUD Zones]] maps the screen into reserved and free zones and says what belongs in each.
-- [[UI Scaling And Constraints]] explains Scale versus Offset, `UIScale`, `UIAspectRatioConstraint`, text size limits and safe-area insets.
-- [[Menus And Shop Screens]] covers panels, tabs, close buttons, purchase buttons and the rules for opening UI at the right time.
-
-## How to use it
-
-1. Sketch the HUD on a phone-shaped landscape rectangle first, marking the reserved zones.
-2. Build with scale-based sizes and constraints.
-3. Check in the Studio device emulator at a small phone, a tablet and a desktop size, as described in [[Studio Test Modes]].
-
-## Related chapters
-
-- HUD goals and hints come from [[01 First Five Minutes]].
-- Counter animation is covered in [[Feedback And Juice]].
-- Purchase flows connect to [[06 Monetization]].
-- Device checks are in [[Playtest Checklist For PC And Phone]].
-
-## Principles
-
-- Show only what the player needs right now; reveal more as systems unlock.
-- A thumb is wider than a mouse pointer; size and space touch targets generously.
-- The client displays state the server owns. No interface element decides an outcome.
+## Read this first if
+- You are placing the first HUD of a new game: open [[Mobile-First HUD Zones]], then [[UI Scaling And Constraints]].
+- The UI works but looks cheap or flat: open [[Simulator UI Visual Style]] and [[Button Feel And UI Tweens]].
+- You are building a shop, inventory or pet index: open [[Menus And Shop Screens]] and [[Inventory Index And UI Performance]].
+- Players complain about spammy messages or confusing numbers: open [[Notifications And Reward Popups]].
+- You are preparing for console or an accessibility pass: open [[UI Accessibility And Controller Support]].

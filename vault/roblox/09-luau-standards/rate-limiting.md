@@ -1,25 +1,33 @@
 # Rate Limiting Client Requests
 
-> Give every remote a per-player limit enforced on the server, so that spamming a valid request cannot multiply rewards or exhaust server resources.
+> Give every remote a per-player, per-action token bucket on the server, so spamming a valid request cannot multiply rewards or exhaust server budgets.
 
-## Why validation alone is not enough
-
-A request can be perfectly valid and still be sent a thousand times a second. Without a limit, an auto-clicker or script multiplies income, floods DataStore or purchase logic, or slows the server for everyone. Limits also catch honest bugs, such as a client loop firing a remote every frame.
+## When to use
+- Adding any RemoteEvent or RemoteFunction handler.
+- Anything a player can trigger repeatedly: collecting, buying, rolling, redeeming codes, chat-like features.
+- Investigating auto-clicker or remote-spam reports.
 
 ## Rules
+1. Enforce limits on the server; a client cooldown is only a courtesy for honest players. Why: exploiters fire remotes directly and skip client code.
+2. Limit per player and per action. Why: tapping to collect needs a different allowance from rebirth or buying.
+3. Set each limit from the designed cadence plus a burst tolerance (rule of thumb: 1.5-2x the intended rate, burst of a few). Why: requests arrive bunched on poor mobile connections.
+4. Call the limiter first in every handler, before type checks and lookups. Why: the cheapest check should reject spam before expensive work.
+5. Reject unknown action names. Why: forgetting to register a rule then fails safe instead of unlimited.
+6. Drop excess requests silently; never queue them. Why: a queue turns spam into delayed rewards.
+7. Count violations and treat sustained overflow as automation; log it, and kick only on extreme, persistent abuse. Why: occasional overflow is lag, and false kicks cost real players.
+8. Remove the player's buckets in `PlayerRemoving`. Why: per-player tables otherwise leak memory on long-running servers.
+9. Add a server-wide limit in front of anything that spends a shared budget (DataStore writes, MessagingService publishes, HTTP calls). Why: per-player limits alone still let 50 players together exhaust a per-server budget.
+10. Spam-test each remote from a test client at 10x its intended rate. Why: the test proves no extra reward and no server slowdown.
 
-- **Enforce on the server.** A client-side cooldown is only a courtesy to honest players.
-- **Limit per player and per remote.** Why: a fast legitimate action, such as tapping to collect, needs a different allowance from a slow one, such as rebirth.
-- **Use the game's own cadence.** If the tool swings twice a second, the server accepts about that rate plus a small tolerance for network jitter. Why: bursts arrive bunched on poor connections; a limit with no tolerance punishes mobile players.
-- **Drop excess requests silently.** Do not queue them. Why: a queue lets spam turn into delayed rewards.
-- **Count repeated violations.** Occasional overflow is lag; sustained overflow is automation. Log it, and kick only on extreme, persistent abuse. Why: false positives against laggy players cost real users.
-- **Clean up on leave.** Remove the player's entries in `PlayerRemoving`. Why: per-player tables otherwise leak memory over a long-running server.
-- **Rate limit before expensive validation.** Why: the cheapest check should run first.
+## Checklist
+- [ ] Every remote handler calls the limiter first.
+- [ ] Each action has a rule based on its designed cadence.
+- [ ] Unknown actions are rejected.
+- [ ] Excess requests are dropped, not queued.
+- [ ] Buckets are cleared on leave.
+- [ ] Spam test produced no extra rewards.
 
-## Token bucket pattern
-
-Each player has a bucket per action that refills steadily up to a cap. A request spends one token; an empty bucket means rejection. The cap allows short bursts; the refill rate sets the sustained limit.
-
+## Examples
 ```lua
 --!strict
 local RateLimit = {}
@@ -31,6 +39,7 @@ local rules: { [string]: Rule } = {
 	Collect = { perSecond = 4, burst = 6 },
 	BuyUpgrade = { perSecond = 5, burst = 10 },
 	Rebirth = { perSecond = 0.5, burst = 1 },
+	RedeemCode = { perSecond = 0.2, burst = 3 },
 }
 
 local buckets: { [Player]: { [string]: Bucket } } = {}
@@ -38,24 +47,15 @@ local buckets: { [Player]: { [string]: Bucket } } = {}
 function RateLimit.check(player: Player, action: string): boolean
 	local rule = rules[action]
 	if not rule then return false end
-
 	local now = os.clock()
-	local playerBuckets = buckets[player]
-	if not playerBuckets then
-		playerBuckets = {}
-		buckets[player] = playerBuckets
-	end
-
-	local bucket = playerBuckets[action]
-	if not bucket then
-		bucket = { tokens = rule.burst, last = now }
-		playerBuckets[action] = bucket
-	end
-
-	bucket.tokens = math.min(rule.burst, bucket.tokens + (now - bucket.last) * rule.perSecond)
-	bucket.last = now
-	if bucket.tokens < 1 then return false end
-	bucket.tokens -= 1
+	local mine = buckets[player] or {}
+	buckets[player] = mine
+	local b = mine[action] or { tokens = rule.burst, last = now }
+	mine[action] = b
+	b.tokens = math.min(rule.burst, b.tokens + (now - b.last) * rule.perSecond)
+	b.last = now
+	if b.tokens < 1 then return false end
+	b.tokens -= 1
 	return true
 end
 
@@ -66,16 +66,13 @@ end
 return RateLimit
 ```
 
-The numbers above are placeholders; derive real ones from the action's designed speed. An unknown action name is rejected, so every remote must be registered. Why: forgetting to add a rule fails safe.
+The numbers above are placeholders; derive real ones from each action's designed speed.
 
-## Beyond remotes
+## Related
+- [[Server-Authoritative Remotes]]
+- [[Session-Locked Saving And Retries]]
+- [[MessagingService And MemoryStore]]
+- [[Community Groups And Codes]]
 
-Apply the same thinking to anything a player can trigger repeatedly: purchases in soft currency, chat-like features, and requests that cause DataStore writes; see [[DataStore Save Patterns]]. Argument validation is covered in [[Server-Authoritative Remotes]].
-
-## Check before you hand off
-
-- Every remote handler calls the limiter first.
-- Limits match each action's intended cadence with a small burst tolerance.
-- Excess requests are dropped, not queued.
-- Player entries are cleared on leave.
-- Spamming each remote from a test client produced no extra rewards and no server slowdown.
+## Sources
+- https://create.roblox.com/docs/scripting/security/security-tactics — remotes can be fired at any frequency; plan maximum rates per feature

@@ -67,6 +67,9 @@ end
 ```
 
 ```lua
+--!strict
+local Players = game:GetService("Players")
+
 game:BindToClose(function()
 	local pending = 0
 	for _, player in Players:GetPlayers() do
