@@ -39,7 +39,7 @@
 | D7 | No visible goals beyond the first hour | Add a goal ladder, daily rewards, a rebirth preview |
 | D30 | Content runs out; nobody to play with | Ship a content update; add trading, clans or weekly boards |
 
-- A tycoon with strong D1 but weak D7 found players finished every visible upgrade in two sessions; adding a rebirth and a second floor gave a longer goal and lifted the next cohorts.
+- Worked case (hypothetical): a tycoon has healthy D1 but weak D7, and session data shows players buy every visible upgrade within two sessions. The fix to test is a longer goal (a rebirth and a second floor), judged on the cohorts that join after it ships.
 
 ## Related
 - [[Launch Metrics To Measure]]
