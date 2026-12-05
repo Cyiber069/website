@@ -196,7 +196,7 @@ Customers outside the UK usually think in km/h: give km/h first for them, with m
 
 **Q: How long will it take?**
 > UK delivery is free.
-> 2000W and 3000W in 27.5 or 29 inch: UK stock, about 3 working days.
+> 2000W and 3000W in 27.5 or 29 inch: UK stock, 3 to 5 days.
 > Everything else (26 inch, 250W to 1000W, 1500W in 26 inch, 5000W): from our factory, about 2 to 3 weeks.
 > We don't ship at weekends.
 
