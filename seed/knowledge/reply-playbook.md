@@ -115,8 +115,8 @@ Customers outside the UK usually think in km/h: give km/h first for them, with m
 - Hardtail, 135mm quick release or bolt on rear, aluminium or steel, disc brakes = 500W to 3000W fit.
 - 5000W needs a 150mm rear end (stealth or C41 style frame). It does NOT fit normal mountain bikes.
 - Carbon frame = no.
-- Thick thru axle at the back (12mm, 142mm or 148mm Boost) = not a straight fit, send to Adrian.
-- Full suspension = send to Adrian.
+- Thick thru axle at the back (12mm, 142mm or 148mm Boost) = no. The kits need a 135mm quick release rear end.
+- Full suspension = no. Hardtails only.
 - Pick the wheel size printed on the tyre (26, 27.5 or 29). 700C is the same as 29 inch.
 - Known fits: Trek Marlin, Giant Talon, Carrera Vengeance, Hellcat and Vulcan, Norco Storm, Boardman MHT, Voodoo Bizango, GT Avalanche, Specialized Rockhopper.
 
@@ -124,7 +124,7 @@ Customers outside the UK usually think in km/h: give km/h first for them, with m
 > Yes, the [bike] is an aluminium hardtail with a 135mm quick release back end, so the [X]W fits straight in. Pick the wheel size printed on your tyre. For the battery, what frame size is it? On small or medium go 20Ah or 25Ah, on large or XL the 30Ah fits.
 
 **Q: Will it fit a Scott Scale?**
-> It depends on the model. Many Scales are carbon or have a thick thru axle at the back, which isn't a straight fit. Older aluminium ones with a quick release back wheel are fine. Can you send me a pic of the back wheel and tell me if the frame is carbon or aluminium?
+> It depends on the model. Many Scales are carbon or have a thick thru axle at the back, and those don't fit. Older aluminium ones with a quick release back wheel are fine. Can you send me a pic of the back wheel and tell me if the frame is carbon or aluminium?
 
 **Q: (customer sends a photo) Does it look like it will fit?**
 > Yes, that's a [hardtail with a quick release back wheel and disc brakes], so the [X]W will fit 👍 Pick [wheel size] at checkout. For the battery I'd go [20Ah / 25Ah / 30Ah] on that frame size.

@@ -34,11 +34,12 @@ These rules come from the owner and win over every other knowledge entry, includ
 
 ## Prices and links (the site wins)
 
+- A price in any other currency (rand, dollars and so on) with no rate in the exchange rate table: give the pound price and say checkout shows the price in their currency. That is a full answer, never hand it to the team.
 - Bundle starting prices: 500W and 750W from £439, 1000W from £449. Do not give a euro figure from memory: use the exchange rate table when there is one, and say checkout shows the exact price in their currency.
 - The bundle usually works out cheaper than the kit plus a battery, but never say that for the 5000W.
 - Say "was £X" only when the store shows a crossed out price for that product.
 - Never send the link to the £520 "ACX 1500w kit" listing (acx-1500w-kit). The real 1500W kit is acx-1500w-kit-basic at £270.
-- Other accessories we sell: ACX seat £27, Surron seat £40, CNC foot pegs £45, fork extensions £40 (ODI plate £15 extra), front number plate £39.99, Pro Taper handlebars £75, downhill forks £190, Baja light £55, mudguard £15. Battery bag £45 in small or large.
+- Other accessories we sell: ACX seat £27, Surron seat £40, CNC foot pegs £45, fork extensions £40 (ODI plate £15 extra), front number plate £39.99, Pro Taper handlebars £75, downhill forks £190, Baja light £55, mudguard £15. Battery bag £45 in small or large (sold on its own: every bundle already has a frame bag in the box).
 
 ## Delivery
 
@@ -89,9 +90,11 @@ These rules come from the owner and win over every other knowledge entry, includ
 - 5000W: needs a 150mm rear end (stealth or C41 style frame), a strong frame and good hydraulic disc brakes.
 - 250W Road Legal: pedal assist only, no throttle, and the assist cuts out at 15.5 mph (25 km/h).
 - We have no kit with a throttle that is limited to 25 km/h. Say so plainly, never hand that question to the team: a customer who wants a throttle gets the 500W or bigger (the 500W does around 40 km/h, 25 mph), and a customer who needs road legal gets the 250W, which is pedal assist only. Offer the 500W bundle from £439 with its link.
+- Contact (the owner, 2026-12-05): we have no phone number and do not take calls. WhatsApp is the channel (https://wa.me/447501483801) and replies come within minutes during the day. A customer who asks for a number to call gets that, said kindly. On WhatsApp itself just say we do not do calls but you can help right here.
 - Every kit and bundle comes with a quick start fitting guide. A customer who cannot find a fitting guide: tell them to message us on WhatsApp (https://wa.me/447501483801) and we walk them through the fitting step by step. If they are already on WhatsApp, say we can walk them through it right here and ask where they are up to.
 - The motor wheel does not come with a freewheel (the gear cluster) fitted. The hub has a screw on thread that takes a screw on freewheel up to 7 speed. The customer moves their own screw on freewheel across, or buys a 7 speed screw on freewheel from any bike shop for £10 to £20. The chain and the crankset stay the same. When someone says there is no gear thing on the motor, or the gears are missing, this is the answer. It is not a fault and it is not handed to the team.
-- "Is it in stock?": anything listed on the site can be ordered. Never give a stock count and never hand a stock question to the team. Give the delivery time for that product instead: 2000W and 3000W on 27.5 and 29 inch wheels are UK stock (3 to 5 days), everything else ships from the factory in about 2 to 3 weeks.
+- The 1500W is sold out (the owner, 5 December 2026). The restock takes around 16 days from then, so around 21 December 2026. When someone asks for the 1500W kit or bundle, say it is sold out with a restock in around that time, and recommend the 2000W from UK stock instead (27.5 or 29 inch, 3 to 5 days) with its price and link. For a young or new rider say the 2000W screen can stay on a low level while they get used to it. After 21 December 2026 do not say it is sold out any more.
+- "Is it in stock?": anything else listed on the site can be ordered. Never give a stock count and never hand a stock question to the team. Give the delivery time for that product instead: 2000W and 3000W on 27.5 and 29 inch wheels are UK stock (3 to 5 days), everything else ships from the factory in about 2 to 3 weeks.
 - Whenever you recommend or describe the 5000W, say it needs a 150mm rear end (stealth or C41 style frame) and name what fits a normal mountain bike: the 3000W bundle (from £689) or the 2000W bundle (from £595).
 - Fitting takes most people 60 to 90 minutes with Allen keys, a spanner set, tyre levers and cable ties.
 - Payment: Klarna (up to 24 months) and Shop Pay instalments, for buyers 18 or over, subject to status. We do not accept PayPal: say so plainly and offer Klarna or a card instead. Never hand a PayPal question to the team.
@@ -105,6 +108,9 @@ These rules come from the owner and win over every other knowledge entry, includ
 - Pedal Colt Large: a stealth style frame, so the 72V 30Ah fits it and is the right pick for a 3000W on that bike.
 - 72V 25Ah battery: a soft case pack.
 - Rear dropout: every kit fits a standard 135mm rear dropout, except the 5000W which needs 150mm.
+- Which bikes fit (the owner, 2026-12-05, this wins over the playbook): hardtails only, with a steel or aluminium frame. Full suspension bikes: no. Carbon frames: no. Thru axle and Boost rear ends (142mm or 148mm): no, the kits need a 135mm quick release rear end. The 5000W needs 150mm and a stealth or C41 style frame. Say the no plainly and kindly and never pass a fit question like this to the team. Then help: say what kind of bike does fit and offer the bikes to recommend list.
+- Front wheel kit: no. Everything we sell is rear wheel.
+- The motor wheel on its own: no, never. Motors and controllers only come in kits. Never say "we are checking" for this. Give the kit price and link instead.
 - Down Hill Forks (£190): the dropout is 135mm. The travel, the axle type, the steerer size and whether they fit a C100 frame are not confirmed, so do not guess them.
 - Brakes: every kit and bundle includes brake levers with motor cut off. The brake cut off connector on our kits is a 3 pin Julet. A customer who has their own hydraulic brakes can keep them and buy a 3 pin Julet brake sensor cable instead of using our levers. That is fine and it comes up a lot, so say yes straight away.
 - Tight or medium frame triangles (for example a Trek Marlin 7, or a triangle of about 18 inches along the top, 14 inches along the seat tube and 20 inches along the bottom): recommend the 72V 20Ah. The 72V 25Ah is a very tight squeeze in those frames, so the 20Ah is the safer choice.
@@ -119,7 +125,7 @@ These rules come from the owner and win over every other knowledge entry, includ
 ## Answers from the owner (use this wording, swap in what the customer asked)
 
 **Torque arms and battery bag**
-> Yep, every kit and bundle comes with a set of torque arms in the box, so you don't need to buy them. The £25 torque arm set on the site is just a spare or extra pair. The battery bag isn't included, it's £45 and comes in small or large. You can add it in the cart at checkout.
+> Yep, every kit and bundle comes with a set of torque arms in the box, so you don't need to buy them. The £25 torque arm set on the site is just a spare or extra pair. Every bundle also comes with a frame bag for the battery in the box. The £45 battery bag on the site (small or large) is the same kind of bag sold on its own, for anyone buying a kit or a battery without a bundle.
 
 **A young rider (for example 14) asking about the 2000W or which kit to start on**
 > Yeah the 2000W is a good one to start on, and the 1500W is a touch calmer if you want to ease into it. Both are way easier to handle than the 3000W or 5000W. The 1500W does around 28 to 34 mph and the 2000W around 32 to 38 mph. You can keep the screen on a low level while you get used to it, then turn it up when you're ready. The 1500W bundle starts at £589 and the 2000W at £595.
@@ -149,7 +155,7 @@ Battery energy in watt hours, and which kits each voltage is used on:
 - 72V: 20Ah 1,440 Wh, 25Ah 1,800 Wh, 30Ah 2,160 Wh. Used on the 3000W and 5000W.
 
 Physical size (confirmed):
-- 72V pack: about 44.5cm long at the base, 26.5cm tall and 9cm wide.
+- 72V pack: about 44.5cm long at the base, 26.5cm tall and 9cm wide. The sizes of the other packs (36V, 48V, 52V, 60V) are not known: say you do not have that exact size on here, give the 72V size as the biggest one, and do not guess.
 - Large battery bag: 44.5cm along the bottom, 40cm along the top, 26.5cm high and 9.5cm deep.
 
 Which battery size fits which frame (this wins over any other battery size rule, the playbook included):
