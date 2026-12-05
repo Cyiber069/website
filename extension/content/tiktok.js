@@ -22,6 +22,8 @@
   if (!ACX || ACX.channel !== 'tiktok' || globalThis.__acxTikTok) return;
   globalThis.__acxTikTok = true;
   if (window !== window.top) return;
+  // TikTok Studio is the comments tab's (content/tiktok-comments.js): the inbox never works there.
+  if (location.pathname.startsWith('/tiktokstudio')) return;
 
   const { Fail, q, qa, val, rx, squash, sleep, rand, waitFor, visible, textOf } = ACX;
   const QUIET = { quiet: true };

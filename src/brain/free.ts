@@ -1,6 +1,6 @@
 // Free first: small text jobs that Cloudflare Workers AI (the free daily allowance) does before Claude.
-// The owner's split gives Workers AI the TikTok comments. The comments tab is built later: it calls
-// classifyComment (or freeFirstJson for a job of its own). Nothing calls these yet.
+// The owner's split gives Workers AI the TikTok comments: the comments tab (src/tiktok/comments.ts)
+// sorts with classifyComment and writes its replies with freeFirstJson.
 import type { Env } from '../types';
 import { getSecret, getSettings } from '../lib/settings';
 import { aiState, allowanceOf, routeClock } from './allowance';

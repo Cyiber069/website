@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TikTok Studio comments (mock)</title>
+<style>
+  body { font: 14px sans-serif; margin: 0; }
+  [data-tt="components_CommentList_Container"] { height: 420px; overflow-y: scroll; width: 640px; border: 1px solid #ccc; }
+  [data-tt="components_CommentCell_FlexColumn"] { padding: 10px; border-bottom: 1px solid #eee; min-height: 90px; }
+  [data-tt="components_MessageCell_FlexColumn"] { margin: 4px 0; }
+  [data-tt="components_CommentCell_FlexColumn"] [data-tt="components_CommentCell_FlexColumn"] { margin-left: 30px; min-height: 0; border: 0; }
+  [data-tt="components_MessageCell_Container"] { display: inline-block; margin-right: 10px; cursor: pointer; color: #555; }
+  [data-tt="components_MessageCell_FlexCenter"] { color: #fe2c55; margin-left: 6px; }
+  .TUXTopToast-content { position: fixed; top: 10px; left: 200px; background: #222; color: #fff; padding: 8px; }
+</style>
+</head>
+<body>
+<div data-tt="NewComment_AccountComment_FlexColumn">
+  <h1>Comments</h1>
+  <div data-tt="components_CommentList_FlexColumn">
+    <div data-tt="components_CommentList_Container" id="scroller">
+      <div data-tt="components_CommentList_Container_9">
+        <div data-tt="components_CommentList_Absolute" id="list"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+// A small stand in for TikTok Studio's comment manager (NewAccountComment, read from TikTok's bundles):
+// the same data-tt names, each thread carrying a React fiber with its `comment` prop, and a reply box that
+// behaves like Studio's: a textarea whose paste handler sets the value, a Send button that appears once
+// there is text, a spinner, then the reply under the comment and a "Comment posted" toast.
+(() => {
+  const now = Math.floor(Date.now() / 1000);
+  const video = { itemId: '7400000000000000001', desc: 'ACX kit fitted to a Carrera in 20 minutes' };
+  const comments = [
+    { commentId: '7500000000000000001', text: 'where did you get this from?', user: { uniqueId: 'jake.rides' } },
+    { commentId: '7500000000000000002', text: 'lol first', user: { uniqueId: 'mia_b' } },
+    { commentId: '7500000000000000003', text: 'love this bike', user: { uniqueId: 'leo.media' } },
+    { commentId: '7500000000000000004', text: 'where is this from? link in our bio', user: { uniqueId: 'acxebikes' }, own: true },
+    { commentId: '7500000000000000005', text: 'how much is it?', user: { uniqueId: 'sam.k' }, replies: [{ text: 'Message us and we will help', own: true }] },
+    { commentId: '7500000000000000006', text: 'nice', user: { uniqueId: 'tom_t' } },
+    { commentId: '7500000000000000007', text: 'ok', user: { uniqueId: 'ana.v' } },
+  ].map((c, i) => ({ createTime: now - (i + 1) * 300, item: video, replyCount: (c.replies || []).length, ...c }));
+  const posted = [];
+
+  const h = (tag, attrs = {}, ...kids) => {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+    for (const k of kids) el.append(k);
+    return el;
+  };
+
+  function cell(handle, text, own) {
+    return h('div', { 'data-tt': 'components_MessageCell_FlexColumn' },
+      h('a', { 'data-tt': 'components_MessageCell_a', href: `/@${handle}`, target: '_blank' }, handle),
+      own ? h('span', { 'data-tt': 'components_MessageCell_FlexCenter' }, 'Creator') : '',
+      h('span', { 'data-tt': 'components_MessageCell_span' }, ' · '),
+      h('span', { 'data-tt': 'components_MessageCell_span_20' }, '5m'),
+      h('div', { 'data-tt': 'components_MessageCell_TruncateText' }, h('span', { 'data-tt': 'components_TUXTextWithMention_TUXText' }, text)),
+      h('div', {},
+        h('div', { 'data-tt': 'components_MessageCell_Container' }, 'Like'),
+        h('div', { 'data-tt': 'components_MessageCell_Container', 'data-act': 'reply' }, 'Reply'),
+        h('div', { 'data-tt': 'components_MessageCell_Container', 'data-act': 'delete' }, 'Delete')));
+  }
+
+  function toast(text) {
+    const t = h('div', { class: 'TUXTopToast-content' }, text);
+    document.body.append(t);
+    setTimeout(() => t.remove(), 3000);
+  }
+
+  function openBox(c, thread, top) {
+    if (thread.querySelector('textarea')) return;
+    const row = h('div', { 'data-tt': 'components_CommentInputEditor_FlexRow' });
+    const ta = h('textarea', { id: 'comment-input', maxlength: '150', placeholder: 'Reply to comment' });
+    let send = null;
+    const sync = () => {
+      if (ta.value && !send) {
+        send = h('button', { 'data-tt': 'components_CommentInputEditor_TUXButton' }, 'Post');
+        send.addEventListener('click', () => {
+          send.append(h('span', { 'data-tt': 'components_CommentInputEditor_TUXLoadingSpinner' }, '...'));
+          const text = ta.value;
+          setTimeout(() => {
+            posted.push({ commentId: c.commentId, text });
+            row.remove();
+            replies(thread).append(cell('acxebikes', text, true));
+            toast('Comment posted');
+          }, 400);
+        });
+        row.append(send);
+      } else if (!ta.value && send) { send.remove(); send = null; }
+    };
+    // Studio's onPaste: reads the clipboard text, strips new lines, sets the state, prevents the default.
+    ta.addEventListener('paste', (e) => {
+      e.preventDefault();
+      ta.value = e.clipboardData.getData('text').replace(/\n/g, '').slice(0, 150);
+      sync();
+    });
+    ta.addEventListener('input', sync);
+    row.append(ta);
+    top.after(row);
+  }
+
+  const replies = (thread) => thread.querySelector(':scope > [data-tt="components_CommentCell_FlexColumn"]');
+
+  const list = document.getElementById('list');
+  comments.forEach((c, i) => {
+    const thread = h('div', { 'data-tt': 'components_CommentCell_FlexColumn' });
+    const top = cell(c.user.uniqueId, c.text, c.own);
+    const more = h('div', { 'data-tt': 'components_CommentCell_FlexColumn' });
+    for (const r of c.replies || []) more.append(cell(r.own ? 'acxebikes' : 'someone', r.text, r.own));
+    thread.append(top, more);
+    top.querySelector('[data-act="reply"]').addEventListener('click', () => openBox(c, thread, top));
+    // What React leaves on the element: the fiber, whose parent component holds the `comment` prop.
+    thread.__reactFiber$mock = { memoizedProps: { className: 'x' }, return: { memoizedProps: { comment: c }, return: null } };
+    list.append(h('div', { 'data-index': String(i) }, thread));
+  });
+
+  window.mock = { ready: true, posted: () => posted.slice() };
+})();
+</script>
+</body>
+</html>
