@@ -475,7 +475,7 @@ is a normal TikTok inbox chat that the agent answers. Off by default (`outreach.
   and caption), `vet { handle }` (profile `?lang=en`, `#__UNIVERSAL_DATA_FOR_REHYDRATION__` -> `webapp.user-detail`, and whether
   the Message button exists), `send { handle, uid, nickname, text }` (`/messages?lang=en&u=<uid>`: right person in the header,
   no message yet, nothing blocking, paste once, Send once, then `sent | pending_request | failed | skipped | not_sent`), or
-  `wait { next_ms, enabled, why }` (the tab then rests on `about:blank`, and is found again after a Chrome restart; the master agent switch gives `wait` too). A step is handed to the page once; no report within 4 min counts as failed (never retried).
+  `wait { next_ms, enabled, why }` (the tab then rests on `extension/outreach-rest.html`, and is found again after a Chrome restart; the master agent switch gives `wait` too). A step is handed to the page once; no report within 4 min counts as failed (never retried).
   URLs and selectors: `outreach.*` of `extension/selectors/tiktok.json` plus its `chat`, `message`, `composer`, `state` keys.
 * Isolation: the inbox lane's `findTab` (sw.js) never takes or counts the outreach tab; `content/tiktok.js` asks `whoami` at start
   and stays passive there; the outreach script only acts on a step the worker hands to its own tab. `test/e2e/outreach.e2e.mjs`.

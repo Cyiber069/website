@@ -16,7 +16,7 @@ const ALARM = 'acx-outreach';
 const KEY = 'outreach_lane';
 const TAB_KEY = 'outreach_tab';
 const STEP_MS = 4 * 60_000;
-const PARKED = 'about:blank';
+const PARKED = chrome.runtime.getURL('outreach-rest.html'); // says what the tab is: a blank page looked broken
 const URLS = {
   search: 'https://www.tiktok.com/search/video?q={q}',
   profile: 'https://www.tiktok.com/@{handle}?lang=en',
@@ -63,19 +63,19 @@ async function openTab(url) {
   if (id) { try { tab = await chrome.tabs.get(id); } catch { tab = null; } }
   // After Chrome restarts the id is gone but the parked tab is back: use it again, do not pile up tabs.
   if (!tab) {
-    tab = (await chrome.tabs.query({ pinned: true }).catch(() => [])).find((t) => t.url === PARKED) || null;
+    tab = (await chrome.tabs.query({ pinned: true }).catch(() => [])).find((t) => t.url === PARKED || t.url === 'about:blank') || null; // about:blank: the resting page before 0.7.1
     if (tab) await setTab(tab.id);
   }
   if (!tab) {
     // Remember the id before the page loads, so content/tiktok.js there already knows it is not the inbox.
-    tab = await chrome.tabs.create({ url: 'about:blank', active: false, pinned: true });
+    tab = await chrome.tabs.create({ url: PARKED, active: false, pinned: true });
     await setTab(tab.id);
     try { await chrome.tabs.update(tab.id, { autoDiscardable: false }); } catch { /* closed */ }
   }
   await chrome.tabs.update(tab.id, { url });
 }
 
-/** Between steps the tab rests on a blank page: nothing of TikTok stays open in it, and a restart finds it again. */
+/** Between steps the tab rests on the extension's own page: nothing of TikTok stays open in it, and a restart finds it again. */
 async function park() {
   const id = await tabId();
   if (id) { try { await chrome.tabs.update(id, { url: PARKED }); } catch { /* closed */ } }

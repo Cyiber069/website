@@ -165,9 +165,10 @@ async function main() {
   assert.ok(outTab, 'the outreach tab is known');
   pass(`search -> vet -> send: one message to @jake.rides (${hits.search} search, ${hits.profile} profile, ${hits.chat} chat page)`);
 
-  // Between steps the tab rests on a blank page. Put it back on the chat, as in the middle of a send:
+  // Between steps the tab rests on the extension's own page. Put it back on the chat, as in the middle of a send:
   // the inbox lane must not take it or count it.
   assert.ok(context.pages().every((p) => !p.url().includes('u=')), 'the outreach tab is parked off TikTok between steps');
+  assert.ok(context.pages().some((p) => p.url().endsWith('/outreach-rest.html')), 'it rests on the page that says what it is');
   await popup.evaluate(([id, url]) => chrome.tabs.update(id, { url }), [outTab, `https://www.tiktok.com/messages?lang=en&u=${JAKE_UID}`]);
   await sleep(1500);
   await msg({ type: 'tick' });
