@@ -41,7 +41,7 @@ function settingsCard(s) {
     <div class="card__head"><div><h2 class="eyebrow" id="or-set-h">How it works</h2><p class="meta">A pinned TikTok tab on the laptop searches for ebike videos, checks each creator and sends your message once. Only 10am to 8pm UK time. It stops by itself on any TikTok warning.</p></div>
       ${s.enabled ? html`<button type="button" class="btn btn--ghost btn--sm" data-action="${s.paused ? 'resume' : 'pause'}">${icon(s.paused ? 'i-play' : 'i-pause')}${s.paused ? 'Resume' : 'Pause'}</button>` : ''}</div>
     <form class="stack form" id="or-set" novalidate>
-      ${switchRow({ name: 'enabled', checked: s.enabled, label: 'Creator outreach on', hint: s.enabled ? (s.paused ? 'Paused. Nothing is sent.' : 'Running on the laptop.') : 'Off. Nothing is searched or sent.' })}
+      ${switchRow({ name: 'enabled', checked: s.enabled, label: 'Creator outreach on', hint: s.enabled ? (s.paused ? 'Paused. Nothing is sent.' : 'Running on the laptop that answers TikTok. The tab opens within 10 minutes.') : 'Off. Nothing is searched or sent.' })}
       ${segmented({ legend: 'Who gets the message', name: 'mode', value: s.mode, options: MODES.map(([v, t]) => [v, t]) })}
       <p class="field__hint" id="or-mode-say">${mode[2]}</p>
       <div class="grid grid--2">

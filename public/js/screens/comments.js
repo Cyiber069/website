@@ -61,7 +61,7 @@ function settingsCard(s) {
     <div class="card__head"><div><h2 class="eyebrow" id="cm-set-h">Replies</h2>
       <p class="meta">Only real questions get a reply, such as where is this from, how much, or does it fit. Never chit chat, praise or spam.</p></div></div>
     <form class="stack form" id="cm-set" novalidate>
-      ${switchRow({ name: 'enabled', checked: s.enabled, label: 'Reply to TikTok comments', hint: 'Keeps a TikTok Studio tab pinned on the laptop and replies there.' })}
+      ${switchRow({ name: 'enabled', checked: s.enabled, label: 'Reply to TikTok comments', hint: 'Keeps a TikTok Studio tab pinned on the laptop that answers TikTok. The tab opens within 5 minutes.' })}
       ${segmented({ legend: 'Reply to at most this share of comments', name: 'max_share', value: s.max_share, options: withValue(SHARES, s.max_share, `${Math.round(s.max_share * 100)}%`) })}
       ${segmented({ legend: 'Replies an hour at most', name: 'max_per_hour', value: s.max_per_hour, options: withValue(HOURLY, s.max_per_hour, String(s.max_per_hour)) })}
       ${segmented({ legend: 'Replies a day at most', name: 'max_per_day', value: s.max_per_day, options: withValue(DAILY, s.max_per_day, String(s.max_per_day)) })}
