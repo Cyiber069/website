@@ -14,6 +14,7 @@ import * as testing from './testing';
 import * as voice from './voice';
 import * as locks from './locks';
 import * as comments from './comments';
+import * as outreach from './outreach';
 
 /** Every API route in one place. Each module owns its own paths. */
 export function buildRouter(): Router {
@@ -29,6 +30,7 @@ export function buildRouter(): Router {
   discounts.register(r);
   sales.register(r);
   comments.register(r);
+  outreach.register(r);
   support.register(r);
   connections.register(r);
   hooks.register(r);

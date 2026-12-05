@@ -57,6 +57,11 @@ import { alertOwner } from './alerts';
 
 export const LANES = CHANNELS.map((ch) => `${ch}:inbox`);
 export const laneOf = (ch: Channel): string => `${ch}:inbox`;
+/** True when another laptop answers the TikTok inbox: the extra TikTok tabs (comments, outreach) run on that laptop only. */
+export async function tiktokElsewhere(db: D1Database, deviceId: string): Promise<boolean> {
+  const row = await db.prepare("SELECT device_id FROM lane_leaders WHERE lane = 'tiktok:inbox'").first<{ device_id: string }>();
+  return Boolean(row?.device_id) && row!.device_id !== deviceId;
+}
 export const channelOf = (lane: string): Channel | null => {
   const ch = lane.split(':')[0] as Channel;
   return CHANNELS.includes(ch) && LANES.includes(lane) ? ch : null;

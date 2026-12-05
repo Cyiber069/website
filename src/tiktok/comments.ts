@@ -8,6 +8,7 @@ import { buildKnowledgeContext } from '../kb/search';
 import { all, one, run, stmt } from '../lib/db';
 import { getSettings, getState, setState } from '../lib/settings';
 import { DAY, HOUR, MIN } from '../lib/time';
+import { tiktokElsewhere } from '../pipeline/leader';
 import { londonDayStart } from '../vision';
 
 export const REPLY_MAX = 150;
@@ -223,6 +224,8 @@ export async function handleReport(env: Env, deviceId: string, body: Record<stri
   const settings = await getSettings(env.DB);
   const set = commentSettings(settings.comments);
   const enabled = set.enabled && settings.agent.enabled;
+  // One laptop only: the one that answers the TikTok inbox. The other keeps asking and takes over when that moves.
+  if (enabled && await tiktokElsewhere(env.DB, deviceId)) return { enabled: false, job: null, next_ms: OFF_POLL_MS };
   const tab = await tabState(env.DB);
   const state = s(body.state, 20) || 'ready';
   const detail = s(body.detail, 200);

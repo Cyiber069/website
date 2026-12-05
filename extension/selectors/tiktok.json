@@ -1,5 +1,5 @@
 {
-  "version": 6,
+  "version": 7,
   "verified_against": "TikTok webapp-desktop build read on 2026-11-14 (chunks 49937 IM React SDK, 64027 legacy, 85075, editor). Not yet checked on the owner's logged in account: run the popup check.",
   "urls": {
     "inbox": "https://www.tiktok.com/messages?lang=en",
@@ -101,6 +101,35 @@
     "captcha": ["drag the slider", "fit the puzzle", "verify to continue", "rotate the", "select \\d+ objects"],
     "logged_out": ["log in to tiktok", "log in or sign up", "use qr code"],
     "time": "^\\d{1,2}:\\d{2}( ?[ap]m)?$|^\\d{1,2}[/.]\\d{1,2}([/.]\\d{2,4})?$|^yesterday$|^(mon|tue|wed|thu|fri|sat|sun)[a-z]*$|^\\d+ ?[smhdw]( ago)?$|^just now$"
+  },
+  "outreach": {
+    "note": "Creator outreach tab (content/tiktok-outreach.js, lib/tiktok-outreach-lane.js). From TikTok's JS read on 2026-11-17, not yet checked on a logged in account. The chat itself uses chat.*, message.*, composer.* and state.* above.",
+    "urls": {
+      "search": "https://www.tiktok.com/search/video?q={q}",
+      "profile": "https://www.tiktok.com/@{handle}?lang=en",
+      "chat": "https://www.tiktok.com/messages?lang=en&u={uid}"
+    },
+    "search": {
+      "item": ["[data-e2e=\"search_video-item\"]", "[id^=\"grid-item-container-\"]", "#search_video-item-list > div", "[data-e2e=\"search_video-item-list\"] > div"],
+      "video_link": [{ "s": "a[href*=\"/video/\"]", "attr": "href" }],
+      "handle": ["[data-e2e=\"search-card-user-unique-id\"]", { "s": "a[data-e2e=\"search-card-user-link\"]", "attr": "href" }, { "s": "[data-e2e=\"search-card-desc\"] a[href^=\"/@\"]", "attr": "href" }],
+      "caption": ["[data-e2e=\"search-card-video-caption\"]", "[data-e2e=\"new-desc-span\"]", "[data-e2e^=\"desc-span-\"]", "[data-e2e=\"search-card-desc\"]"],
+      "error": ["[data-e2e=\"search-error-title\"]", "[data-e2e=\"search-error-desc\"]"],
+      "scroll_steps": 5,
+      "max_items": 30
+    },
+    "profile": {
+      "data": ["#__UNIVERSAL_DATA_FOR_REHYDRATION__"],
+      "data_key": "webapp.user-detail",
+      "message_button": ["[data-e2e=\"message-button\"]", "a[href*=\"messages?\"][href*=\"u=\"]"]
+    },
+    "text": {
+      "no_more": ["no more results"],
+      "no_results": ["no results found", "something went wrong"],
+      "login_wall": ["log in to search", "log in to tiktok", "log in or sign up"],
+      "warning": ["too fast", "too many", "try again later", "restricted", "suspended", "temporarily", "violated", "slow down", "take a rest", "unusual activity", "couldn.t message"]
+    },
+    "send_wait_ms": 5000
   },
   "limits": {
     "max_chars": 6000,

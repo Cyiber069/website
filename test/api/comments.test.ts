@@ -17,6 +17,7 @@ const pastGap = () => sql("UPDATE tt_comments SET acted_at = acted_at - 180000 W
 beforeAll(async () => {
   await api('/api/agent-toggle', { body: { enabled: true } });
   await sql('DELETE FROM tt_comments');
+  await sql(`UPDATE lane_leaders SET device_id = '' WHERE lane = 'tiktok:inbox'`);
 });
 afterAll(async () => {
   await setComments({ enabled: false, max_share: 0.15, max_per_hour: 6, max_per_day: 40 });
@@ -127,5 +128,13 @@ describe('TikTok comments', () => {
     expect(view.data.comments.length).toBeGreaterThan(10);
     expect(view.data.comments[0]).toHaveProperty('reason');
     expect((await setComments({ max_share: 2 })).status).toBe(400);
+  });
+
+  it('leaves the comments to the laptop that answers the TikTok inbox', async () => {
+    await sql(`INSERT INTO lane_leaders (lane, account, account_src, device_id, epoch, since, reason, prev_device) VALUES ('tiktok:inbox', '', '', 'another-laptop', 1, 0, 'claim', '')
+      ON CONFLICT(lane) DO UPDATE SET device_id = 'another-laptop'`);
+    expect((await report([comment('how much is the kit?')])).data).toMatchObject({ enabled: false, job: null });
+    await sql(`UPDATE lane_leaders SET device_id = '' WHERE lane = 'tiktok:inbox'`);
+    expect((await report([])).data.enabled).toBe(true);
   });
 });

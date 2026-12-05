@@ -1163,9 +1163,13 @@
       }).observe(document.body, { childList: true });
     } catch { /* no body yet */ }
   }
-  start();
-  // TikTok is a single page app: the owner may arrive on /messages without a page load.
-  if (!started) {
-    const poll = setInterval(() => { start(); if (started) clearInterval(poll); }, 2000);
-  }
+  // The creator outreach tab (lib/tiktok-outreach-lane.js) opens /messages too: never scan, read or send there.
+  ACX.toWorker({ type: 'outreach', op: 'whoami' }).then((who) => {
+    if (who && who.outreach) return;
+    start();
+    // TikTok is a single page app: the owner may arrive on /messages without a page load.
+    if (!started) {
+      const poll = setInterval(() => { start(); if (started) clearInterval(poll); }, 2000);
+    }
+  });
 })();
