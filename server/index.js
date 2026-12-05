@@ -15,7 +15,7 @@ const PORT = Number(process.env.PORT) || 4600;
 const HOST = process.env.HOST || '127.0.0.1';
 const PUBLIC = path.join(S.ROOT, 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp',
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.glb': 'model/gltf-binary', '.gltf': 'model/gltf+json',
   '.json': 'application/json', '.md': 'text/plain; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.lua': 'text/plain; charset=utf-8',
   '.luau': 'text/plain; charset=utf-8', '.mp4': 'video/mp4', '.webm': 'video/webm' };
 
@@ -25,6 +25,27 @@ const send = (res, code, body, headers) => {
   res.end(data);
 };
 const bad = (res, msg, code = 400) => send(res, code, { error: msg });
+// My assets: what the owner added, one folder per asset in the library (library/assets/<id>/ with asset.json), shown like a store.
+const MY_ASSETS = path.join(S.LIBRARY_DIR, 'assets');
+const IMG = /\.(png|jpe?g|gif|webp)$/i, MODEL3D = /\.(glb|gltf)$/i, MODEL = /\.(rbxm|rbxmx|fbx|obj|glb|gltf)$/i;
+function writeAssetInfo(dir, id, hit) {
+  const files = fs.readdirSync(dir).filter(f => f !== 'asset.json');
+  const old = (() => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'asset.json'), 'utf8')); } catch { return {}; } })();
+  const models = files.filter(f => MODEL.test(f) && !MODEL3D.test(f));
+  const nice = (f) => f.replace(/\.[^.]+$/, '').split('-').pop().replace(/^\w/, c => c.toUpperCase());
+  const info = Object.assign({ id, name: id.replace(/^(premium|model|kit|icon|rig|tpl|polyfork|community)-/, '').replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase()), kind: 'model', tags: [], look: [], colours: [], summary: '' }, old, hit ? {
+    name: hit.name, kind: hit.kind, category: hit.category, pack: hit.pack, look: hit.look, tags: hit.tags, colours: hit.colours, summary: hit.summary, licence: hit.licence, size: hit.size, variants: hit.variants, catalogId: hit.id } : {}, {
+    preview: files.find(f => IMG.test(f) && /preview|cover|thumb/i.test(f)) || files.find(f => hit && f === hit.preview) || files.find(f => IMG.test(f)) || '',
+    model3d: files.find(f => MODEL3D.test(f)) || '', files, added: old.added || S.now() });
+  if (!info.variants || !info.variants.length) info.variants = models.length > 1 ? models.map(f => ({ label: nice(f), file: f })) : [];
+  if (!hit && !old.kind) info.kind = info.model3d || models.length ? 'model' : files.some(f => IMG.test(f)) ? 'image' : files.some(f => /\.(mp3|ogg|wav)$/i.test(f)) ? 'sound' : 'other';
+  fs.writeFileSync(path.join(dir, 'asset.json'), JSON.stringify(info, null, 1));
+}
+function myAssets() {
+  if (!fs.existsSync(MY_ASSETS)) return [];
+  return fs.readdirSync(MY_ASSETS).flatMap(id => { try { return [JSON.parse(fs.readFileSync(path.join(MY_ASSETS, id, 'asset.json'), 'utf8'))]; } catch { return []; } })
+    .sort((a, b) => String(b.added).localeCompare(String(a.added)));
+}
 // RoAutomation's asset catalog (12k entries) read from its folder on this PC; never copied into this repo.
 let assetCache = null;
 function assetCatalog() {
@@ -37,10 +58,11 @@ function assetCatalog() {
     return { id: String(a.id), name: String(a.name || a.id), kind: String(a.kind || 'other'), summary: String(a.summary || ''), pack: String(a.pack || (a.packs || [])[0] || ''),
       assetId: a.assetId || p.assetId || null, source: /CC.?BY/i.test(a.licence || '') ? String(p.source || '') : '',
       preview: (a.preview && a.preview.name) || '', main: files.filter(x => x.role !== 'preview').map(x => String(x.name)),
+      look: a.look || [], tags: a.tags || [], colours: a.colours || [], category: a.category || '', variants: a.variants || [], size: a.size || null, licence: String(a.licence || ''),
       hay: [a.id, a.name, a.pack, ...(a.packs || []), ...(a.tags || []), a.kind, a.summary].join(' ').toLowerCase() };
   });
   const kinds = [...new Set(list.map(a => a.kind))].sort();
-  assetCache = { f, m: st.mtimeMs, files: path.join(k, 'library', 'house', 'files'), list, kinds, byId: new Map(list.map(a => [a.id, a])) };
+  assetCache = { f, m: st.mtimeMs, files: path.join(k, 'library', 'house', 'files'), list, kinds, byId: new Map(list.map(a => [a.id, a])), byFile: new Map(list.flatMap(a => a.main.map(n => [n.toLowerCase(), a]))) };
   return assetCache;
 }
 // The picture RoAutomation cached for an asset, if any.
@@ -48,6 +70,7 @@ const assetPreview = (cat, a) => [a.preview, 'preview.png', 'preview.webp'].filt
 // roblox: insert by id; here: files on this PC; free: CC BY from its source; fetch: the RoAutomation app must fetch it first.
 function assetStatus(cat, a) {
   if (a.assetId) return 'roblox';
+  if (fs.existsSync(path.join(MY_ASSETS, a.id, 'asset.json'))) return 'here';
   if (a.main.length && a.main.every(n => fs.existsSync(path.join(cat.files, a.id, path.basename(n))))) return 'here';
   return a.source ? 'free' : 'fetch';
 }
@@ -380,6 +403,37 @@ async function api(req, res, url) {
     const off = Math.max(0, +q.get('off') || 0);
     return send(res, 200, { total: hits.length, kinds: cat.kinds, items: hits.slice(off, off + 48).map(a => ({ id: a.id, name: a.name, kind: a.kind, summary: a.summary, pack: a.pack, assetId: a.assetId, status: assetStatus(cat, a), preview: !!assetPreview(cat, a) })) });
   }
+  if (p === '/api/myassets') return send(res, 200, myAssets());
+  if (p === '/api/myassets/file') { // a picture or 3D model of one of my assets
+    const id = String(q.get('id') || ''), f = path.resolve(MY_ASSETS, id, path.basename(String(q.get('f') || '')));
+    if (!/^[\w.-]+$/.test(id) || !f.startsWith(path.join(MY_ASSETS, id) + path.sep) || !fs.existsSync(f)) return bad(res, 'No such file', 404);
+    return send(res, 200, fs.readFileSync(f), { 'Content-Type': MIME[path.extname(f).toLowerCase()] || 'application/octet-stream', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'max-age=3600' });
+  }
+  if (p === '/api/myassets/import' && m === 'POST') { // files and folders dropped on My assets: one asset per folder
+    const groups = new Map();
+    for (const f of (body.files || []).slice(0, 500)) {
+      const parts = String(f.path || '').split(/[\\/]+/).map(x => x.replace(/[^\w .()+-]/g, '_').trim()).filter(x => x && x !== '.' && x !== '..');
+      if (!parts.length) continue;
+      const buf = Buffer.from(String(f.data || ''), 'base64'); if (buf.length > 50e6) continue;
+      const file = parts[parts.length - 1], folder = parts.length > 1 ? parts[parts.length - 2] : file.replace(/\.[^.]+$/, '').replace(/-(base|diamond|emerald|gold|ruby|rainbow|shiny)$/i, '');
+      if (!groups.has(folder)) groups.set(folder, []);
+      groups.get(folder).push({ file, buf });
+    }
+    const cat = assetCatalog(), done = [];
+    for (const [folder, files] of groups) {
+      const hit = cat && (cat.byId.get(folder) || files.filter(x => /\.(rbxmx?|glb)$/i.test(x.file)).map(x => cat.byFile.get(x.file.toLowerCase())).find(Boolean)); // model file names are specific; picture names like rock.png are not
+      const id = (hit ? hit.id : folder.toLowerCase().replace(/[^\w.-]+/g, '-')).slice(0, 80), dir = path.join(MY_ASSETS, id);
+      fs.mkdirSync(dir, { recursive: true });
+      for (const x of files) fs.writeFileSync(path.join(dir, x.file), x.buf);
+      writeAssetInfo(dir, id, hit); done.push(id);
+    }
+    S.changed(); return send(res, 200, { added: done });
+  }
+  if (p === '/api/myassets/delete' && m === 'POST') {
+    const id = String(body.id || ''), dir = path.resolve(MY_ASSETS, id);
+    if (!/^[\w.-]+$/.test(id) || !dir.startsWith(MY_ASSETS + path.sep) || !fs.existsSync(dir)) return bad(res, 'No such asset');
+    fs.rmSync(dir, { recursive: true, force: true }); return send(res, 200, {});
+  }
   if (p === '/api/assets/preview') {
     const cat = assetCatalog(), id = String(q.get('id') || ''), a = cat && /^[\w-]+$/.test(id) && cat.byId.get(id);
     const f = a && assetPreview(cat, a);
@@ -387,11 +441,12 @@ async function api(req, res, url) {
     return send(res, 200, fs.readFileSync(f), { 'Content-Type': MIME[path.extname(f).toLowerCase()] || 'image/webp', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'max-age=86400' });
   }
   if (p === '/api/assets/use' && m === 'POST') { // the Librarian gets the asset into a game
-    const w = S.workspace(body.ws), cat = assetCatalog(), a = cat && cat.byId.get(String(body.id || ''));
+    const w = S.workspace(body.ws), cat = assetCatalog(), mine = myAssets().find(x => x.id === String(body.id || ''));
+    const a = (cat && cat.byId.get(String(body.id || ''))) || (mine && { id: mine.id, name: mine.name, kind: mine.kind });
     if (!w || !a) return bad(res, 'No such asset');
-    const pr = body.projectId && S.project(body.projectId) || R.desk(w.id), st = assetStatus(cat, a);
+    const pr = body.projectId && S.project(body.projectId) || R.desk(w.id), st = mine ? 'here' : assetStatus(cat, a);
     const how = st === 'roblox' ? `It is a public Creator Store asset: insert it in Studio by asset id ${a.assetId}.`
-      : st === 'here' ? `Its files are already on this PC in ${path.join(cat.files, a.id)}: use them from there.`
+      : st === 'here' ? `Its files are already on this PC in ${fs.existsSync(path.join(MY_ASSETS, a.id)) || !cat ? path.join(MY_ASSETS, a.id) : path.join(cat.files, a.id)} (asset.json lists its looks): use them from there.`
       : st === 'free' ? `It is free (CC BY 4.0) from its original source: ${a.source}. Credit it as the catalog entry says.`
       : `Its files are not on this PC yet. Ask the owner to fetch "${a.id}" in the RoAutomation app (Library), then use the files from ${path.join(cat.files, a.id)}.`;
     S.db.tasks.push(R.newTask(pr.id, (w.agents.find(x => x.id === 'librarian') || w.agents.find(x => x.isLead)).id, 'Get asset: ' + a.name, `The owner picked "${a.name}" (${a.kind}, catalog id ${a.id}) from the Asset shelf. ${how} ${body.note ? 'Owner note: ' + String(body.note).slice(0, 500) : ''}`));

@@ -23,6 +23,7 @@ const ICON = {
 
 let village = null, villagePick = null, libList = null, starters = null, pendingPics = [];
 let shelf = { q: '', kind: '', status: '', off: 0, data: null, busy: false };
+let mine = null, mineQ = '', mineKind = '', rec = null, recBase = '';
 let ST = null, wsId = localStorage.getItem('ns_ws') || '', route = 'home', dirty = false;
 let reviewTab = 'pending', marketSort = '', marketData = null, marketErr = '', galaxy = null, vaultGraph = null, openNote = null, access = null;
 const ws = () => ST.workspaces.find(w => w.id === wsId) || ST.workspaces[0];
@@ -444,7 +445,7 @@ function viewChat() {
     <form data-form="chat" class="composer">
       <div class="pics">${pendingPics.map((p, i) => `<span><img src="${p}" alt="Picture to send"><button type="button" class="btn small ghost" data-act="unpic" data-id="${i}" aria-label="Remove picture">×</button></span>`).join('')}</div>
       <div class="row"><label class="btn small" title="Add pictures">+ Picture<input type="file" accept="image/*" multiple hidden id="picInput"></label>
-        <textarea name="text" id="chatText" rows="2" placeholder="Message the Lead (you can also paste or drop pictures here)"></textarea><button class="btn primary">Send</button></div>
+        <textarea name="text" id="chatText" rows="2" placeholder="Message the Lead, or press Talk and say it (you can also paste or drop pictures here)"></textarea><button type="button" class="btn mic" id="micBtn" data-act="mic" aria-pressed="false" title="Talk instead of typing">🎤 Talk</button><button class="btn primary">Send</button></div>
     </form></div>`;
 }
 function addPics(files) {
@@ -494,7 +495,7 @@ function viewLibrary() {
   const names = { images: 'Pictures', models: 'Models', audio: 'Sounds', scripts: 'Scripts', other: 'Other files' };
   return `<div class="drop card" id="dropZone" tabindex="0"><b>Drop files or folders here</b><span class="dim">or</span>
       <div class="row wrap" style="justify-content:center"><label class="btn">Choose files<input type="file" multiple hidden id="libFiles"></label><label class="btn">Choose a folder<input type="file" webkitdirectory multiple hidden id="libFolder"></label></div></div>
-    ${starterCard}${shelfCard()}${!libList ? '<div class="empty">Loading&hellip;</div>' : !libList.length ? '<div class="card"><div class="empty"><b>Nothing here yet</b>Drop your template packs, pictures and models above.</div></div>'
+    ${myAssetsCard()}${starterCard}${shelfCard()}${!libList ? '<div class="empty">Loading&hellip;</div>' : !libList.length ? '<div class="card"><div class="empty"><b>Nothing here yet</b>Drop your template packs, pictures and models above.</div></div>'
       : Object.keys(groups).map(g => `<div class="card libgroup"><header><h2 class="grow">${names[g] || esc(g)}</h2><span class="count">${groups[g].length}</span></header><div class="libitems">${groups[g].slice(0, 300).map(f =>
         g === 'images' ? `<a class="libimg" href="/api/library/file?path=${encodeURIComponent(f)}" target="_blank" rel="noopener" title="${esc(f)}"><img src="/api/library/file?path=${encodeURIComponent(f)}" alt="${esc(f.split('/').pop())}" loading="lazy"></a>` : `<span class="pill mono" title="${esc(f)}">${esc(f.split('/').slice(1).join('/'))}</span>`).join('')}</div></div>`).join('')}`;
 }
@@ -527,6 +528,85 @@ function shelfCard() {
       <select data-act-change="shelfKind"><option value="">All kinds</option>${kinds.map(k => `<option ${k === shelf.kind ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select>
       <select data-act-change="shelfStatus"><option value="">Any status</option>${Object.entries(SHELF_STATUS).map(([k, [l]]) => `<option value="${k}" ${k === shelf.status ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
     <div id="shelfGrid">${shelfGrid()}</div></div>`;
+}
+// Voice typing for the Lead chat: the browser's own speech recognition (Chrome and Edge), words land in the message box.
+function micUI(on) { const b = $('#micBtn'); if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.textContent = on ? '■ Stop' : '🎤 Talk'; } }
+function micToggle() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return toast('Voice typing needs Chrome or Edge', true);
+  if (rec) return rec.stop();
+  const ta = $('#chatText'); if (!ta) return;
+  ta.focus(); recBase = ta.value.trim() ? ta.value.trim() + ' ' : '';
+  rec = new SR(); rec.lang = navigator.language || 'en-US'; rec.continuous = true; rec.interimResults = true;
+  rec.onresult = (e) => {
+    let live = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) recBase += t.trim() + ' '; else live += t; }
+    const box = $('#chatText'); if (box) box.value = recBase + live;
+  };
+  rec.onerror = (e) => toast(e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'Allow the microphone: click the lock icon left of the address bar, set Microphone to Allow, then press Talk again.' : e.error === 'no-speech' ? 'I did not hear anything. Press Talk and speak.' : 'Voice typing stopped (' + e.error + ')', true);
+  rec.onend = () => { rec = null; micUI(false); };
+  rec.start(); micUI(true);
+}
+
+// My assets: the owner's own collection, one card per asset, like a store: picture, looks badge, colour dots, style tags, 3D view.
+const LOOK_HEX = { base: '', diamond: '#8fe3ff', emerald: '#37d67a', gold: '#ffc93c', ruby: '#ff3b5c', rainbow: '#c77dff', shiny: '#f2f2f2', silver: '#c9d1d9', dark: '#555', void: '#6a4cff', golden: '#ffc93c' };
+const NAMED_HEX = { blue: '#5aa9ff', black: '#2b2b2b', grey: '#9aa3ad', gray: '#9aa3ad', white: '#f1f1f1', green: '#4ccb6b', red: '#e5484d', orange: '#ff9a3c', brown: '#9a6a44', yellow: '#ffd23c', pink: '#ff7ab6', purple: '#a06bff', teal: '#2ec4b6', cyan: '#5fe1ff', gold: '#ffc93c' };
+const KIND_NAME = { model: '3D model', animated: 'Animated model', image: 'Picture', sound: 'Sound', vfx: 'Effect', kit: 'Kit', template: 'Template', animation: 'Animation', store: 'Store item', other: 'File' };
+const lookDots = (a) => { const v = a.variants || []; if (!v.length) return (a.colours || []).slice(0, 5).map(c => `<i style="background:${NAMED_HEX[c] || '#888'}"></i>`).join('');
+  return v.map(x => `<i title="${esc(x.label)}" style="background:${LOOK_HEX[String(x.label).toLowerCase()] || NAMED_HEX[(a.colours || [])[0]] || '#9aa3ad'}"></i>`).join(''); };
+const mineFile = (a, f) => `/api/myassets/file?id=${encodeURIComponent(a.id)}&f=${encodeURIComponent(f)}`;
+function mineGrid() {
+  if (!mine) return '<div class="empty">Loading&hellip;</div>';
+  const t = mineQ.toLowerCase().split(/\s+/).filter(Boolean);
+  const list = mine.filter(a => (!mineKind || a.kind === mineKind) && t.every(w => [a.name, a.pack, a.category, ...(a.tags || []), ...(a.look || [])].join(' ').toLowerCase().includes(w)));
+  if (!mine.length) return '<div class="empty"><b>No assets yet</b>Drop a fetched asset folder in the box above. Each folder becomes one card.</div>';
+  if (!list.length) return '<div class="empty">Nothing matches.</div>';
+  return `<div class="store">${list.map(a => `<button class="scard" data-act="mineOpen" data-id="${esc(a.id)}">
+    ${(a.variants || []).length > 1 ? `<span class="looks">◈ ${a.variants.length} looks</span>` : a.model3d ? '<span class="looks">3D</span>' : ''}
+    <span class="scard-pic">${a.preview ? `<img src="${mineFile(a, a.preview)}" alt="" loading="lazy">` : `<span class="faint">${esc(KIND_NAME[a.kind] || a.kind)}</span>`}</span>
+    <span class="dots">${lookDots(a)}</span>
+    <b>${esc(a.name)}</b>
+    <span class="scard-meta"><span class="dim">${esc(KIND_NAME[a.kind] || a.kind)}</span>${(a.look || []).slice(0, 2).map(l => `<span class="style s-${esc(l)}">${esc(l[0].toUpperCase() + l.slice(1))}</span>`).join('')}</span>
+  </button>`).join('')}</div>`;
+}
+function myAssetsCard() {
+  if (!mine) api('/api/myassets').then(l => { mine = l; const g = $('#mineGrid'); if (g) { g.innerHTML = mineGrid(); } if (route === 'library') render(true); }).catch(() => { mine = []; });
+  const kinds = [...new Set((mine || []).map(a => a.kind))];
+  return `<div class="card libgroup" id="mineCard"><header><h2 class="grow">My assets</h2><span class="count">${mine ? mine.length : '…'}</span></header>
+    <div class="drop mini" id="assetDrop" tabindex="0"><b>Drop asset folders here</b><span class="dim">One folder = one asset (its models, looks, picture and 3D file). RoAutomation assets get their name, looks and colours filled in automatically.</span>
+      <div class="row wrap" style="justify-content:center"><label class="btn small">Choose a folder<input type="file" webkitdirectory multiple hidden id="mineFolder"></label><label class="btn small">Choose files<input type="file" multiple hidden id="mineFiles"></label></div></div>
+    <div class="row wrap shelf-bar"><input id="mq" type="search" placeholder="Search my assets: egg, penguin, christmas…" value="${esc(mineQ)}">
+      <select data-act-change="mineKind"><option value="">All kinds</option>${kinds.map(k => `<option value="${esc(k)}" ${k === mineKind ? 'selected' : ''}>${esc(KIND_NAME[k] || k)}</option>`).join('')}</select></div>
+    <div id="mineGrid">${mineGrid()}</div></div>`;
+}
+function load3d() { if (window.__mv) return; window.__mv = 1; const s = document.createElement('script'); s.type = 'module'; s.src = 'https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js'; document.head.appendChild(s); }
+function mineOpen(id) {
+  const a = (mine || []).find(x => x.id === id); if (!a) return;
+  if (a.model3d) load3d();
+  const view = a.model3d ? `<model-viewer src="${mineFile(a, a.model3d)}" ${a.preview ? `poster="${mineFile(a, a.preview)}"` : ''} camera-controls auto-rotate shadow-intensity="1" exposure="1.1" alt="${esc(a.name)} in 3D"></model-viewer>`
+    : a.preview ? `<img src="${mineFile(a, a.preview)}" alt="${esc(a.name)}">` : `<span class="faint">No picture or 3D file in this asset</span>`;
+  dialog(`<form method="dialog" class="asset-dlg"><h2>${esc(a.name)}</h2>
+    <div class="viewer">${view}</div>
+    ${a.model3d ? '<p class="dim small">Drag to spin, scroll to zoom.</p>' : '<p class="dim small">No 3D file (.glb) in this asset, so you see its picture. Add the .glb to the folder to spin it in 3D.</p>'}
+    ${(a.variants || []).length ? `<div class="looklist">${a.variants.map(v => `<span class="pill"><i class="dot" style="background:${LOOK_HEX[String(v.label).toLowerCase()] || NAMED_HEX[(a.colours || [])[0]] || '#9aa3ad'}"></i>${esc(v.label)}</span>`).join('')}</div>` : ''}
+    <p>${esc(a.summary || '')}</p>
+    <p class="dim small">${esc(KIND_NAME[a.kind] || a.kind)}${a.pack ? ' · ' + esc(a.pack) : ''} · ${a.files.length} file${a.files.length === 1 ? '' : 's'}${a.licence ? ' · ' + esc(a.licence) : ''}</p>
+    <div class="actions"><button type="button" class="btn bad small" data-act="mineDelete" data-id="${esc(a.id)}">Remove</button><span class="grow"></span><button type="button" class="btn" onclick="dlg.close()">Close</button><button type="button" class="btn primary" data-act="useAsset" data-id="${esc(a.id)}">Use in a game</button></div></form>`);
+}
+async function importMine(list) {
+  if (!list.length) return;
+  toast(`Adding ${list.length} file${list.length === 1 ? '' : 's'}…`);
+  const read = (f) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = no; r.readAsDataURL(f); });
+  const ids = new Set(); let batch = [], size = 0;
+  const flush = async () => { if (!batch.length) return; const r = await api('/api/myassets/import', { files: batch }); r.added.forEach(i => ids.add(i)); batch = []; size = 0; };
+  for (const { file, path } of list) {
+    if (file.size > 50e6) { toast(`${file.name} is over 50 MB, skipped`, true); continue; }
+    if (size + file.size > 30e6) await flush();
+    batch.push({ path, data: await read(file) }); size += file.size;
+  }
+  await flush();
+  mine = await api('/api/myassets'); render(true);
+  toast(`${ids.size} asset${ids.size === 1 ? '' : 's'} added to My assets`);
 }
 async function importFiles(list) { // list: [{ file, path }]
   if (!list.length) return;
@@ -688,8 +768,11 @@ document.addEventListener('click', (e) => {
   else if (a === 'msort') { marketSort = id; render(true); }
   else if (a === 'meetNow') act(async () => { await api('/api/meeting/start', {}); toast('Meeting called. The team is heading to the village square.'); await load(); render(true); });
   else if (a === 'meetAct') act(async () => { await api('/api/meeting/action', { meetingId: id, index: el.dataset.i, do: el.dataset.do }); toast(el.dataset.do === 'drop' ? 'Dropped' : 'Started'); await load(); render(true); });
+  else if (a === 'mic') micToggle();
+  else if (a === 'mineOpen') mineOpen(id);
+  else if (a === 'mineDelete') act(async () => { if (!confirm('Remove this asset from My assets? Its files are deleted from Roblox Game Factory.')) return; await api('/api/myassets/delete', { id }); dlg.close(); mine = await api('/api/myassets'); render(true); toast('Removed'); });
   else if (a === 'shelfMore') shelfLoad(true);
-  else if (a === 'useAsset') act(async () => { const games = ST.projects.filter(p => !p.desk && p.workspace === ws().id); const pick = games.length ? prompt('Which game is it for? Type the number:\n' + games.map((p, i) => `${i + 1}. ${p.name}`).join('\n') + '\n(leave empty for no game yet)', '1') : ''; if (pick === null) return; const pr = games[+pick - 1]; await api('/api/assets/use', { ws: ws().id, id, projectId: pr ? pr.id : '' }); toast('The Librarian is getting it' + (pr ? ' for ' + pr.name : '')); });
+  else if (a === 'useAsset') act(async () => { if (dlg.open) dlg.close(); const games = ST.projects.filter(p => !p.desk && p.workspace === ws().id); const pick = games.length ? prompt('Which game is it for? Type the number:\n' + games.map((p, i) => `${i + 1}. ${p.name}`).join('\n') + '\n(leave empty for no game yet)', '1') : ''; if (pick === null) return; const pr = games[+pick - 1]; await api('/api/assets/use', { ws: ws().id, id, projectId: pr ? pr.id : '' }); toast('The Librarian is getting it' + (pr ? ' for ' + pr.name : '')); });
   else if (a === 'useStarter') act(async () => { await api('/api/starters/start', { ws: ws().id, id }); toast('The Lead is starting your new game'); await load(); location.hash = '#projects'; });
   else if (a === 'marketRefresh') { marketData = null; marketErr = ''; render(true); loadMarket(true); }
   else if (a === 'pause') act(() => api('/api/projects/' + id, { paused: !proj(id).paused }));
@@ -744,15 +827,17 @@ document.addEventListener('submit', (e) => {
   const c = e.target.closest('[data-form=chat]'), g = e.target.closest('[data-form=addGame]');
   if (!c && !g) return;
   e.preventDefault();
-  if (c) act(async () => { const text = $('#chatText').value; await api('/api/chat', { ws: wsId, text, images: pendingPics.map(data => ({ data })) }); pendingPics = []; $('#chatText').value = ''; await load(); render(true); const m = $('#msgs'); if (m) m.scrollTop = m.scrollHeight; });
+  if (c) act(async () => { if (rec) rec.stop(); recBase = ''; const text = $('#chatText').value; await api('/api/chat', { ws: wsId, text, images: pendingPics.map(data => ({ data })) }); pendingPics = []; $('#chatText').value = ''; await load(); render(true); const m = $('#msgs'); if (m) m.scrollTop = m.scrollHeight; });
   else act(async () => { toast('Looking up the game…'); await api('/api/games', { ws: wsId, link: new FormData(g).get('link') }); await load(); render(true); toast('Game added'); });
 });
 document.addEventListener('change', (e) => {
   if (e.target.id === 'picInput') return addPics(e.target.files);
+  if (e.target.id === 'mineFiles' || e.target.id === 'mineFolder') return act(() => importMine([...e.target.files].map(f => ({ file: f, path: f.webkitRelativePath || f.name }))));
   if (e.target.id === 'libFiles' || e.target.id === 'libFolder') return act(() => importFiles([...e.target.files].map(f => ({ file: f, path: f.webkitRelativePath || f.name }))));
   const gm = e.target.closest('[data-act-change=gameRobux], [data-act-change=gameProject]');
   if (gm) return act(async () => { await api('/api/games/' + gm.dataset.id, gm.dataset.actChange === 'gameRobux' ? { robux: gm.value } : { projectId: gm.value }); await load(); toast('Saved'); });
   const el = e.target.closest('[data-act-change]'); if (!el) return;
+  if (el.dataset.actChange === 'mineKind') { mineKind = el.value; $('#mineGrid').innerHTML = mineGrid(); return; }
   if (el.dataset.actChange === 'shelfKind' || el.dataset.actChange === 'shelfStatus') { shelf[el.dataset.actChange === 'shelfKind' ? 'kind' : 'status'] = el.value; shelfLoad(false); return; }
   if (el.dataset.actChange === 'meetPick') { meetingPick = el.value; render(true); return; }
   const body = { ws: wsId, agentId: el.dataset.agent };
@@ -776,17 +861,19 @@ function connect() {
 go(); act(load).then(connect);
 
 // Pictures dropped or pasted on the chat; files and folders dropped on the library.
-document.addEventListener('dragover', (e) => { if (route === 'chat' || route === 'library') { e.preventDefault(); $('#dropZone')?.classList.add('over'); } });
-document.addEventListener('dragleave', () => $('#dropZone')?.classList.remove('over'));
+document.addEventListener('dragover', (e) => { if (route === 'chat' || route === 'library') { e.preventDefault(); const z = e.target.closest && e.target.closest('#assetDrop') ? '#assetDrop' : '#dropZone'; $('#assetDrop')?.classList.toggle('over', z === '#assetDrop'); $('#dropZone')?.classList.toggle('over', z === '#dropZone'); } });
+document.addEventListener('dragleave', () => { $('#dropZone')?.classList.remove('over'); $('#assetDrop')?.classList.remove('over'); });
 document.addEventListener('drop', (e) => {
   if (route !== 'chat' && route !== 'library') return;
-  e.preventDefault(); $('#dropZone')?.classList.remove('over');
+  e.preventDefault(); $('#dropZone')?.classList.remove('over'); $('#assetDrop')?.classList.remove('over');
   if (route === 'chat') addPics(e.dataTransfer.files);
+  else if (e.target.closest && e.target.closest('#assetDrop')) act(async () => importMine(await droppedFiles(e.dataTransfer)));
   else act(async () => importFiles(await droppedFiles(e.dataTransfer)));
 });
 document.addEventListener('paste', (e) => { if (route === 'chat' && e.clipboardData && e.clipboardData.files.length) addPics(e.clipboardData.files); });
 // Brain map: "/" searches, Escape closes the search and the stats panel.
 document.addEventListener('input', (e) => { if (e.target.id === 'vq') vaultSearch(e.target.value); });
+document.addEventListener('input', (e) => { if (e.target.id === 'mq') { mineQ = e.target.value; $('#mineGrid').innerHTML = mineGrid(); } });
 let shelfT = 0; document.addEventListener('input', (e) => { if (e.target.id === 'aq') { shelf.q = e.target.value; clearTimeout(shelfT); shelfT = setTimeout(() => shelfLoad(false), 250); } });
 document.addEventListener('keydown', (e) => {
   if (route !== 'vault' || !galaxy) return;

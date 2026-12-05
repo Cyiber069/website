@@ -85,7 +85,7 @@ function buildPrompt(t, p, ws, agent) {
     `You are ${agent.name}, an agent on the "${ws.name}" team inside Roblox Game Factory, the owner's game studio app. You work alone on one task and the owner reviews the result later, so nobody can answer questions while you work.`,
     `YOUR ROLE\n${agent.role}`,
     `PROJECT: ${p.name}\n${p.brief || '(no brief written yet)'}`,
-    `WORKING FOLDER: ${S.projectDir(p)}\nKeep every file you create inside this folder.\nSHARED LIBRARY (read-only unless you are the Librarian): ${S.LIBRARY_DIR}. Images, models, audio and scripts the owner imported; reuse them before making new ones.`,
+    `WORKING FOLDER: ${S.projectDir(p)}\nKeep every file you create inside this folder.\nSHARED LIBRARY (read-only unless you are the Librarian): ${S.LIBRARY_DIR}. Images, models, audio and scripts the owner imported; reuse them before making new ones. The owner's own asset collection is in its assets/ folder: one folder per asset, with asset.json giving the name, kind, looks (variants: one model file per look, e.g. Base, Gold, Ruby for rarity tiers), tags and colours. Check it first when a game needs a model, icon or sound.`,
     S.kitDir() ? `ROAUTOMATION KIT (read-only, never edit it; copy what you use into your working folder): ${S.kitDir()}
 - starters/<id>/: whole playable games to fork (starter.json says what it is; read its guide.md before changing anything; base.rbxl is the world, src/ the code)
 - template/: the base project new games start from; library/house/catalog.json: thousands of ready assets with Roblox ids, free for the owner's games (search it before making anything new)
