@@ -82,7 +82,7 @@ function buildPrompt(t, p, ws, agent) {
   const q = (s) => `"${s}"`;
   const fb = (t.feedback || []).map(f => `- (${f.from}, ${f.ts.slice(0, 10)}) ${f.text}`).join('\n');
   return [
-    `You are ${agent.name}, an agent on the "${ws.name}" team inside the Nightshift control room. You work alone on one task and the owner reviews the result later, so nobody can answer questions while you work.`,
+    `You are ${agent.name}, an agent on the "${ws.name}" team inside Roblox Game Factory, the owner's game studio app. You work alone on one task and the owner reviews the result later, so nobody can answer questions while you work.`,
     `YOUR ROLE\n${agent.role}`,
     `PROJECT: ${p.name}\n${p.brief || '(no brief written yet)'}`,
     `WORKING FOLDER: ${S.projectDir(p)}\nKeep every file you create inside this folder.\nSHARED LIBRARY (read-only unless you are the Librarian): ${S.LIBRARY_DIR}. Images, models, audio and scripts the owner imported; reuse them before making new ones.`,

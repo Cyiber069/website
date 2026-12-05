@@ -494,3 +494,16 @@ dialog { box-shadow: 0 30px 90px #000d; border-color: #ffffff2b; }
 .reader { border-left-color: #ffffff22; }
 .md blockquote { background: #ffffff08; }
 @media (max-width: 760px) { #tabbar { box-shadow: 0 -1px 0 #ffffff1a; } }
+
+/* ---- asset shelf ---- */
+.shelf-bar { display: flex; flex-wrap: wrap; padding: 0 16px 12px; gap: 8px; } .shelf-bar input { flex: 1 1 260px; width: auto; min-width: 0; } .shelf-bar select { flex: 0 1 auto; width: auto; }
+.shelf-count { padding: 0 16px 8px; font-size: 12.5px; }
+.shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; padding: 0 16px 16px; }
+.asset { display: flex; flex-direction: column; gap: 4px; padding: 10px; border-radius: 12px; background: #ffffff08; border: 1px solid #ffffff14; min-width: 0; }
+.asset b { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.asset > .dim { font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.asset .btn { margin-top: 4px; }
+.asset-pic { aspect-ratio: 1; border-radius: 9px; background: #0a0b1a; display: grid; place-items: center; overflow: hidden; color: var(--faint); font-size: 12px; }
+.asset-pic img { width: 100%; height: 100%; object-fit: contain; }
+.tag { align-self: flex-start; font-size: 10.5px; padding: 1px 7px; border-radius: 999px; border: 1px solid; }
+.tag.good { color: #86f3bd; border-color: #4ade9a66; } .tag.info { color: #9cc7ff; border-color: #6aa9ff66; } .tag.warn { color: #ffd27a; border-color: #ffb93866; }

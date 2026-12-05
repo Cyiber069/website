@@ -1,4 +1,4 @@
-/* Nightshift control room UI. Vanilla JS: state comes from /api/state, live updates over server-sent events. */
+/* Roblox Game Factory UI. Vanilla JS: state comes from /api/state, live updates over server-sent events. */
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = (n) => '$' + (Number(n) || 0).toFixed(2);
@@ -22,6 +22,7 @@ const ICON = {
 };
 
 let village = null, villagePick = null, libList = null, starters = null, pendingPics = [];
+let shelf = { q: '', kind: '', status: '', off: 0, data: null, busy: false };
 let ST = null, wsId = localStorage.getItem('ns_ws') || '', route = 'home', dirty = false;
 let reviewTab = 'pending', marketSort = '', marketData = null, marketErr = '', galaxy = null, vaultGraph = null, openNote = null, access = null;
 const ws = () => ST.workspaces.find(w => w.id === wsId) || ST.workspaces[0];
@@ -493,9 +494,39 @@ function viewLibrary() {
   const names = { images: 'Pictures', models: 'Models', audio: 'Sounds', scripts: 'Scripts', other: 'Other files' };
   return `<div class="drop card" id="dropZone" tabindex="0"><b>Drop files or folders here</b><span class="dim">or</span>
       <div class="row wrap" style="justify-content:center"><label class="btn">Choose files<input type="file" multiple hidden id="libFiles"></label><label class="btn">Choose a folder<input type="file" webkitdirectory multiple hidden id="libFolder"></label></div></div>
-    ${starterCard}${!libList ? '<div class="empty">Loading&hellip;</div>' : !libList.length ? '<div class="card"><div class="empty"><b>Nothing here yet</b>Drop your template packs, pictures and models above.</div></div>'
+    ${starterCard}${shelfCard()}${!libList ? '<div class="empty">Loading&hellip;</div>' : !libList.length ? '<div class="card"><div class="empty"><b>Nothing here yet</b>Drop your template packs, pictures and models above.</div></div>'
       : Object.keys(groups).map(g => `<div class="card libgroup"><header><h2 class="grow">${names[g] || esc(g)}</h2><span class="count">${groups[g].length}</span></header><div class="libitems">${groups[g].slice(0, 300).map(f =>
         g === 'images' ? `<a class="libimg" href="/api/library/file?path=${encodeURIComponent(f)}" target="_blank" rel="noopener" title="${esc(f)}"><img src="/api/library/file?path=${encodeURIComponent(f)}" alt="${esc(f.split('/').pop())}" loading="lazy"></a>` : `<span class="pill mono" title="${esc(f)}">${esc(f.split('/').slice(1).join('/'))}</span>`).join('')}</div></div>`).join('')}`;
+}
+// The Asset shelf: RoAutomation's catalog on this PC, searchable, with a button that hands an asset to the Librarian.
+const SHELF_STATUS = { roblox: ['Ready: Roblox id', 'good'], here: ['Ready: on this PC', 'good'], free: ['Free source', 'info'], fetch: ['Fetch in RoAutomation', 'warn'] };
+function shelfLoad(more) {
+  if (shelf.busy) return; shelf.busy = true;
+  const off = more ? shelf.off + 48 : 0;
+  api(`/api/assets?q=${encodeURIComponent(shelf.q)}&kind=${encodeURIComponent(shelf.kind)}&status=${shelf.status}&off=${off}`).then(d => {
+    shelf.off = off; shelf.data = more && shelf.data ? Object.assign(d, { items: shelf.data.items.concat(d.items) }) : d;
+    const g = $('#shelfGrid'); if (g) g.innerHTML = shelfGrid();
+  }).catch(e => toast(e.message, true)).finally(() => { shelf.busy = false; });
+}
+function shelfGrid() {
+  const d = shelf.data; if (!d) return '<div class="empty">Loading&hellip;</div>';
+  if (!d.total) return '<div class="empty">No assets match.</div>';
+  return `<div class="dim shelf-count">${d.total.toLocaleString()} match${d.total === 1 ? 'es' : ''}</div><div class="shelf">${d.items.map(a => { const [lab, k] = SHELF_STATUS[a.status] || ['', '']; return `<div class="asset" title="${esc(a.summary)}">
+    <div class="asset-pic">${a.preview ? `<img src="/api/assets/preview?id=${encodeURIComponent(a.id)}" alt="" loading="lazy">` : `<span>${esc(a.kind)}</span>`}</div>
+    <b>${esc(a.name)}</b><span class="dim">${esc(a.kind)}${a.pack ? ' · ' + esc(a.pack) : ''}</span><span class="tag ${k}">${lab}</span>
+    <button class="btn small" data-act="useAsset" data-id="${esc(a.id)}">Use in a game</button></div>`; }).join('')}</div>
+    ${d.items.length < d.total ? '<div class="row" style="justify-content:center;padding:12px"><button class="btn small" data-act="shelfMore">Show more</button></div>' : ''}`;
+}
+function shelfCard() {
+  if (!shelf.data && !shelf.busy) setTimeout(() => shelfLoad(false));
+  if (shelf.data && !shelf.data.kinds.length) return '';
+  const kinds = shelf.data ? shelf.data.kinds : [];
+  return `<div class="card libgroup" id="shelfCard"><header><h2 class="grow">Asset shelf</h2><span class="pill">from your RoAutomation catalog</span></header>
+    <div class="body dim">Every asset in your RoAutomation catalog, searchable inside Roblox Game Factory. <b>Ready</b> ones the team can use right away. <b>Free source</b> ones come from their free original site. <b>Fetch in RoAutomation</b> ones you fetch once in the RoAutomation app, then the team can use them.</div>
+    <div class="row wrap shelf-bar"><input id="aq" type="search" placeholder="Search: christmas egg, penguin, shop icon…" value="${esc(shelf.q)}">
+      <select data-act-change="shelfKind"><option value="">All kinds</option>${kinds.map(k => `<option ${k === shelf.kind ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select>
+      <select data-act-change="shelfStatus"><option value="">Any status</option>${Object.entries(SHELF_STATUS).map(([k, [l]]) => `<option value="${k}" ${k === shelf.status ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+    <div id="shelfGrid">${shelfGrid()}</div></div>`;
 }
 async function importFiles(list) { // list: [{ file, path }]
   if (!list.length) return;
@@ -657,6 +688,8 @@ document.addEventListener('click', (e) => {
   else if (a === 'msort') { marketSort = id; render(true); }
   else if (a === 'meetNow') act(async () => { await api('/api/meeting/start', {}); toast('Meeting called. The team is heading to the village square.'); await load(); render(true); });
   else if (a === 'meetAct') act(async () => { await api('/api/meeting/action', { meetingId: id, index: el.dataset.i, do: el.dataset.do }); toast(el.dataset.do === 'drop' ? 'Dropped' : 'Started'); await load(); render(true); });
+  else if (a === 'shelfMore') shelfLoad(true);
+  else if (a === 'useAsset') act(async () => { const games = ST.projects.filter(p => !p.desk && p.workspace === ws().id); const pick = games.length ? prompt('Which game is it for? Type the number:\n' + games.map((p, i) => `${i + 1}. ${p.name}`).join('\n') + '\n(leave empty for no game yet)', '1') : ''; if (pick === null) return; const pr = games[+pick - 1]; await api('/api/assets/use', { ws: ws().id, id, projectId: pr ? pr.id : '' }); toast('The Librarian is getting it' + (pr ? ' for ' + pr.name : '')); });
   else if (a === 'useStarter') act(async () => { await api('/api/starters/start', { ws: ws().id, id }); toast('The Lead is starting your new game'); await load(); location.hash = '#projects'; });
   else if (a === 'marketRefresh') { marketData = null; marketErr = ''; render(true); loadMarket(true); }
   else if (a === 'pause') act(() => api('/api/projects/' + id, { paused: !proj(id).paused }));
@@ -720,6 +753,7 @@ document.addEventListener('change', (e) => {
   const gm = e.target.closest('[data-act-change=gameRobux], [data-act-change=gameProject]');
   if (gm) return act(async () => { await api('/api/games/' + gm.dataset.id, gm.dataset.actChange === 'gameRobux' ? { robux: gm.value } : { projectId: gm.value }); await load(); toast('Saved'); });
   const el = e.target.closest('[data-act-change]'); if (!el) return;
+  if (el.dataset.actChange === 'shelfKind' || el.dataset.actChange === 'shelfStatus') { shelf[el.dataset.actChange === 'shelfKind' ? 'kind' : 'status'] = el.value; shelfLoad(false); return; }
   if (el.dataset.actChange === 'meetPick') { meetingPick = el.value; render(true); return; }
   const body = { ws: wsId, agentId: el.dataset.agent };
   if (el.dataset.actChange === 'agentModel') body.model = el.value; else body.freeFirst = el.checked;
@@ -753,6 +787,7 @@ document.addEventListener('drop', (e) => {
 document.addEventListener('paste', (e) => { if (route === 'chat' && e.clipboardData && e.clipboardData.files.length) addPics(e.clipboardData.files); });
 // Brain map: "/" searches, Escape closes the search and the stats panel.
 document.addEventListener('input', (e) => { if (e.target.id === 'vq') vaultSearch(e.target.value); });
+let shelfT = 0; document.addEventListener('input', (e) => { if (e.target.id === 'aq') { shelf.q = e.target.value; clearTimeout(shelfT); shelfT = setTimeout(() => shelfLoad(false), 250); } });
 document.addEventListener('keydown', (e) => {
   if (route !== 'vault' || !galaxy) return;
   if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); $('#vsearchbox').hidden = false; $('#vq').value = ''; vaultSearch(''); $('#vq').focus(); }

@@ -1,4 +1,4 @@
-// Nightshift control room server. No dependencies: plain Node http + server-sent events.
+// Roblox Game Factory server. No dependencies: plain Node http + server-sent events.
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -25,6 +25,33 @@ const send = (res, code, body, headers) => {
   res.end(data);
 };
 const bad = (res, msg, code = 400) => send(res, code, { error: msg });
+// RoAutomation's asset catalog (12k entries) read from its folder on this PC; never copied into this repo.
+let assetCache = null;
+function assetCatalog() {
+  const k = S.kitDir(); if (!k) return null;
+  const f = path.join(k, 'library', 'house', 'catalog.json'); let st;
+  try { st = fs.statSync(f); } catch { return null; }
+  if (assetCache && assetCache.f === f && assetCache.m === st.mtimeMs) return assetCache;
+  const list = (JSON.parse(fs.readFileSync(f, 'utf8')).assets || []).map(a => {
+    const p = a.provenance || {}, files = Array.isArray(a.files) ? a.files : [];
+    return { id: String(a.id), name: String(a.name || a.id), kind: String(a.kind || 'other'), summary: String(a.summary || ''), pack: String(a.pack || (a.packs || [])[0] || ''),
+      assetId: a.assetId || p.assetId || null, source: /CC.?BY/i.test(a.licence || '') ? String(p.source || '') : '',
+      preview: (a.preview && a.preview.name) || '', main: files.filter(x => x.role !== 'preview').map(x => String(x.name)),
+      hay: [a.id, a.name, a.pack, ...(a.packs || []), ...(a.tags || []), a.kind, a.summary].join(' ').toLowerCase() };
+  });
+  const kinds = [...new Set(list.map(a => a.kind))].sort();
+  assetCache = { f, m: st.mtimeMs, files: path.join(k, 'library', 'house', 'files'), list, kinds, byId: new Map(list.map(a => [a.id, a])) };
+  return assetCache;
+}
+// The picture RoAutomation cached for an asset, if any.
+const assetPreview = (cat, a) => [a.preview, 'preview.png', 'preview.webp'].filter(Boolean).map(n => path.join(cat.files, a.id, path.basename(n))).find(f => fs.existsSync(f)) || '';
+// roblox: insert by id; here: files on this PC; free: CC BY from its source; fetch: the RoAutomation app must fetch it first.
+function assetStatus(cat, a) {
+  if (a.assetId) return 'roblox';
+  if (a.main.length && a.main.every(n => fs.existsSync(path.join(cat.files, a.id, path.basename(n))))) return 'here';
+  return a.source ? 'free' : 'fetch';
+}
+
 const readBody = (req, limit = 2e6) => new Promise((resolve, reject) => {
   let b = ''; req.on('data', d => { b += d; if (b.length > limit) { reject(new Error('That upload is too big.')); req.destroy(); } });
   req.on('end', () => { try { resolve(b ? JSON.parse(b) : {}); } catch { reject(new Error('Invalid JSON')); } });
@@ -344,6 +371,30 @@ async function api(req, res, url) {
       const t = R.newTask(pr.id, a.agent, a.title, a.detail, 'meeting'); S.db.tasks.push(t);
       a.state = 'started'; a.taskId = t.id;
     }
+    S.changed(); return send(res, 200, {});
+  }
+  if (p === '/api/assets') { // RoAutomation's asset catalog on this PC, searchable; files stay where RoAutomation keeps them
+    const cat = assetCatalog(); if (!cat) return send(res, 200, { total: 0, items: [], kinds: [] });
+    const terms = String(q.get('q') || '').toLowerCase().split(/\s+/).filter(Boolean), kind = q.get('kind') || '', st = q.get('status') || '';
+    const hits = cat.list.filter(a => (!kind || a.kind === kind) && terms.every(t => a.hay.includes(t)) && (!st || assetStatus(cat, a) === st));
+    const off = Math.max(0, +q.get('off') || 0);
+    return send(res, 200, { total: hits.length, kinds: cat.kinds, items: hits.slice(off, off + 48).map(a => ({ id: a.id, name: a.name, kind: a.kind, summary: a.summary, pack: a.pack, assetId: a.assetId, status: assetStatus(cat, a), preview: !!assetPreview(cat, a) })) });
+  }
+  if (p === '/api/assets/preview') {
+    const cat = assetCatalog(), id = String(q.get('id') || ''), a = cat && /^[\w-]+$/.test(id) && cat.byId.get(id);
+    const f = a && assetPreview(cat, a);
+    if (!f) return bad(res, 'No preview', 404);
+    return send(res, 200, fs.readFileSync(f), { 'Content-Type': MIME[path.extname(f).toLowerCase()] || 'image/webp', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'max-age=86400' });
+  }
+  if (p === '/api/assets/use' && m === 'POST') { // the Librarian gets the asset into a game
+    const w = S.workspace(body.ws), cat = assetCatalog(), a = cat && cat.byId.get(String(body.id || ''));
+    if (!w || !a) return bad(res, 'No such asset');
+    const pr = body.projectId && S.project(body.projectId) || R.desk(w.id), st = assetStatus(cat, a);
+    const how = st === 'roblox' ? `It is a public Creator Store asset: insert it in Studio by asset id ${a.assetId}.`
+      : st === 'here' ? `Its files are already on this PC in ${path.join(cat.files, a.id)}: use them from there.`
+      : st === 'free' ? `It is free (CC BY 4.0) from its original source: ${a.source}. Credit it as the catalog entry says.`
+      : `Its files are not on this PC yet. Ask the owner to fetch "${a.id}" in the RoAutomation app (Library), then use the files from ${path.join(cat.files, a.id)}.`;
+    S.db.tasks.push(R.newTask(pr.id, (w.agents.find(x => x.id === 'librarian') || w.agents.find(x => x.isLead)).id, 'Get asset: ' + a.name, `The owner picked "${a.name}" (${a.kind}, catalog id ${a.id}) from the Asset shelf. ${how} ${body.note ? 'Owner note: ' + String(body.note).slice(0, 500) : ''}`));
     S.changed(); return send(res, 200, {});
   }
   if (p === '/api/starters') { // RoAutomation's starter games found on this PC
