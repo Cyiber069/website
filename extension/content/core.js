@@ -1178,7 +1178,7 @@
     Fail,
     register,
     // selectors
-    q, qa, val, rx, chain, lookup,
+    q, qa, val, rx, chain, lookup, loadPack,
     // dom
     visible, textOf, click, key, squash, placeCaretAtEnd, selectAllIn,
     // time

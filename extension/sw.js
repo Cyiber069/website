@@ -31,6 +31,7 @@ import * as api from './lib/api.js';
 import * as core from './lib/lane-core.js';
 import { fetchAudio, fetchMedia, fetchVideo } from './lib/media.js';
 import * as store from './lib/store.js';
+import * as comments from './lib/tiktok-comments-lane.js';
 
 const VERSION = chrome.runtime.getManifest().version;
 
@@ -1705,6 +1706,7 @@ async function wake(why) {
 chrome.runtime.onInstalled.addListener(() => { boot(); });
 chrome.runtime.onStartup.addListener(() => { boot(); });
 chrome.alarms.onAlarm.addListener((alarm) => { if (alarm.name === TICK_ALARM) syncTick(); });
+comments.init(); // TikTok comments tab: its own pinned tab and loop (lib/tiktok-comments-lane.js)
 try {
   chrome.idle.setDetectionInterval(60);
   chrome.idle.onStateChanged.addListener((state) => { if (state === 'active') wake('idle'); });
@@ -1989,6 +1991,8 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
       Promise.all(NAMES.map(async (channel) => [channel, await tabOp(primaryLane(channel), 'selftest', {}, 60_000)]))
         .then((rows) => respond({ ok: true, results: Object.fromEntries(rows) }), () => respond({ ok: false }));
       return true;
+    case 'comments':
+      return comments.onMessage(msg, sender, respond);
     case 'lanes':
       // What each lane is doing right now (for the e2e tests and for debugging from the console).
       respond({ ok: true, lanes: lanes.map((l) => ({ id: l.id, state: l.probe.state, tab: l.tabId, queued: l.queue.length, queue_ids: l.queue.map((it) => it.job.id), inbound: l.inflight.size, sending: Boolean(l.job), op: l.op?.op || null, running: l.running })) });

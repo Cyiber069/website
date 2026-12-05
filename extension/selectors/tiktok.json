@@ -1,5 +1,5 @@
 {
-  "version": 5,
+  "version": 6,
   "verified_against": "TikTok webapp-desktop build read on 2026-11-14 (chunks 49937 IM React SDK, 64027 legacy, 85075, editor). Not yet checked on the owner's logged in account: run the popup check.",
   "urls": {
     "inbox": "https://www.tiktok.com/messages?lang=en",
@@ -107,5 +107,31 @@
     "too_fast_pause_minutes": 30,
     "list_scroll_steps": 12,
     "request_rows_without_badges": 3
+  },
+  "comments": {
+    "_note": "TikTok Studio comment manager (extension/content/tiktok-comments.js). Read from TikTok's bundles on 2026-11-17, never seen live.",
+    "url": "https://www.tiktok.com/tiktokstudio/comment?lang=en",
+    "ready": ["[data-tt=\"NewComment_AccountComment_FlexColumn\"]", "[data-tt=\"components_CommentList_FlexColumn\"]"],
+    "loading": ["[data-tt=\"components_CommentList_TUXLoading\"]"],
+    "empty": ["[data-tt=\"components_CommentList_EmptyState\"]"],
+    "scroller": ["[data-tt=\"components_CommentList_Container\"]:has(> [data-tt=\"components_CommentList_Container_9\"])", "[data-tt=\"components_CommentList_Container\"]"],
+    "thread": ["[data-tt=\"components_CommentList_Absolute\"] > [data-index] > [data-tt=\"components_CommentCell_FlexColumn\"]", "[data-index] > [data-tt=\"components_CommentCell_FlexColumn\"]"],
+    "cell": ["[data-tt=\"components_MessageCell_FlexColumn\"]"],
+    "handle": ["[data-tt=\"components_MessageCell_a\"][href^=\"/@\"]", "a[target=\"_blank\"][href^=\"/@\"]"],
+    "text": ["[data-tt=\"components_MessageCell_TruncateText\"] [data-tt=\"components_TUXTextWithMention_TUXText\"]", "[data-tt=\"components_MessageCell_TruncateText\"]"],
+    "badge": ["[data-tt=\"components_MessageCell_FlexCenter\"]"],
+    "action": ["[data-tt=\"components_MessageCell_Container\"]"],
+    "reply_box": ["[data-tt=\"components_CommentInputEditor_FlexRow\"] textarea", "[data-tt=\"components_MessageCell_StyleOverwrite\"] textarea", "textarea#comment-input"],
+    "send": ["[data-tt=\"components_CommentInputEditor_TUXButton\"]", "[data-tt=\"components_CommentInputEditor_FlexRow\"] button"],
+    "sending": ["[data-tt=\"components_CommentInputEditor_TUXLoadingSpinner\"]"],
+    "toast": [".TUXTopToast-content", "[role=\"alert\"]", "[role=\"status\"]"],
+    "words": {
+      "reply": "^reply$",
+      "creator": "^creator$",
+      "posted": ["comment posted", "reply posted"],
+      "warning": ["too fast", "same comment too often", "unable to post", "can.?t post", "risky account", "restricted", "try again later"]
+    },
+    "scroll_steps": 3,
+    "reply_max": 150
   }
 }

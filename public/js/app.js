@@ -10,19 +10,21 @@ import voice from './screens/voice.js';
 import recovery from './screens/recovery.js';
 import discounts from './screens/discounts.js';
 import sales from './screens/sales.js';
+import comments from './screens/comments.js';
 import connections from './screens/connections.js';
 import health from './screens/health.js';
 import more from './screens/more.js';
 import { isStale, nextRefreshIn, refreshOnWake } from './poll.js';
 import { paintPeople } from './people.js';
 
-const SCREENS = { live, urgent, inbox, knowledge, voice, recovery, sales, discounts, connections, health, more };
+const SCREENS = { live, urgent, inbox, knowledge, voice, recovery, sales, comments, discounts, connections, health, more };
 const NAV = [
   ['live', 'Live', 'i-live'], ['urgent', 'Urgent', 'i-urgent'], ['inbox', 'Inbox', 'i-inbox'], ['knowledge', 'Knowledge', 'i-knowledge'],
   ['voice', 'Voice', 'i-voice'], ['recovery', 'Recovery', 'i-recovery'], ['sales', 'Sales', 'i-shop'], ['discounts', 'Discount codes', 'i-tag'], ['connections', 'Connections', 'i-plug'], ['health', 'Health', 'i-health'],
+  ['comments', 'TikTok comments', 'g-tiktok'],
 ];
 const TABS = [['live', 'Live', 'i-live'], ['inbox', 'Inbox', 'i-inbox'], ['urgent', 'Urgent', 'i-urgent'], ['recovery', 'Recovery', 'i-recovery'], ['more', 'More', 'i-more']];
-const UNDER_MORE = ['knowledge', 'voice', 'sales', 'discounts', 'connections', 'health', 'more'];
+const UNDER_MORE = ['knowledge', 'voice', 'sales', 'comments', 'discounts', 'connections', 'health', 'more'];
 // How often the page refreshes (every 30 s while in use, every 2 min behind another window or idle, never hidden): poll.js.
 
 const root = $('#root');

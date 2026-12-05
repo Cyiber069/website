@@ -119,6 +119,8 @@ export const DEFAULT_SETTINGS: Settings = {
     model: 'gemini-3.8-flash',
     video_daily_cap: 20,
   },
+  // TikTok comments tab (src/tiktok/comments.ts). Off until the owner switches it on.
+  comments: { enabled: false, max_share: 0.15, max_per_hour: 6, max_per_day: 40 },
   store: {
     name: 'ACX Ebikes',
     domain: 'acxebikes.com',

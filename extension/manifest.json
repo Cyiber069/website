@@ -43,6 +43,17 @@
       "matches": ["https://www.tiktok.com/*"],
       "js": ["content/core.js", "content/tiktok.js"],
       "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://www.tiktok.com/tiktokstudio/*"],
+      "js": ["content/core.js", "content/tiktok-comments.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://www.tiktok.com/tiktokstudio/*"],
+      "js": ["content/tiktok-comments-main.js"],
+      "world": "MAIN",
+      "run_at": "document_idle"
     }
   ]
 }

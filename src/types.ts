@@ -164,6 +164,15 @@ export interface SalesSettings {
   style: 'friendly' | 'relaxed' | 'keen';
 }
 
+/** TikTok comments tab. Off until the owner switches it on. */
+export interface CommentSettings {
+  enabled: boolean;
+  /** Replies in the last 24 hours stay at or under this share of the comments seen in them (0.15 = 15%). */
+  max_share: number;
+  max_per_hour: number;
+  max_per_day: number;
+}
+
 /** Google AI Studio (Gemini) looks at customer photos and videos and describes them for the brain (src/vision). */
 export interface VisionSettings {
   /** "Use it to look at photos and videos". Only works once a Google AI Studio key is saved. */
@@ -192,6 +201,8 @@ export interface Settings {
   sales: SalesSettings;
   /** Photos and videos described by Google AI Studio (src/vision). */
   vision: VisionSettings;
+  /** TikTok comments tab: replies to real questions under the shop's own videos (src/tiktok/comments.ts). */
+  comments: CommentSettings;
 }
 
 // ---- Tone and brain --------------------------------------------------------------------------
