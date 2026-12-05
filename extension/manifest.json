@@ -43,6 +43,11 @@
       "matches": ["https://www.tiktok.com/*"],
       "js": ["content/core.js", "content/tiktok.js"],
       "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://www.tiktok.com/*"],
+      "js": ["content/core.js", "content/tiktok-outreach.js"],
+      "run_at": "document_idle"
     }
   ]
 }

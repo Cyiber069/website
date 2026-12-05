@@ -1,0 +1,168 @@
+// The creator outreach tab (service worker side). Not a lane of the lane engine in sw.js: one pinned
+// tab, driven by the server one step at a time (POST /api/agent/outreach/next, src/tiktok/outreach.ts).
+//
+//   tick: ask the server for the next step, with the result of the one before
+//   search | vet | send: open that step's page in the outreach tab with a full page load
+//   content/tiktok-outreach.js on that page asks for its step ('step'), does it once, reports ('done')
+//   wait: ask again after next_ms (a minute alarm checks)
+//
+// A step is handed to the page once. A page that does not report within STEP_MS is reported as failed,
+// so a send whose result is unclear is never tried again. The inbox lane never uses this tab (sw.js
+// findTab skips tabId()) and content/tiktok.js stays passive in it ('whoami').
+import * as api from './api.js';
+import * as store from './store.js';
+
+const ALARM = 'acx-outreach';
+const KEY = 'outreach_lane';
+const TAB_KEY = 'outreach_tab';
+const STEP_MS = 4 * 60_000;
+const URLS = {
+  search: 'https://www.tiktok.com/search/video?q={q}',
+  profile: 'https://www.tiktok.com/@{handle}?lang=en',
+  chat: 'https://www.tiktok.com/messages?lang=en&u={uid}',
+};
+
+let tabCache = null;
+/** The outreach tab's id, or null. */
+export async function tabId() {
+  if (tabCache == null) tabCache = Number(await store.sessionGet(TAB_KEY, 0).catch(() => 0)) || 0;
+  return tabCache || null;
+}
+async function setTab(id) {
+  tabCache = id || 0;
+  await store.sessionSet(TAB_KEY, tabCache).catch(() => {});
+}
+
+// { step, at, handed, result, next_at } in session storage: survives the service worker stopping.
+const load = async () => ({ step: null, at: 0, handed: false, result: null, next_at: 0, ...(await store.sessionGet(KEY, {}).catch(() => ({}))) });
+const save = (s) => store.sessionSet(KEY, s).catch(() => {});
+
+async function urlFor(step) {
+  const sel = await store.get('selectors').catch(() => null);
+  const urls = { ...URLS, ...(sel?.pack?.tiktok?.outreach?.urls || {}) };
+  const fill = (t, k, v) => String(t).replace(`{${k}}`, encodeURIComponent(v));
+  if (step.step === 'search') return fill(urls.search, 'q', step.term);
+  if (step.step === 'vet') return fill(urls.profile, 'handle', step.handle);
+  return fill(urls.chat, 'uid', step.uid);
+}
+
+/** The page a step must be on: a page elsewhere (an old page, a redirect) never gets it, a sign in page does (to say so). */
+function rightPage(step, url) {
+  let p = '';
+  try { p = new URL(url).pathname.toLowerCase(); } catch { return false; }
+  if (/^\/login/.test(p)) return true;
+  if (step.step === 'search') return p.startsWith('/search');
+  if (step.step === 'vet') return p.startsWith(`/@${String(step.handle).toLowerCase()}`);
+  return p.startsWith('/messages');
+}
+
+async function openTab(url) {
+  const id = await tabId();
+  let tab = null;
+  if (id) { try { tab = await chrome.tabs.get(id); } catch { tab = null; } }
+  if (!tab) {
+    // Remember the id before the page loads, so content/tiktok.js there already knows it is not the inbox.
+    tab = await chrome.tabs.create({ url: 'about:blank', active: false, pinned: true });
+    await setTab(tab.id);
+    try { await chrome.tabs.update(tab.id, { autoDiscardable: false }); } catch { /* closed */ }
+  }
+  await chrome.tabs.update(tab.id, { url });
+}
+
+async function closeTab() {
+  const id = await tabId();
+  if (!id) return;
+  await setTab(0);
+  try { await chrome.tabs.remove(id); } catch { /* already closed */ }
+}
+
+let running = false;
+/** Ask the server for the next step when it is time (`force`: now). */
+export async function tick(force = false) {
+  if (running) return;
+  running = true;
+  try {
+    const st = await store.get(['auth', 'paused']);
+    if (!st.auth?.token || st.paused) return;
+    const s = await load();
+    const now = Date.now();
+    if (s.step) {
+      if (now - s.at < STEP_MS) return;
+      // The page never reported: failed, and a send is not tried again.
+      s.result = { step: s.step.step, handle: s.step.handle, term: s.step.term, outcome: 'failed', reason: 'The page did not answer' };
+      s.step = null;
+      await save(s);
+    }
+    if (!force && now < s.next_at) return;
+    let res;
+    try {
+      res = await api.call('/api/agent/outreach/next', s.result ? { result: s.result } : {});
+    } catch (err) {
+      s.next_at = now + (err?.status === 404 ? 30 : 1) * 60_000; // 404: a server without outreach
+      await save(s);
+      return;
+    }
+    s.result = null;
+    if (!res || !['search', 'vet', 'send'].includes(res.step)) {
+      s.next_at = now + Math.max(15_000, Number(res?.next_ms) || 60_000);
+      await save(s);
+      if (res?.enabled === false) await closeTab();
+      return;
+    }
+    Object.assign(s, { step: res, at: now, handed: false, next_at: 0 });
+    await save(s);
+    await openTab(await urlFor(res));
+  } catch (err) {
+    console.warn('[acx] outreach tick failed', err?.message || err);
+  } finally {
+    running = false;
+  }
+}
+
+async function handle(msg, sender) {
+  const own = await tabId();
+  const mine = Boolean(own && sender?.tab?.id === own && (sender.frameId ?? 0) === 0);
+  const fromExtension = !sender?.tab || String(sender?.url || '').startsWith(chrome.runtime.getURL(''));
+  switch (msg.op) {
+    case 'whoami':
+      return { outreach: mine };
+    case 'step': {
+      if (!mine) return { step: null };
+      const s = await load();
+      if (!s.step || s.handed || !rightPage(s.step, sender.url || sender.tab.url)) return { step: null };
+      s.handed = true; // once: a reload in the middle of a step never runs it again
+      await save(s);
+      return { step: s.step };
+    }
+    case 'done': {
+      if (!mine) return { ok: false };
+      const s = await load();
+      if (!s.step || !s.handed) return { ok: false };
+      const r = msg.result && typeof msg.result === 'object' ? msg.result : {};
+      s.result = { ...r, step: s.step.step, handle: s.step.handle, term: s.step.term };
+      s.step = null;
+      await save(s);
+      tick(true);
+      return { ok: true };
+    }
+    // The popup or a test: run now, and what it is doing.
+    case 'tick':
+      if (!fromExtension) return { ok: false };
+      await tick(true);
+      return { ok: true, tab: await tabId(), ...(await load()) };
+    default:
+      return { ok: false };
+  }
+}
+
+/** chrome.runtime.onMessage for type 'outreach' (wired in sw.js). */
+export function onMessage(msg, sender, respond) {
+  handle(msg, sender).then(respond, () => respond(null));
+  return true;
+}
+
+export function init() {
+  chrome.alarms.create(ALARM, { periodInMinutes: 1 });
+  chrome.alarms.onAlarm.addListener((a) => { if (a.name === ALARM) tick(); });
+  chrome.tabs.onRemoved.addListener((id) => { if (id === tabCache) setTab(0); });
+}

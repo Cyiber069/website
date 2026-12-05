@@ -174,6 +174,23 @@ export interface VisionSettings {
   video_daily_cap: number;
 }
 
+/** TikTok creator outreach: one first message per creator, never a follow up (src/tiktok/outreach.ts). */
+export interface OutreachSettings {
+  enabled: boolean;
+  paused: boolean;
+  /** auto: a vetted creator is messaged without asking. ask: the owner taps Approve first. */
+  mode: 'auto' | 'ask';
+  /** Messages a London day, 5 to 15. */
+  per_day: number;
+  /** Least minutes between two messages (plus up to 10 at random). */
+  gap_minutes: number;
+  min_followers: number;
+  max_followers: number;
+  terms: string[];
+  /** The first message. {name} is the creator's display name or handle. */
+  template: string;
+}
+
 export interface Settings {
   agent: { enabled: boolean };
   channels: Record<Channel, { mode: ChannelMode }>;
@@ -192,6 +209,8 @@ export interface Settings {
   sales: SalesSettings;
   /** Photos and videos described by Google AI Studio (src/vision). */
   vision: VisionSettings;
+  /** TikTok creator outreach (src/tiktok/outreach.ts). */
+  outreach: OutreachSettings;
 }
 
 // ---- Tone and brain --------------------------------------------------------------------------

@@ -1,0 +1,68 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Messages | TikTok (mock outreach chat)</title>
+<!-- /messages?u=<uid>: TikTok opens a chat with that person. A plain contenteditable stands in for Draft.js:
+     a paste puts the text in, and the Send button only exists while the box has text. Sent messages are kept
+     in localStorage, so a second visit shows the chat is no longer empty. -->
+<style>[contenteditable] { min-height: 20px; border: 1px solid #ccc; }</style>
+<div id="app"></div>
+<script>
+  const PEOPLE = { '6900000000000000001': { handle: 'jake.rides', nick: 'Jake Rides' } };
+  const KEY = 'mock_outreach_sent_v1';
+  const uid = new URLSearchParams(location.search).get('u') || '';
+  const who = PEOPLE[uid];
+  const load = () => JSON.parse(localStorage.getItem(KEY) || '[]');
+  const app = document.getElementById('app');
+  window.mockOutreach = { sent: load };
+  if (!who) app.textContent = 'Select a message';
+  else {
+    app.innerHTML = `<div data-e2e="dm-new-chatbox">
+      <header><p data-e2e="dm-new-chat-nickname"></p><p data-e2e="chat-uniqueid"></p></header>
+      <div data-e2e="dm-new-message-list" role="log"></div>
+      <div data-e2e="dm-new-chat-bottom"><div data-e2e="dm-new-input-editor"><div contenteditable="true" role="textbox"></div></div><span id="send-slot"></span></div>
+    </div>`;
+    app.querySelector('[data-e2e="dm-new-chat-nickname"]').textContent = who.nick;
+    app.querySelector('[data-e2e="chat-uniqueid"]').textContent = '@' + who.handle;
+    const list = app.querySelector('[role="log"]');
+    const editor = app.querySelector('[contenteditable]');
+    const slot = app.querySelector('#send-slot');
+    const draw = () => {
+      list.innerHTML = '';
+      const mine = load().filter((m) => m.uid === uid);
+      for (const m of mine) {
+        const item = document.createElement('div');
+        item.setAttribute('data-e2e', 'dm-new-chat-item');
+        item.innerHTML = '<div data-e2e="dm-new-message-text"></div>';
+        item.firstChild.textContent = m.text;
+        list.appendChild(item);
+      }
+      if (mine.length) {
+        const tip = document.createElement('div');
+        tip.setAttribute('data-e2e', 'dm-new-request-tip');
+        tip.textContent = 'You can start chatting once this user has accepted your message request.';
+        list.appendChild(tip);
+      }
+    };
+    const button = () => {
+      const has = editor.textContent.trim().length > 0;
+      if (has && !slot.firstChild) slot.innerHTML = '<div data-e2e="dm-new-send-btn" role="button">Send</div>';
+      if (!has) slot.innerHTML = '';
+    };
+    editor.addEventListener('paste', (e) => {
+      e.preventDefault();
+      editor.textContent += e.clipboardData.getData('text/plain');
+      button();
+    });
+    editor.addEventListener('input', button);
+    slot.addEventListener('click', () => {
+      const text = editor.textContent.trim();
+      if (!text) return;
+      localStorage.setItem(KEY, JSON.stringify([...load(), { uid, text, at: Date.now() }]));
+      editor.textContent = '';
+      button();
+      setTimeout(draw, 300);
+    });
+    // TikTok loads the chat's history a moment after the box appears.
+    setTimeout(draw, 200);
+  }
+</script>

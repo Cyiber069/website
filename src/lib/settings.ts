@@ -119,6 +119,18 @@ export const DEFAULT_SETTINGS: Settings = {
     model: 'gemini-3.8-flash',
     video_daily_cap: 20,
   },
+  // TikTok creator outreach (src/tiktok/outreach.ts). Off until the owner switches it on.
+  outreach: {
+    enabled: false,
+    paused: false,
+    mode: 'auto',
+    per_day: 5,
+    gap_minutes: 25,
+    min_followers: 1000,
+    max_followers: 200000,
+    terms: ['ebike', 'e bike uk', 'electric bike conversion', 'ebike conversion kit', 'surron'],
+    template: "Hey {name}, love your videos. I wanted to reach out about partnering up with you as an affiliate creator. It's super simple. We give you a custom discount code of £20 off for your followers and for every single kit sold through your code or bio link you earn 5% cash commission. All you have to do is drop what you would like your code to be, tag us in your bio and tag us in your clips. Let us know if you're down and I'll generate your custom code right now.",
+  },
   store: {
     name: 'ACX Ebikes',
     domain: 'acxebikes.com',

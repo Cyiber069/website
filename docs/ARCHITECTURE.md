@@ -440,6 +440,39 @@ Follow up (`salesTick(env)`, to be called from the every minute job): ONE short 
 
 Conversions: `recordOrder` (orders/create) and checkouts seen completed (webhook or daily pull) call `recordConversions`, which matches by E.164 phone or email, marks every matched chat `bought` with total and time, and writes one `sales_conversions` row per order (same chat within 6 hours counts once).
 
+### TikTok creator outreach (`src/routes/outreach.ts`, logic in `src/tiktok/outreach.ts`, `migrations/0021_tiktok_outreach.sql`)
+
+A third pinned TikTok tab finds people who post ebike videos and sends each one first message offering a sponsorship
+(settings `outreach.template`, `{name}` = display name or handle). One message per creator, ever, never a follow up. A reply
+is a normal TikTok inbox chat that the agent answers. Off by default (`outreach.enabled`).
+
+* Not a lane of the lane engine. `extension/lib/tiktok-outreach-lane.js` keeps the tab (id in `chrome.storage.session`
+  `outreach_tab`) and asks `POST /api/agent/outreach/next { result? }` (device) for one step at a time; `content/tiktok-outreach.js`
+  does it on a full page load and reports. Steps: `search { term }` (video search, a few slow scrolls, handles with video link
+  and caption), `vet { handle }` (profile `?lang=en`, `#__UNIVERSAL_DATA_FOR_REHYDRATION__` -> `webapp.user-detail`, and whether
+  the Message button exists), `send { handle, uid, nickname, text }` (`/messages?lang=en&u=<uid>`: right person in the header,
+  no message yet, nothing blocking, paste once, Send once, then `sent | pending_request | failed | skipped | not_sent`), or
+  `wait { next_ms, enabled, why }`. A step is handed to the page once; no report within 4 min counts as failed (never retried).
+  URLs and selectors: `outreach.*` of `extension/selectors/tiktok.json` plus its `chat`, `message`, `composer`, `state` keys.
+* Isolation: the inbox lane's `findTab` (sw.js) never takes or counts the outreach tab; `content/tiktok.js` asks `whoami` at start
+  and stays passive there; the outreach script only acts on a step the worker hands to its own tab. `test/e2e/outreach.e2e.mjs`.
+* Planner (`outreachNext`): off, paused, stopped or outside 10:00 to 20:00 UK -> wait. One step in flight at a time. 40 to 90 s
+  between pages. Then: send to the oldest `approved` creator when the day (`per_day`, 1 to 15, default 5, every attempt counts),
+  3 an hour and the gap (`gap_minutes` + up to 10 at random) allow; else vet the oldest `found` when fewer than 10 wait
+  vetted; else search the next term (every 20 min at most) when fewer than 20 are `found`. Right before a send it checks again
+  that there is no TikTok conversation for that handle or uid and no earlier message; the row is claimed (`sending`) in one statement.
+* Vetting: `statusCode` 0, followers within `min_followers`..`max_followers`, at least 5 videos, not private, not `ttSeller` or
+  `isOrganization`, Message button present. `auto` approves at once, `ask` leaves it `vetted` for the owner.
+* Stop rules (state row `state:outreach`): a captcha, a login wall, any warning text (`outreach.text.warning`), two failed sends
+  in a row, or no Message button on 3 creators in a row ("This TikTok account cannot send messages to people") stop everything
+  until Resume. Logged (`outreach_stopped`) and told to the owner once (`alertOwner`, kind `channel`).
+* Table `tt_creators` keyed by handle, unique uid; status `found | vetted | approved | sending | sent | pending_request | skipped |
+  failed | replied`. `replied` is set when the owner list is read (a TikTok chat with that handle has an inbound message).
+* Owner: `GET /api/outreach` -> `{ settings, stopped_reason, stopped_at, today: { found, vetted, sent, replied }, creators }` (newest 100),
+  `PUT /api/outreach/settings`, `POST /api/outreach/pause`, `POST /api/outreach/resume` (clears a stop),
+  `POST /api/outreach/creators { handle }` (409 when known), `POST /api/outreach/creators/:handle/approve | skip`.
+  Screen `public/js/screens/outreach.js`. Test mode: `POST /api/test/outreach-clock { now }` sets the planner's clock.
+
 ### Connections and push (`owner`, `src/routes/connections.ts`)
 
 * `GET /api/connections` -> `{ brain: { provider, model, mix, model_chosen, effort, claude_key: { saved, hint }, workers_ai: { available, model, speech_model, allowance: { used, limit, left, pct, out, out_at, resets_at, estimate, window_from_utc, window_now }, claude_down: { at, last_at, code, covered } | null }, models: [{ id, label, note }], split: [{ ai: claude | cloudflare | google, name, does }] }, shopify: { mode, domain, myshopify_domain, api: { saved, hint }, webhook: { url, secret_saved, last_received_at } }, push: { public_key, subscriptions }, alerts }`.

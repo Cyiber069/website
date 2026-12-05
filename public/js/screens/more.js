@@ -6,6 +6,7 @@ const LINKS = [
   ['voice', 'i-voice', 'Voice', 'How it writes, and a place to try it out.'],
   ['sales', 'i-shop', 'Sales', 'Chats that turned into orders, hot leads and follow ups.'],
   ['discounts', 'i-tag', 'Discount codes', 'Codes for creators and sponsors, sent in their chat.'],
+  ['outreach', 'i-send', 'Creator outreach', 'Finds ebike creators on TikTok and offers them a code.'],
   ['connections', 'i-plug', 'Connections', 'Laptop, AI brain, Shopify, notifications, password.'],
   ['health', 'i-health', 'Health', 'Is everything working, and what went wrong if not.'],
 ];
