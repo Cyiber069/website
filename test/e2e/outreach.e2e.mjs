@@ -131,9 +131,13 @@ async function main() {
     return st;
   };
   const creator = async (h) => (await sql('SELECT * FROM tt_creators WHERE handle = ?', [h]))[0];
+  // The outreach tab rests on a blank page between steps, so what the mock chat stored is read from another page of the site.
   const chatSent = async () => {
-    const tabs = context.pages().filter((p) => p.url().includes('/messages') && p.url().includes('u='));
-    return tabs.length ? tabs[0].evaluate(() => window.mockOutreach.sent()) : null;
+    const p = await context.newPage();
+    await p.goto('https://www.tiktok.com/mock-store');
+    const sent = await p.evaluate(() => JSON.parse(localStorage.getItem('mock_outreach_sent_v1') || '[]'));
+    await p.close();
+    return sent;
   };
   const until = async (label, fn, { timeout = 120_000, tick = outreachTick } = {}) => {
     const end = Date.now() + timeout;
@@ -161,7 +165,11 @@ async function main() {
   assert.ok(outTab, 'the outreach tab is known');
   pass(`search -> vet -> send: one message to @jake.rides (${hits.search} search, ${hits.profile} profile, ${hits.chat} chat page)`);
 
-  // The outreach tab sits on /messages now. The inbox lane must not take it or count it.
+  // Between steps the tab rests on a blank page. Put it back on the chat, as in the middle of a send:
+  // the inbox lane must not take it or count it.
+  assert.ok(context.pages().every((p) => !p.url().includes('u=')), 'the outreach tab is parked off TikTok between steps');
+  await popup.evaluate(([id, url]) => chrome.tabs.update(id, { url }), [outTab, `https://www.tiktok.com/messages?lang=en&u=${JAKE_UID}`]);
+  await sleep(1500);
   await msg({ type: 'tick' });
   await sleep(1500);
   await msg({ type: 'tick' });
@@ -182,7 +190,7 @@ async function main() {
   assert.equal((await creator('jake.rides')).reason, 'There is already a chat with them');
   typed = await chatSent();
   assert.equal(typed.length, 1, 'still exactly one message');
-  assert.equal(hits.chat, 2);
+  assert.equal(hits.chat, 3); // the send, the visit above, and this refused one
   pass('handed out a second time: the page saw the earlier message and typed nothing');
 
   // ---- the inbox lane in its own tab ----------------------------------------------------------------------------
