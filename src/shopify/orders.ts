@@ -16,13 +16,14 @@ export const orderNumberIn = (text: string): string | null =>
   /(?:\border\s*(?:number|num|no\.?|id)?\s*(?:is\s*)?[:#]?\s*|#)(\d{4,6})\b/i.exec(text)?.[1] ?? null;
 
 /** Does the customer's latest message ask about an order they already placed? */
-const ASKS = /\b(where(?:'?s| is| are)? (?:my|the) (?:order|kit|bundle|parcel|package|battery|delivery)|track(?:ing)?(?: number| info| link)?\b|has (?:my|it) (?:been )?(?:shipped|dispatched|sent|posted)|(?:shipped|dispatched|sent|posted) (?:it|my order|yet)|when (?:will|is) (?:my|it|the) .{0,30}(?:arrive|come|deliver|ship|here)|order (?:status|update)|not (?:arrived|received|come)|still (?:waiting|not here|hasn'?t)|any (?:update|news) on (?:my|the) order|i (?:ordered|bought|paid)\b)/i;
+const ASKS = /\b(where(?:'?s| is| are)? (?:my|the) (?:order|kit|bundle|parcel|package|battery|delivery)|track(?:ing)?(?: number| info| link)?\b|has (?:my|it) (?:been )?(?:shipped|dispatched|sent|posted)|(?:shipped|dispatched|sent|posted) (?:it|my order|yet)|when (?:will|is) (?:my|it|the) .{0,30}(?:arrive|come|deliver|ship|here)|order (?:status|update)|not (?:arrived|received|come)|still (?:waiting|not here|hasn'?t)|any (?:update|news) on (?:my|the) order|(?:ship|send|deliver|get) (?:it |this |my order )?(?:any )?(?:faster|quicker|sooner)|speed (?:it|this|my order) up|i (?:ordered|bought|paid)\b)/i;
 export const asksAboutOrder = (text: string): boolean => ASKS.test(text.replace(/[’‘]/g, "'"));
 
 interface OrderNode {
   name: string; createdAt: string; cancelledAt: string | null; email: string | null; phone: string | null;
   displayFulfillmentStatus: string;
   shippingAddress?: { countryCodeV2: string | null } | null;
+  shippingLine?: { title: string | null } | null;
   lineItems: { nodes: { title: string; variantTitle: string | null }[] };
   fulfillments: { createdAt: string; displayStatus: string | null; trackingInfo: { number: string | null; url: string | null; company: string | null }[] }[];
 }
@@ -30,6 +31,7 @@ interface OrderNode {
 const QUERY = `query($q: String!) { orders(first: 3, sortKey: CREATED_AT, reverse: true, query: $q) { nodes {
   name createdAt cancelledAt email phone displayFulfillmentStatus
   shippingAddress { countryCodeV2 }
+  shippingLine { title }
   lineItems(first: 5) { nodes { title variantTitle } }
   fulfillments(first: 5) { createdAt displayStatus trackingInfo(first: 3) { number url company } }
 } } }`;
@@ -54,7 +56,9 @@ export function describeOrder(o: OrderNode, now: number): string {
   const placed = Date.parse(o.createdAt);
   const items = o.lineItems.nodes.map((l) => `${l.title}${l.variantTitle ? ` (${l.variantTitle})` : ''}`).join(', ');
   const country = o.shippingAddress?.countryCodeV2 ?? null;
-  const head = `Order ${o.name}, placed ${o.createdAt.slice(0, 10)}${country ? `, shipping to ${country}` : ''}: ${items}.`;
+  // Express: paid at checkout or added as the £60 upgrade product. The owner's rule on offering the upgrade reads this.
+  const express = /express/i.test(o.shippingLine?.title ?? '') || o.lineItems.nodes.some((l) => /express/i.test(l.title));
+  const head = `Order ${o.name}, placed ${o.createdAt.slice(0, 10)}${country ? `, shipping to ${country}` : ''}: ${items}. ${express ? 'This order is already on express shipping: never offer the express upgrade.' : 'This order is on standard shipping, not express.'}`;
   if (o.cancelledAt) return `${head} Shopify shows it as cancelled. Hand this to the team (category order_status).`;
   const tracked = o.fulfillments.flatMap((f) => f.trackingInfo.map((t) => ({ ...t, status: f.displayStatus, at: Date.parse(f.createdAt) }))).filter((t) => t.number);
   if (tracked.length) {

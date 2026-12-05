@@ -17,6 +17,14 @@ describe('order questions', () => {
       expect(asksAboutOrder(t)).toBe(false);
   });
 
+  it('tells the brain whether the order is already on express shipping', () => {
+    const now = Date.parse('2026-11-17T10:00:00Z');
+    expect(describeOrder(order(), now)).toContain('on standard shipping, not express');
+    expect(describeOrder(order({ shippingLine: { title: 'Express (1 to 2 weeks)' } }), now)).toContain('already on express shipping');
+    expect(describeOrder(order({ lineItems: { nodes: [{ title: 'ACX 2000w bundle', variantTitle: '29 / Sw900 / 20ah' }, { title: 'Express shipping upgrade', variantTitle: null }] } }), now)).toContain('already on express shipping');
+    for (const t of ['can you ship it faster', 'can you send it any quicker', 'speed it up please']) expect(asksAboutOrder(t)).toBe(true);
+  });
+
   it('knows which orders are UK stock', () => {
     expect(ukStock(order())).toBe(true);
     expect(ukStock(order({ lineItems: { nodes: [{ title: 'ACX 2000w bundle', variantTitle: '26 / Sw900 / 20ah' }] } }))).toBe(false);

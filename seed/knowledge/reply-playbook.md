@@ -1,6 +1,6 @@
 # ACX Ebikes Customer Service Reply Templates
 
-Use these as the pattern for every reply. Swap anything in [square brackets] for the real detail. Prices are current UK prices on acxebikes.com. If the price on the site is different, the site wins.
+Use these as the pattern for every reply. Swap anything in [square brackets] for the real detail. Prices are current UK prices on acxebikes.com. If the price on the site is different, the site wins. The owner rules win over this sheet.
 
 ## How every reply should look
 
@@ -13,7 +13,7 @@ Use these as the pattern for every reply. Swap anything in [square brackets] for
 7. Never use dashes. Use commas and full stops.
 8. Sign off "ACX Ebikes" only on long or formal messages. Never a personal name.
 9. Speeds are always "around" and "depends on your weight, battery and hills".
-10. Never guess. If it's not in here, say "Let me check that with the warehouse so I give you the right answer" and send it to Adrian.
+10. Never guess. If one detail is not in here, give what you do know, say plainly you don't have that exact detail on here, and end with a useful next step. Only the things in section 11 go to the team.
 
 ## Quick price and link sheet
 
@@ -35,11 +35,11 @@ Use these as the pattern for every reply. Swap anything in [square brackets] for
 | 5000W bundle | £819 | acxebikes.com/products/acx-5000w-bundle |
 | Batteries 48V, 52V, 60V, 72V | £350 to £420 | acxebikes.com/products/acx-72v-battery (swap 72v for the voltage) |
 | Torque arm set | £25 | acxebikes.com/products/acx-torque-arm-set |
-| Battery bag | £45 | acxebikes.com/products/battery-bag |
+| Battery bag (only for buying a bag on its own) | £45 | acxebikes.com/products/battery-bag |
 
 Never link the £520 "ACX 1500w kit" listing. The real 1500W kit is the £270 one.
 
-Kit = no battery. Bundle = kit plus battery and charger.
+Kit = no battery. Bundle = kit plus battery, charger and a frame bag for the battery.
 
 ## Speed sheet
 
@@ -92,7 +92,7 @@ Customers outside the UK usually think in km/h: give km/h first for them, with m
 > With that budget you can get a full bundle (kit, battery and charger) ready to ride. The 500W and 750W bundles start from £439 and the 1000W from £449. If you already have a battery, the 2000W kit is £290. Checkout shows the exact price in your currency.
 
 **Q: Kit or bundle, what's the difference?**
-> The kit is the motor wheel, controller, screen, throttle, pedal sensor, brake levers, torque arms and wiring, with no battery. The bundle is the same plus the battery and charger. If you don't already have a battery, the bundle usually works out cheaper than buying them separately.
+> The kit is the motor wheel, controller, screen, throttle, pedal sensor, brake levers, torque arms and wiring, with no battery. The bundle is the same plus the battery, charger and a frame bag for the battery. If you don't already have a battery, the bundle usually works out cheaper than buying them separately.
 
 # 2. Speed
 
@@ -121,14 +121,14 @@ Customers outside the UK usually think in km/h: give km/h first for them, with m
 - Known fits: Trek Marlin, Giant Talon, Carrera Vengeance, Hellcat and Vulcan, Norco Storm, Boardman MHT, Voodoo Bizango, GT Avalanche, Specialized Rockhopper.
 
 **Q: Will it fit a [Trek Marlin / Carrera Vulcan / Rockhopper]?**
-> Yes, the [bike] is an aluminium hardtail with a 135mm quick release back end, so the [X]W fits straight in. Pick the wheel size printed on your tyre. For the battery, what frame size is it? On small or medium go 20Ah or 25Ah, on large or XL the 30Ah fits.
+> Yes, the [bike] is an aluminium hardtail with a 135mm quick release back end, so the [X]W fits straight in. Pick the wheel size printed on your tyre. For the battery, what frame size is it in inches? A 14.5 to 16 inch frame takes the 20Ah, 17 to 18 inch the 25Ah, and 19 inch and up the 30Ah.
 
 **Q: Will it fit a Scott Scale?**
 > It depends on the model. Many Scales are carbon or have a thick thru axle at the back, and those don't fit. Older aluminium ones with a quick release back wheel are fine. Can you send me a pic of the back wheel and tell me if the frame is carbon or aluminium?
 
 **Q: (customer sends a photo) Does it look like it will fit?**
 > Yes, that's a [hardtail with a quick release back wheel and disc brakes], so the [X]W will fit 👍 Pick [wheel size] at checkout. For the battery I'd go [20Ah / 25Ah / 30Ah] on that frame size.
-> (If anything on the photo is unclear or doesn't match the rules, send it to Adrian.)
+> (If the photo is unclear, ask for a clearer side on pic and a close up of the back wheel. If the bike doesn't match the rules, say the no kindly and say what does fit.)
 
 **Q: Will it fit my 700C bike with rim brakes?**
 > 700C is the same rim size as 29 inch, so we can build it for you as a made to order wheel, which takes about 2 weeks. As you're on rim brakes, we'll confirm the rim works with your brakes before you pay.
@@ -146,17 +146,17 @@ Customers outside the UK usually think in km/h: give km/h first for them, with m
 
 **Q: Which battery size should I get / will it fit my frame?**
 > It depends on your frame size:
-> 20Ah: small and medium frames
-> 25Ah: most medium and large hardtails, best for most people
-> 30Ah: XL or stealth frames only (about 44.5cm long)
-> What size is your frame? Or send a side on pic and I'll tell you.
+> 20Ah: small frames, 14.5 to 16 inch
+> 25Ah: medium frames, 17 to 18 inch
+> 30Ah: 19 inch and up, or stealth frames
+> What size is your frame in inches? It's usually printed on the seat tube. Or send a side on pic and I'll tell you.
 
 **Q: Will a 72V battery fit my frame?**
-> The 72V pack is about 44.5cm long, 26.5cm tall and 9cm wide. On a medium frame go 20Ah or 25Ah. The 30Ah only fits large or XL frames. Measure the inside of your front triangle or send me a pic and I'll confirm.
+> The 72V pack is about 44.5cm long, 26.5cm tall and 9cm wide. On a 14.5 to 16 inch frame go 20Ah, on 17 to 18 inch the 25Ah (the 20Ah if the triangle is tight), and the 30Ah needs 19 inch and up or a stealth frame. Measure the inside of your front triangle or send me a pic and I'll confirm.
 
 **Q: What BMS / amps does the battery have?**
-> The 72V 30Ah has a 60A continuous BMS, plenty for the 3000W, which pulls around 42A.
-> (For any other battery or controller amp rating: "Let me check that with the warehouse so I give you the right number", then send to Adrian.)
+> The 72V 30Ah and the 52V 30Ah both have a 60A continuous BMS (120A peak), plenty for the 3000W, which pulls around 42A.
+> (For any other battery or controller amp rating: say you don't have that exact number on here so you won't guess it. The 2000W controller is 45A.)
 
 **Q: What's the range?**
 > Roughly, depending on weight, speed and hills:
@@ -166,15 +166,15 @@ Customers outside the UK usually think in km/h: give km/h first for them, with m
 > 72V 30Ah: around 108 / 62 / 39 miles
 
 **Q: Can I use my own battery?**
-> Yes, as long as it's the right voltage for the kit and the BMS can handle it (50A or more for the 3000W). It also needs a connector that matches our controller, otherwise you'll need to change the plug. If you're not sure, send me the battery details and I'll check.
+> Yes, as long as it's the right voltage for the kit and the BMS can handle it (50A or more for the 3000W). It also needs a connector that matches our controller, otherwise you'll need to change the plug. If you're not sure, send me the battery details and I'll tell you.
 
 **Q: I'll buy the battery separately**
-> No problem. Just so you know, the kit and our battery bought separately cost more than the bundle (for example the 1500W kit and 52V battery is £620, the bundle is £589). If you want one of ours, tell me before we post and we'll ship them together.
+> No problem. Just so you know, the kit and our battery bought separately cost more than the bundle (for example the 1500W kit and 52V battery is £620, the bundle is £589), and the bundle has a frame bag in the box too.
 
 # 5. What's in the box
 
 **Q: What comes with it?**
-> Bundle: motor wheel, battery and charger, controller, LCD screen (SW900 or UKC1), throttle, pedal assist sensor, brake levers with motor cut off, torque arm set and all the wiring.
+> Bundle: motor wheel, battery and charger, a frame bag for the battery, controller, LCD screen (SW900 or UKC1), throttle, pedal assist sensor, brake levers with motor cut off, torque arm set and all the wiring.
 > Kit: the same without the battery and charger.
 
 **Q: Does it come with torque arms? / One for each side?**
@@ -190,71 +190,72 @@ Customers outside the UK usually think in km/h: give km/h first for them, with m
 > That black box on the frame is the controller itself. It comes with every kit and bundle. We don't sell controllers or cable boxes on their own, and the cables are just tidied with zip ties.
 
 **Q: Do you have black controllers?**
-> The controller colour can vary by kit. Which kit are you looking at? I'll check with the warehouse and come back to you.
+> The controller colour can vary by kit and I don't have the colour for each one on here, so I can't promise a black one. Which kit are you looking at?
 
 # 6. Delivery
 
 **Q: How long will it take?**
 > UK delivery is free.
 > 2000W and 3000W in 27.5 or 29 inch: UK stock, 3 to 5 days.
-> Everything else (26 inch, 250W to 1000W, 1500W in 26 inch, 5000W): from our factory, about 2 to 3 weeks.
+> Everything else (anything in 26 inch, the 250W to 1500W, the 5000W): from our factory, about 2 to 3 weeks.
 > We don't ship at weekends.
 
 **Q: Do you ship to [country]?**
 > Yes. EU: free express, 2 to 4 weeks. Ireland: £15 standard (2 to 3 weeks) or £80 express (1 to 2 weeks). USA: 2000W and 3000W free from our US warehouse in 2 to 3 days. Switzerland £120, Canada £100, Australia £15 air (3 to 5 days). Rest of world: £80 express or free standard.
+> (We don't ship to Portugal, Czechia, Hungary, Bulgaria, Latvia, Malta or South Africa at the moment. Outside the UK the customer's country may charge import duties, and those are not in our prices.)
 
 **Q: Does the battery come in the same parcel?**
 > Bundles ship in more than one parcel, so the battery and kit may arrive separately. You'll get tracking for each.
 
 **Q: How long for accessories / my battery bag?**
-> Accessories ship separately from the kit. [If shipped: "It's on the way, here's your tracking: [number]". If not: "Let me check where it's at and come back to you", then send to Adrian.]
+> Accessories ship separately from the kit.
+> (Then follow the Order lookup rule in the owner rules: give the tracking when the note has it.)
 
 # 7. My order
 
 **Q: Where's my order? / Any tracking?**
-> Can you send me your order number or the email you used at checkout? I'll check it straight away 👍
-> (Once found: "Your [product] left us on [date] with [courier], tracking [number], it should be with you [date].")
+> Can you send me your order number or the email you used at checkout? I'll look it up straight away 👍
+> (Once found, follow the Order lookup note: the status, the tracking number, the courier and the link. Never give an arrival date.)
 
 **Q: I can't find my order number**
-> No stress. Send me the email you ordered with, or a screenshot of the payment on your bank app showing the date and amount, and I'll find it.
+> No stress. Send me the email or the phone number you used at checkout and I'll find it.
 
 **Q: My order hasn't arrived / it's been weeks**
-> Really sorry about the wait. Send me your order number and I'll find out exactly where it is and come back to you today.
-> (Then send to Adrian as ORDER PROBLEM. Never promise a date you haven't checked.)
+> Really sorry about the wait. Send me your order number or the email you used at checkout and I'll look at exactly where it is.
+> (Then follow the Order lookup rule in the owner rules. Past the usual delivery time it goes to the team. Never promise a date.)
 
 # 8. Discounts
 
 **Q: Can I get a discount / discount code?**
-> Our prices are already on sale right now, so what you see on the site is the best price.
-> (Do not bring up sponsor codes here: this customer asked for a discount for themselves. Never create or promise a code. If they push, send to Adrian as DISCOUNT.)
+> Our prices are already on sale right now, and the code ACX27 takes an extra £30 off kits, bundles and batteries at checkout.
+> (Do not bring up sponsor codes here: this customer asked for a discount for themselves. ACX27 is the only code. If they push, stay friendly and firm with the same answer. Never hand it to the team.)
 
 **Q: I want to be a sponsored rider / creator code**
 > Yes, we do offer a sponsorship! We make you a custom discount code of your choice: you tell us what you want the code to be, and it gives £20 off all kits, bundles and batteries only. Every time someone buys with your code, you get 5% commission. Make sure to put it in your bio, tag us in your bio and tag us in all the videos you post. What would you like your code to be? 🔥
 > (Answer this straight away, never pass it to the team. Only someone who asks about a sponsorship or their own code gets this.)
 
-# 9. Refunds, cancellations, complaints (always send to Adrian)
+# 9. Refunds, returns, cancellations, complaints (always hand to the team)
 
 **Q: I want a refund / cancel my order / I'll go to my bank**
 > I'm really sorry about this. I'm passing it straight to the team so they can sort it properly, and we'll come back to you as soon as possible.
-> (Send to Adrian as URGENT REFUND / CANCEL. Never agree to a refund, never refuse one, never mention timescales.)
+> (Hand to the team. Never agree to a refund, never refuse one, never mention timescales. A request to honour an old price goes the same way.)
 
 **Q: Angry customer / formal complaint**
 > I'm really sorry, you shouldn't have had this experience. I've passed this to the owner and you'll hear back as soon as possible.
-> (Send to Adrian as URGENT ANGRY.)
+> (Hand to the team.)
 
 **Q: Item is faulty / wrong item / damaged**
 > Sorry about that. Can you send me a photo or short video of the problem and your order number? I'll get it sorted with the team.
-> (Send to Adrian. Never give out a return address.)
+> (Hand to the team. Never give out a return address.)
 
 **Q: Can I return it? (change of mind)**
-> Our returns policy is 14 days from delivery for items that are unused and unfitted, in the original packaging with all parts, and return postage is paid by you. I'll pass this to the team so they can look at your order and come back to you.
-> (Never say yes to a return yourself: the team decides.)
-> (Send to Adrian. Never give a return address yourself.)
+> Our returns policy is 14 days from delivery for items that are unused and unfitted, in the original packaging with all parts. I'll pass this to the team so they can look at your order and come back to you.
+> (Hand to the team. Never say yes to a return yourself, never say who pays the postage or name a deduction, and never give a return address.)
 
 # 10. Other common questions
 
 **Q: Do you sell spare parts?**
-> We sell the UKC1 screen (£60), Surron style throttle (£40), torque arm set (£25), battery bag (£45), key ignition (£25) and all our batteries. Controllers and motor wheels only come in kits. For anything else, send me a pic of the part and I'll check.
+> We sell the UKC1 screen (£60), Surron style throttle (£40), torque arm set (£25), battery bag (£45), key ignition (£25) and all our batteries. Controllers and motor wheels only come in kits. For anything else, send me a pic of the part and I'll tell you if we have it.
 
 **Q: Can I just buy the motor?**
 > We don't sell the motor on its own. The kit is the cheapest way to get it (the 3000W kit is from £380), and you get the matched controller, screen and wiring too.
@@ -263,13 +264,14 @@ Customers outside the UK usually think in km/h: give km/h first for them, with m
 > It's fine in normal rain. Don't ride through deep water, don't jet wash the motor, controller or battery, and store and charge it indoors.
 
 **Q: How much does it weigh?**
-> Let me check the exact weight with the warehouse so I give you the right number.
+> I don't have the exact weight on here, so I won't guess it. Tell me which kit and battery you're looking at and I can help with fit, speed and range.
 
 **Q: Any tips for wheelies?**
 > Practise somewhere open with a helmet on. Use a low assist level, give a short smooth burst of throttle as you pull back, and keep a finger on the back brake to bring it down. Start on 1000W to 2000W, the 3000W and 5000W come up fast.
 
 **Q: Is it legal? / Is it legal for kids?**
-> We can't give legal advice, as the rules depend on your country and where you ride, so please check your local rules. Our kits are built for adult riders.
+> For anything above 250W it depends on the laws in your country, and we can't give legal advice, so please check your local rules. If you need road legal, our 250W Road Legal Bundle is the one: acxebikes.com/products/acx-250w-road-legal-bundle
+> Our kits are built for adult riders.
 
 **Q: Are you a real company? / Is this legit?**
 > Yes 👍 we're ACX Ebikes, a UK conversion kit brand. You can see our riders on our TikTok, and every order comes with tracking.
@@ -280,10 +282,12 @@ Customers outside the UK usually think in km/h: give km/h first for them, with m
 **Q: Hi, I have a question about the [X]W bundle (nothing else)**
 > Hey, thanks for messaging ACX 👋 what would you like to know about the [X]W? If it's about fitting, send me a pic of your bike and the back wheel and I'll tell you straight away.
 
-# 11. When to stop and send to Adrian
+# 11. When to stop and hand to the team
 
-Send to Adrian, with a short holding reply, whenever the customer mentions:
-refund, cancel, chargeback, bank, legal, trading standards, angry or swearing, order missing or very late, faulty or damaged item, return address, discount or price match, wholesale, anything about money, or any fact not in this sheet.
+Hand to the team, with a short holding reply, only when the customer mentions:
+a refund, a return, an old price they want honoured, a cancellation or a change to an order, a chargeback or their bank, a legal threat or trading standards, a complaint (angry or swearing), an order that is missing, wrong, damaged or very late, a fault, a safety problem, a return address, a wholesale or bulk order, wanting us to sell their product, or asking for a person.
+
+Everything else you answer yourself.
 
 Holding reply:
 > Thanks for letting me know. I'm passing this to the team now so it's sorted properly, and I'll come back to you as soon as I have an update.
