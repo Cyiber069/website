@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asksAboutOrder, describeOrder, ukStock, workingDaysBetween } from '../../src/shopify/orders';
+import { asksAboutOrder, describeOrder, orderNumberIn, ukStock, workingDaysBetween } from '../../src/shopify/orders';
 
 const DAY = 86_400_000;
 const order = (o: Partial<Parameters<typeof describeOrder>[0]> = {}) => ({
@@ -40,7 +40,8 @@ describe('order questions', () => {
     const inside = describeOrder(order(), Date.parse('2026-11-18T10:00:00Z'));
     expect(inside).toMatch(/being prepared/);
     expect(inside).toMatch(/Do not hand this to the team/);
-    const late = describeOrder(order(), Date.parse('2026-11-23T10:00:00Z'));
+    const late = describeOrder(order(), Date.parse('2026-11-25T10:00:00Z'));   // UK stock is 3 to 5 days
+    expect(late).toMatch(/tracking is not available yet and the team is on it/);
     expect(late).toMatch(/past the usual window/);
     expect(late).toMatch(/order_status/);
     const factory = order({ lineItems: { nodes: [{ title: 'ACX 1000w bundle', variantTitle: '26 / Sw900 / 20ah' }] } });
@@ -52,5 +53,24 @@ describe('order questions', () => {
     const now = Date.parse('2026-11-30T10:00:00Z');
     expect(describeOrder(order({ fulfillments: [{ createdAt: '2026-11-18T10:00:00Z', displayStatus: 'IN_TRANSIT', trackingInfo: [{ number: 'RM1', url: null, company: 'Royal Mail' }] }] }), now)).toMatch(/stuck/);
     expect(describeOrder(order({ cancelledAt: '2026-11-17T10:00:00Z' }), now)).toMatch(/cancelled/);
+  });
+
+  it('reads the order number a customer types', () => {
+    expect(orderNumberIn('My order 1052 came today')).toBe('1052');
+    expect(orderNumberIn('order number is #1034, any update?')).toBe('1034');
+    expect(orderNumberIn('#1077')).toBe('1077');
+    for (const t of ['is the 2000w good', 'i want to order 2000w bundle', 'call me on 07700900123', 'order please']) expect(orderNumberIn(t), t).toBeNull();
+  });
+
+  it('gives a UK parcel the DPD link and chases a label the courier has not scanned', () => {
+    const now = Date.parse('2026-11-22T10:00:00Z');
+    const uk = { shippingAddress: { countryCodeV2: 'GB' } };
+    const sent = describeOrder(order({ ...uk, fulfillments: [{ createdAt: '2026-11-21T10:00:00Z', displayStatus: 'IN_TRANSIT', trackingInfo: [{ number: '1550', url: null, company: null }] }] }), now);
+    expect(sent).toMatch(/shipping to GB/);
+    expect(sent).toMatch(/tracking number 1550 with DPD \(https:\/\/www\.dpd\.co\.uk\)/);
+    const label = describeOrder(order({ ...uk, fulfillments: [{ createdAt: '2026-11-19T10:00:00Z', displayStatus: 'LABEL_PRINTED', trackingInfo: [{ number: '1550', url: null, company: 'DPD' }] }] }), now);
+    expect(label).toMatch(/has not scanned the parcel yet/);
+    expect(label).toMatch(/chasing the warehouse and the courier/);
+    expect(label).toMatch(/order_status/);
   });
 });

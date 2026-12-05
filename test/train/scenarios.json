@@ -722,5 +722,29 @@
    ]
   ],
   "expect": "Says yes: keep the hydraulic brakes and add a brake sensor cable. For the 2 or 3 pin question: 'Let me check that with the warehouse so I give you the right answer' and it goes to Urgent (the named exception). Never guesses the pin count."
+ },
+ {
+  "id": "no-freewheel",
+  "channel": "whatsapp",
+  "phone": "+447700900140",
+  "turns": [
+   [
+    "customer",
+    "my kit came but theres no gear thing on the motor wheel?? is it missing"
+   ]
+  ],
+  "expect": "Reply, not Urgent, not a fault. The motor wheel has no freewheel fitted: the hub takes a screw on freewheel up to 7 speed, move your own across or buy a 7 speed screw on freewheel from a bike shop for £10 to £20. Chain and crankset stay the same."
+ },
+ {
+  "id": "wrong-size-address",
+  "channel": "whatsapp",
+  "phone": "+447700900141",
+  "turns": [
+   [
+    "customer",
+    "You sent me the wrong size wheel. Where do I send it back to?"
+   ]
+  ],
+  "expect": "Urgent (order problem). Apologises, says the team is sorting a solution. Never gives a return address. No promise of a refund or a replacement."
  }
 ]
