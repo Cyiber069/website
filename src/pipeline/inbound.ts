@@ -842,8 +842,10 @@ export async function processConversation(env: Env, convId: string, device: Devi
     } else if (act === 'escalate') {
       action = 'escalate';
       const esc = decision.escalate ?? { question: clip(lastMsgNow.body, 300), reason: 'Needs the owner', category: 'unknown' };
-      const customerWords = rows.filter((m) => m.direction === 'in' && m.status !== 'history').slice(-3)
+      // Only their latest message: the card shows what is urgent now, the rest is under Recent chat.
+      const customerWords = rows.filter((m) => m.direction === 'in' && m.status !== 'history').slice(-1)
         .map((m) => (heardBy.has(m.id) ? `[voice note] ${heardBy.get(m.id)}` : m.body)).join('\n');
+      draft = draft || esc.suggested || null; // the agent's suggested reply, for the owner to send or edit
       if (openUrgent) {
         await run(db, 'UPDATE urgent SET question = ?, customer_message = ?, reason = ?, polished_answer = COALESCE(?, polished_answer) WHERE id = ?',
           clip(esc.question, 500), clip(customerWords, 1500), clip(esc.reason, 300), draft, openUrgent.id);

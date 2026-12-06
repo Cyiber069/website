@@ -104,6 +104,7 @@ export default {
         const messages = chat.filter((m) => !m.error).map((m) => ({ from: m.from, text: m.from === 'agent' && m.customer_reply ? `${m.text}\n\nReply to copy: ${m.customer_reply}` : m.text }));
         const res = await post('/api/ask', { messages, images });
         chat.push({ from: 'agent', text: res.reply || '', customer_reply: res.customer_reply || '' });
+        if (res.learned) toast('Saved to Knowledge.');
         if (res.made?.ok) toast(`Code ${res.made.code} is live in Shopify.`);
       } catch (err) {
         if (err.name === 'AuthError') return;

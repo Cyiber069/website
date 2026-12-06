@@ -65,3 +65,14 @@ Merge A and B when both report, run all checks, push, send extension 0.4.0 zip. 
 * TikTok comments left the menu. The TikTok card on Live now says "TikTok messages" and has a "TikTok comments" line that opens `#/comments`. Overview field `tt_comments`.
 * Order lookup also matches the phone in the delivery address.
 * Not checked: the chat with a real AI key, voice typing on the owner's laptop, real video files.
+
+## Second batch of 6 Dec (done)
+* Ask the agent saves facts ("learn this", or any shop fact the owner types) to Knowledge with `addLearnedFact`, only with figures the owner typed. "make X a discount code" with no amount uses the standard £20 off kits, bundles and batteries.
+* Urgent card: headline is the one urgent thing (`question`), then Why, then only the customer's latest message, then "Suggested reply" (`escalate.suggested`, new field in the brain's JSON). The edit button typed into the hidden note box before: fixed.
+* Polish makes a blunt owner answer kind ("tell them we dont give free kits").
+* Order notes: label not scanned and stuck tracking now give the tracking number and stay with the agent, unless the customer already has it and chases again.
+* Recovery: send hour editable on the Recovery screen. WhatsApp first. Email (Gmail new email) only for a checkout with no usable phone, or when WhatsApp says the number is not on WhatsApp. Never both.
+* `src/shopify/shipped.ts`: every 30 minutes, orders that got a tracking number get "your order has shipped" on WhatsApp, else Gmail. First run only marks the start. Not tried against real Shopify.
+* Weekly report: `#/report`, `GET /api/reports/weekly?week=`, finished weeks kept in settings state `weekly:<monday>`.
+* Knowledge v21 and playbook v12: Ireland, Albania and others, Shop Pay 4 / Klarna 3 / no Clearpay, spare 72V to the owner, the supplier list "confirming with the warehouse".
+* Not built: follow up on quiet buyers (owner said no). Fitting help pack waits for the owner's video and manual links.

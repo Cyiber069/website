@@ -12,6 +12,7 @@ import * as sales from './sales';
 import * as support from './support';
 import * as testing from './testing';
 import * as ask from './ask';
+import * as reports from './reports';
 import * as voice from './voice';
 import * as locks from './locks';
 import * as comments from './comments';
@@ -28,6 +29,7 @@ export function buildRouter(): Router {
   kb.register(r);
   voice.register(r);
   ask.register(r);
+  reports.register(r);
   recovery.register(r);
   discounts.register(r);
   sales.register(r);

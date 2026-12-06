@@ -6,6 +6,8 @@ const WHY = { low_confidence: 'The agent was not sure enough to answer on its ow
 const SENT_HOLD_MS = 20000;
 
 function heat(ts) { const m = (Date.now() - ts) / 60000; return m < 5 ? 'fresh' : m < 10 ? 'warm' : 'hot'; }
+/** Only the newest line: older cards stored the last three messages. */
+const latest = (t) => { const l = String(t || '').trim().split('\n').pop() || ''; return l.length > 280 ? `${l.slice(0, 280)}...` : l; };
 const quote = (t) => `“${String(t || '').trim()}”`;
 /** Photos the customer sent in the last few messages, newest 3, shown on the card itself. */
 const photosOf = (u) => (u.recent || []).filter((m) => m.direction === 'in' && m.media).slice(-3);
@@ -29,13 +31,13 @@ function urgentCard(u) {
   const showQuestion = u.question && u.customer_message && u.question.trim() !== u.customer_message.trim();
   return html`<article class="ucard" data-heat="${heat(u.created_at)}" data-since="${u.created_at}" aria-labelledby="q-${id}">
     <header class="ucard__head">${chBadge(u.channel)}<a class="ucard__who" href="#/inbox/${u.conversation_id}">${u.customer}</a><span class="ucard__wait"><span class="sr-only">Waiting </span>${timeTag(u.created_at, 'wait')}</span></header>
-    <p class="ucard__q" id="q-${id}">${quote(u.customer_message || u.question)}</p>
+    <p class="ucard__q" id="q-${id}">${u.question || quote(u.customer_message)}</p>
+    <p class="ucard__why"><b>Why:</b> ${WHY[u.reason] || u.reason || WHY.unknown}</p>
+    ${showQuestion ? html`<p class="ucard__why"><b>Their last message:</b> ${quote(latest(u.customer_message))}</p>` : ''}
     ${photoRow(u)}${voiceRow(u)}
-    ${showQuestion ? html`<p class="ucard__why"><b>What the agent needs to know:</b> ${u.question}</p>` : ''}
-    <p class="ucard__why"><b>Why it stopped:</b> ${WHY[u.reason] || u.reason || WHY.unknown}</p>
     ${u.recent?.length ? html`<details class="ucard__ctx"><summary>Recent chat (${u.recent.length})</summary><div class="thread thread--mini">${bubbles(u.recent)}</div></details>` : ''}
     ${u.category === 'discount_code' ? codeBlock(u) : ''}
-    ${u.draft ? html`<div class="draft"><span class="eyebrow">The agent's draft</span><p class="draft__text">${u.draft}</p>
+    ${u.draft ? html`<div class="draft"><span class="eyebrow">Suggested reply</span><p class="draft__text">${u.draft}</p>
       <div class="wrap"><button type="button" class="btn btn--sm" data-action="send-draft" data-id="${id}">Send this draft</button><button type="button" class="btn btn--ghost btn--sm" data-action="edit-draft" data-id="${id}">Edit it first</button></div></div>` : ''}
     <div class="tabsrow" role="group" aria-label="How to answer">
       <button type="button" class="chip chip--sm" data-action="mode-reply" data-id="${id}" aria-pressed="true">Write reply</button>
@@ -283,7 +285,10 @@ export default {
         return;
       }
       if (action === 'edit-draft') {
-        const item = findUrgent(id); const form = card.querySelector('.ucard__form'); const box = form.querySelector('textarea');
+        const item = findUrgent(id); const form = card.querySelector('[data-quick-send]'); const box = form.querySelector('textarea');
+        // The reply box, never the hidden note box (typing went nowhere before).
+        form.hidden = false; card.querySelector('[data-note-send]').hidden = true;
+        for (const x of card.querySelectorAll('[data-action^="mode-"]')) x.setAttribute('aria-pressed', String(x.dataset.action === 'mode-reply'));
         box.value = item?.draft || ''; box.dataset.dirty = '1'; form.dataset.mode = 'draft';
         form.querySelector('.field__label').textContent = 'Edit the draft, then send';
         form.querySelector('[data-hint]').textContent = 'This is sent exactly as you leave it.';

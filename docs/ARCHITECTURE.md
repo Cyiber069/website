@@ -925,3 +925,6 @@ conversations with a context note about the checkout.
 
 ## Ask the agent
 `POST /api/ask` (owner only, `src/routes/ask.ts`): the owner's chat with the agent on the `#/ask` screen. Body: up to 12 turns and 6 images. Answers from the knowledge with `callJson` purpose `ask`. Returns `reply`, `customer_reply` and `made` when a discount code was created. A code is only made when the owner's last message names it. Nothing is sent to a customer.
+
+## Weekly report and shipped message
+`GET /api/reports/weekly` (`src/routes/reports.ts`) counts a London week from the live tables. `src/shopify/shipped.ts` runs from cron every 30 minutes and queues a `new_chat` job (`ref_id` `shipped:<order>`) on WhatsApp, or Gmail when there is no phone. The outbox swaps a recovery or shipped job to Gmail when WhatsApp reports `not_on_whatsapp`.

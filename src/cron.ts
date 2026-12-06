@@ -57,6 +57,7 @@ async function dailyStoreSync(env: Env): Promise<boolean> {
  * every 5th minute. Critical (90%): customer replies, sends and the health check (every 5th minute);
  * no checkout reminders, sales follow ups, store sync, video tidy or cleanup.
  */
+import { shippedTick } from './shopify/shipped';
 export async function runCron(env: Env, opts: { now?: number } = {}): Promise<void> {
   const now = opts.now ?? Date.now();
   const { level } = await budget(env.DB, now).catch(() => ({ level: 'normal' as const }));
@@ -74,6 +75,8 @@ export async function runCron(env: Env, opts: { now?: number } = {}): Promise<vo
   if (!busy) await safely('conversations', async () => { busy = (await sweepConversations(env, 1)) > 0; });
   // One follow up for warm leads, and the daily cleanup. Skipped in a minute the sweeper answered a
   // chat (that alone can be about 40 queries) or a recovery run or store sync started.
+  // New tracking numbers in Shopify: tell the customer before they ask (every 30 minutes, one Shopify call).
+  if (!busy && background) await safely('shipped', async () => { busy = await shippedTick(env, now); });
   if (!busy && background) await safely('sales', () => salesTick(env));
   // Customer videos Google still holds that nothing described: deleted a few at a time (a few fetches).
   if (!busy && background) await safely('vision-files', () => tidyVisionFiles(env));

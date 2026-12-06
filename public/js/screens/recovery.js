@@ -101,6 +101,7 @@ export default {
           <form class="stack form" id="set-form" novalidate>
             ${switchRow({ name: 'enabled', checked: s.enabled, label: 'Send checkout reminders', hint: `Every day at ${String(s.send_hour_london ?? 20).padStart(2, '0')}:00 UK time` })}
             <div class="grid grid--2">
+              ${field({ label: 'Send time (UK hour)', name: 'send_hour', type: 'number', value: s.send_hour_london ?? 20, attrs: 'min="0" max="23" inputmode="numeric"', hint: '20 means 8 in the evening UK time. WhatsApp first. Email only when they have no WhatsApp.' })}
               ${field({ label: 'Most messages per day', name: 'daily_cap', type: 'number', value: s.daily_cap, attrs: 'min="1" max="50" inputmode="numeric"', hint: 'Keep this small. New chats are what get numbers restricted.' })}
               <div class="field"><span class="field__label" id="gap-l">Wait between messages (minutes)</span><div class="row"><input class="input" type="number" name="space_min" aria-label="Shortest wait in minutes" min="1" max="60" inputmode="numeric" value="${Math.round(spacing[0] / 60)}"><span class="muted">to</span><input class="input" type="number" name="space_max" aria-label="Longest wait in minutes" min="1" max="120" inputmode="numeric" value="${Math.round(spacing[1] / 60)}"></div><p class="field__hint">A random gap looks like a person, not a machine.</p></div>
             </div>
@@ -214,7 +215,7 @@ export default {
         const btn = f.querySelector('[type=submit]');
         await busy(btn, async () => {
           try {
-            await put('/api/settings/recovery', { enabled: f.elements.enabled.checked, daily_cap: Math.round(capN), spacing_seconds: [Math.round(a * 60), Math.round(b * 60)], include_link: f.elements.include_link.checked, opt_out_line: f.elements.opt_out_line.checked });
+            await put('/api/settings/recovery', { send_hour_london: Math.min(23, Math.max(0, Math.round(Number(f.elements.send_hour.value) || 0))), enabled: f.elements.enabled.checked, daily_cap: Math.round(capN), spacing_seconds: [Math.round(a * 60), Math.round(b * 60)], include_link: f.elements.include_link.checked, opt_out_line: f.elements.opt_out_line.checked });
             toast('Settings saved.');
             await load();
           } catch (err) { errBox.textContent = friendly(err, 'Not saved. Try again.'); errBox.hidden = false; }

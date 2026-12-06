@@ -202,7 +202,7 @@ Customers outside the UK usually think in km/h: give km/h first for them, with m
 > We don't ship at weekends.
 
 **Q: Do you ship to [country]?**
-> Yes. EU: free express, 2 to 4 weeks. Ireland: £15 standard (2 to 3 weeks) or £80 express (1 to 2 weeks). USA: 2000W and 3000W free from our US warehouse in 2 to 3 days. Switzerland £120, Canada £100, Australia £15 air (3 to 5 days). Rest of world: £80 express or free standard.
+> Yes. EU: free express, 2 to 4 weeks. Ireland: £15 standard (30 to 50 days) or £80 express (1 to 2 weeks). USA: 2000W and 3000W free from our US warehouse in 2 to 3 days. Switzerland £120, Canada £100, Australia £15 air (3 to 5 days). Rest of world: £80 express (2 to 4 weeks) or free standard (40 to 70 days).
 > (We don't ship to Portugal, Czechia, Hungary, Bulgaria, Latvia, Malta or South Africa at the moment. Outside the UK the customer's country may charge import duties, and those are not in our prices.)
 
 **Q: Does the battery come in the same parcel?**

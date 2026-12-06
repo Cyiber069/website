@@ -250,9 +250,9 @@ describe('validateDecision', () => {
     const esc = { question: 'Does the 1000W kit fit a 20 inch wheel?', reason: 'Not in the knowledge', category: 'technical_fault' };
     const e = validateDecision({ ...good, action: 'escalate', parts: ['let me check'], escalate: esc }, allowed, 'x');
     expect(e.parts).toEqual(['let me check']);
-    expect(e.escalate).toEqual(esc);
+    expect(e.escalate).toEqual({ ...esc, suggested: "" });
     const flat = validateDecision({ action: 'escalate', parts: [], escalate_question: 'Any discount for two kits?', escalate_reason: 'not known', escalate_category: 'discount_price', needs_human: true }, allowed, 'x');
-    expect(flat.escalate).toEqual({ question: 'Any discount for two kits?', reason: 'not known', category: 'discount_price' });
+    expect(flat.escalate).toEqual({ question: 'Any discount for two kits?', reason: 'not known', category: "discount_price", suggested: "" });
     expect(flat.flags.needs_human).toBe(true);
     expect(validateDecision({ ...good, action: 'escalate', escalate: { ...esc, category: 'nonsense' } }, allowed, 'x').escalate!.category).toBe('unknown_fact');
     // A reply never carries an escalation, and ignore never carries text.

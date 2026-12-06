@@ -3,7 +3,7 @@ import { all, clip, one, parseJson, run, stmt, uid } from '../lib/db';
 import { logEvent } from '../lib/events';
 import { HttpError } from '../lib/http';
 import { getSettings } from '../lib/settings';
-import { MIN } from '../lib/time';
+import { DAY, MIN } from '../lib/time';
 import { isLegacyExtension } from '../lib/version';
 import { alertOwner } from './alerts';
 
@@ -574,7 +574,21 @@ export async function completeJob(env: Env, device: DeviceRow, id: string, resul
   }
   await run(db, `UPDATE outbox SET status = 'failed', lease_until = NULL, last_error = ? WHERE id = ?`, why, id);
   if (row.source === 'recovery' && row.ref_id) {
-    await run(db, `UPDATE checkouts SET status = 'failed', skip_reason = ?, updated_at = ? WHERE id = ?`, code, now, row.ref_id);
+    // Not on WhatsApp: the same reminder goes by email instead, once. Never both (owner, 2026-12-06).
+    const co = row.channel === 'whatsapp' && (code === 'not_on_whatsapp' || code === 'invalid_number')
+      ? await one<{ email: string | null; first_name: string | null; message_text: string | null }>(db, 'SELECT email, first_name, message_text FROM checkouts WHERE id = ?', row.ref_id) : null;
+    const email = (co?.email ?? '').trim().toLowerCase();
+    const byEmail = email.includes('@') && co?.message_text ? await enqueue(db, {
+      channel: 'gmail', kind: 'new_chat', source: 'recovery', ref_id: row.ref_id, dedupe_key: `recovery-email:${row.ref_id}`,
+      target: emptyTarget({ email, title: co.first_name, subject: 'You left something in your basket' }), parts: [co.message_text], expires_at: now + DAY,
+    }) : null;
+    if (byEmail) await run(db, `UPDATE checkouts SET status = 'queued', outbox_id = ?, skip_reason = NULL, updated_at = ? WHERE id = ?`, byEmail, now, row.ref_id);
+    else await run(db, `UPDATE checkouts SET status = 'failed', skip_reason = ?, updated_at = ? WHERE id = ?`, code, now, row.ref_id);
+  }
+  // A shipped message to a number that is not on WhatsApp goes by email instead (the job carries both).
+  if (row.channel === 'whatsapp' && (row.ref_id ?? '').startsWith('shipped:') && (code === 'not_on_whatsapp' || code === 'invalid_number')) {
+    const t = parseJson<Partial<JobTarget>>(row.target, {});
+    if (t.email) await enqueue(db, { channel: 'gmail', kind: 'new_chat', source: 'manual', ref_id: row.ref_id, dedupe_key: `shipped-email:${row.ref_id}`, target: emptyTarget({ email: t.email, title: t.title ?? null, subject: t.subject ?? 'Your order has shipped' }), parts: parseJson<string[]>(row.parts, []), expires_at: now + DAY });
   }
   if (row.source !== 'alert') {
     const mins = Math.round((now - busySince) / MIN);

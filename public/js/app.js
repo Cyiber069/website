@@ -16,17 +16,18 @@ import connections from './screens/connections.js';
 import health from './screens/health.js';
 import more from './screens/more.js';
 import ask from './screens/ask.js';
+import report from './screens/report.js';
 import { isStale, nextRefreshIn, refreshOnWake } from './poll.js';
 import { paintPeople } from './people.js';
 
-const SCREENS = { live, ask, urgent, inbox, knowledge, voice, recovery, sales, comments, outreach, discounts, connections, health, more };
+const SCREENS = { live, ask, report, urgent, inbox, knowledge, voice, recovery, sales, comments, outreach, discounts, connections, health, more };
 const NAV = [
   ['live', 'Live', 'i-live'], ['ask', 'Ask the agent', 'i-brain'], ['urgent', 'Urgent', 'i-urgent'], ['inbox', 'Inbox', 'i-inbox'], ['knowledge', 'Knowledge', 'i-knowledge'],
-  ['voice', 'Voice', 'i-voice'], ['recovery', 'Recovery', 'i-recovery'], ['sales', 'Sales', 'i-shop'], ['discounts', 'Discount codes', 'i-tag'], ['connections', 'Connections', 'i-plug'], ['health', 'Health', 'i-health'],
+  ['voice', 'Voice', 'i-voice'], ['recovery', 'Recovery', 'i-recovery'], ['sales', 'Sales', 'i-shop'], ['report', 'Weekly report', 'i-health'], ['discounts', 'Discount codes', 'i-tag'], ['connections', 'Connections', 'i-plug'], ['health', 'Health', 'i-health'],
   ['outreach', 'Creator outreach', 'i-send'],
 ];
 const TABS = [['live', 'Live', 'i-live'], ['inbox', 'Inbox', 'i-inbox'], ['urgent', 'Urgent', 'i-urgent'], ['recovery', 'Recovery', 'i-recovery'], ['more', 'More', 'i-more']];
-const UNDER_MORE = ['ask', 'knowledge', 'voice', 'sales', 'comments', 'outreach', 'discounts', 'connections', 'health', 'more'];
+const UNDER_MORE = ['ask', 'report', 'knowledge', 'voice', 'sales', 'comments', 'outreach', 'discounts', 'connections', 'health', 'more'];
 // How often the page refreshes (every 30 s while in use, every 2 min behind another window or idle, never hidden): poll.js.
 
 const root = $('#root');

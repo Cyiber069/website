@@ -20,7 +20,7 @@ export type RunTrigger = 'schedule' | 'manual' | 'dry_run';
 /** Why a checkout is not being messaged. The text is shown to the owner as is. */
 export const SKIP_REASONS = {
   completed: 'They finished the order',
-  no_phone: 'No phone number was left',
+  no_phone: 'No phone number or email was left',
   invalid_phone: 'The phone number is not valid',
   too_recent: 'Too recent, they may still be shopping',
   too_old: 'Too old to follow up',
@@ -40,6 +40,9 @@ export type SkipCode = keyof typeof SKIP_REASONS;
 export interface Skipped { row: CheckoutRow; code: SkipCode }
 export interface Evaluation { eligible: CheckoutRow[]; skipped: Skipped[] }
 
+export const EMAIL_SUBJECT = 'You left something in your basket';
+/** "ja***@gmail.com" for lists the owner sees. */
+export const maskEmail = (e: string | null): string => { const [a, d] = String(e ?? '').split('@'); return d ? `${a!.slice(0, 2)}***@${d}` : ''; };
 const clampHour = (h: number) => Math.min(23, Math.max(0, Math.round(h)));
 const startedAt = (row: CheckoutRow) => row.created_at_shop ?? row.first_seen_at;
 
@@ -83,7 +86,7 @@ export async function evaluateCheckouts(db: D1Database, settings: Settings, now:
     // rejected counts too: trying it again on the next checkout would only fail again.
     all<{ id: string; phone_e164: string }>(
       db,
-      `SELECT id, phone_e164 FROM checkouts WHERE phone_e164 IS NOT NULL AND (
+      `SELECT id, COALESCE(phone_e164, LOWER(email)) AS phone_e164 FROM checkouts WHERE COALESCE(phone_e164, email) IS NOT NULL AND (
          status = 'queued' OR (messaged_at IS NOT NULL AND messaged_at > ?)
          OR (status = 'failed' AND skip_reason IN ('not_on_whatsapp', 'invalid_number') AND updated_at > ?))`,
       cooldownStart, cooldownStart,
@@ -97,20 +100,23 @@ export async function evaluateCheckouts(db: D1Database, settings: Settings, now:
   for (const row of rows) {
     const skip = (code: SkipCode) => { out.skipped.push({ row, code }); };
     if (row.completed_at) { skip('completed'); continue; }
-    if (!row.phone_e164) { skip(row.phone_raw ? 'invalid_phone' : 'no_phone'); continue; }
+    // WhatsApp first. Email only when there is no usable phone number. Never both.
+    const email = row.phone_e164 ? '' : (row.email ?? '').trim().toLowerCase();
+    if (!row.phone_e164 && !email.includes('@')) { skip(row.phone_raw ? 'invalid_phone' : 'no_phone'); continue; }
+    const who = row.phone_e164 ?? email;
     // "Still shopping" is judged from their last activity, "too old" from when they started.
     const lastActivity = Math.max(startedAt(row), row.updated_at_shop ?? 0);
     if (now - lastActivity < rs.min_age_minutes * MIN) { skip('too_recent'); continue; }
     if (now - startedAt(row) > maxAge) { skip('too_old'); continue; }
     if (countries.length && !countries.includes((row.country ?? '').toUpperCase())) { skip('country'); continue; }
-    if (rs.consent_mode === 'opted_in' && !row.consent_sms) { skip('no_consent'); continue; }
+    if (rs.consent_mode === 'opted_in' && !(row.phone_e164 ? row.consent_sms : row.consent_email)) { skip('no_consent'); continue; }
 
-    const digits = row.phone_e164.replace(/\D/g, '');
-    if (optedOut.has(row.phone_e164) || optedOut.has(digits) || optedOut.has(`${digits}@c.us`)) { skip('opted_out'); continue; }
+    const digits = who.replace(/\D/g, '');
+    if (optedOut.has(who) || (row.phone_e164 && (optedOut.has(digits) || optedOut.has(`${digits}@c.us`)))) { skip('opted_out'); continue; }
 
-    if ((recentBy.get(row.phone_e164) ?? []).some((id) => id !== row.id)) { skip('cooldown'); continue; }
-    if (seenPhones.has(row.phone_e164)) { skip('duplicate_number'); continue; }
-    seenPhones.add(row.phone_e164);
+    if ((recentBy.get(who) ?? []).some((id) => id !== row.id)) { skip('cooldown'); continue; }
+    if (seenPhones.has(who)) { skip('duplicate_number'); continue; }
+    seenPhones.add(who);
 
     if (slots <= 0) { skip('daily_cap'); continue; }
     slots--;
@@ -288,15 +294,16 @@ export async function runRecovery(env: Env, opts: { trigger: RunTrigger; now?: n
       const text = messageText(rendered);
       // The personal link opens the customer's basket for anyone, so it stays out of run logs.
       const safeText = row.recovery_url ? text.split(row.recovery_url.trim()).join(LINK_PLACEHOLDER) : text;
-      const entry: RunMessage = { checkout_id: row.id, first_name: row.first_name, phone_masked: maskPhone(row.phone_e164), text: safeText, not_before: null };
+      const entry: RunMessage = { checkout_id: row.id, first_name: row.first_name, phone_masked: row.phone_e164 ? maskPhone(row.phone_e164) : maskEmail(row.email), text: safeText, not_before: null };
 
       if (!live) { summary.messages.push(entry); continue; }
       if (notBefore > expiresAt - MIN) { addSkip(row, 'window_full'); continue; }
 
       // An earlier attempt that expired or was cancelled does not block this one (enqueue frees its key).
       const q = enqueueStatements(db, {
-        channel: 'whatsapp', kind: 'new_chat', source: 'recovery', ref_id: row.id, dedupe_key: `recovery:${row.id}`,
-        target: emptyTarget({ phone: row.phone_e164, title: row.first_name || row.name || null }),
+        channel: row.phone_e164 ? 'whatsapp' : 'gmail', kind: 'new_chat', source: 'recovery', ref_id: row.id, dedupe_key: `recovery:${row.id}`,
+        target: row.phone_e164 ? emptyTarget({ phone: row.phone_e164, title: row.first_name || row.name || null })
+          : emptyTarget({ email: row.email!.trim().toLowerCase(), title: row.first_name || row.name || null, subject: EMAIL_SUBJECT }),
         parts: rendered.parts, not_before: notBefore, expires_at: expiresAt,
         pacing: { delay_ms: Math.round(randomBetween(2000, 7000)), typing_cps: settings.pacing.typing_cps },
       });

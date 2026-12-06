@@ -19,6 +19,17 @@ describe('Ask the agent', () => {
     expect(res.data.made).toBeNull();
   });
 
+  it('saves "learn this" to Knowledge and uses the standard £20 for a code with no amount', async () => {
+    const res = await ask('learn this: Ireland standard delivery is £15 and takes 30 to 50 days');
+    expect(res.data.learned).toMatch(/Ireland/);
+    expect(res.data.reply).toMatch(/Saved to Knowledge/);
+    const rows = await sql(`SELECT content FROM kb_docs WHERE source = 'learned' AND source_ref = 'ask'`);
+    expect(JSON.stringify(rows)).toMatch(/30 to 50 days/);
+    await fakeShopify('created');
+    const code = await ask('make ACX27 a discount code');
+    expect(code.data.made).toEqual({ code: 'ACX27', amount: 20, ok: true });
+  });
+
   it('makes a discount code the owner names', async () => {
     await fakeShopify('created');
     const res = await ask('make the code JAKE20 for £25 off');
@@ -42,5 +53,16 @@ describe('Ask the agent', () => {
   it('refuses a broken picture and an empty question', async () => {
     expect((await ask('hi', [{ media_type: 'image/gif', data: PIXEL }])).status).toBe(400);
     expect((await ask('   ')).status).toBe(400);
+  });
+});
+
+describe('Weekly report', () => {
+  it('gives this week, the list of weeks and refuses a day that is not a Monday', async () => {
+    const res = await api('/api/reports/weekly');
+    expect(res.status).toBe(200);
+    expect(res.data.report.week).toBe(res.data.this_week);
+    expect(res.data.weeks[0]).toBe(res.data.this_week);
+    expect(typeof res.data.report.chats).toBe('number');
+    expect((await api('/api/reports/weekly?week=2026-12-01')).status).toBe(400);
   });
 });

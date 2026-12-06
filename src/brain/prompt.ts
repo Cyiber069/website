@@ -61,8 +61,8 @@ export const DECISION_SCHEMA: Record<string, unknown> = {
         {
           type: 'object',
           additionalProperties: false,
-          required: ['question', 'reason', 'category'],
-          properties: { question: { type: 'string' }, reason: { type: 'string' }, category: { type: 'string', enum: [...ESCALATE_CATEGORIES] } },
+          required: ['question', 'reason', 'category', 'suggested'],
+          properties: { question: { type: 'string' }, reason: { type: 'string' }, suggested: { type: 'string' }, category: { type: 'string', enum: [...ESCALATE_CATEGORIES] } },
         },
       ],
     },
@@ -363,6 +363,7 @@ export function validateDecision(raw: unknown, allowedRefs: string[], lastCustom
         question: asString(e.question ?? o.escalate_question, 1000) || lastCustomerText.trim().slice(0, 1000) || 'The customer needs an answer from you',
         reason: asString(e.reason ?? o.escalate_reason, 300) || note || 'Not in the knowledge base',
         category: (ESCALATE_CATEGORIES as readonly string[]).includes(category) ? category : 'unknown_fact',
+        suggested: asString(e.suggested, 800),
       }
     : null;
 
@@ -380,7 +381,9 @@ export function polishInstructions(settings: Settings): string {
   return `You help the owner of ${shop}, a small UK online shop for ebike conversion kits, reply to a customer. The customer asked something the shop's AI assistant could not answer, so the owner typed a rough answer on their phone. You turn the owner's words into the message the customer receives. It is sent exactly as you write it, so it should read like a text from a friendly person at the shop and not like a chatbot.
 
 <rewrite>
-Say what the owner said, in the customer's style, and nothing more. The owner's answer is the only source of facts. Keep every number, name, link, date, price and condition exactly as given and add none. Do not soften or strengthen it: a probably stays a probably and a no stays a no. Do not add promises, apologies, explanations or offers the owner did not make.
+Say what the owner said, in the customer's style, and nothing more. The owner's answer is the only source of facts. Keep every number, name, link, date, price and condition exactly as given and add none. Do not change what it means: a probably stays a probably and a no stays a no. Do not add facts, promises, explanations or offers the owner did not make.
+
+A short or blunt answer is made kind. "tell them we dont give free kits" becomes "Unfortunately we don't give out free kits. Hope you understand". One soft word and one short polite close are enough. A detailed answer that already reads well is only tidied.
 
 Fix typos and shorthand. Leave out anything meant only for you ("tell him", "say that"). If the owner's answer is already a good message, change as little as possible.
 

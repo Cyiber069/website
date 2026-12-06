@@ -335,7 +335,7 @@ export interface Decision {
   /** One to three short messages, already sanitized, sent in order. */
   parts: string[];
   confidence: number;
-  escalate: { question: string; reason: string; category: string } | null;
+  escalate: { question: string; reason: string; category: string; suggested?: string } | null;
   tone: ToneProfile;
   flags: { opt_out: boolean; asked_if_bot: boolean; needs_human: boolean };
   /** kb_docs ids that informed the answer. */

@@ -10,6 +10,7 @@ import {
   refreshCheckouts, renderMessage, runRecovery, skipCheckout, unknownVariables, type SkipCode,
 } from '../recovery';
 import { maskPhone } from '../shopify/phone';
+import { maskEmail } from '../recovery';
 
 const MAX_TEMPLATE_CHARS = 900;
 
@@ -35,7 +36,7 @@ export function register(r: Router): void {
     const eligible = evaluation.eligible.map((row) => ({
       id: row.id,
       first_name: row.first_name,
-      phone_masked: maskPhone(row.phone_e164),
+      phone_masked: row.phone_e164 ? maskPhone(row.phone_e164) : `Email ${maskEmail(row.email)}`,
       country: row.country,
       total: row.total,
       currency: row.currency,

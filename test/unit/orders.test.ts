@@ -78,7 +78,7 @@ describe('order questions', () => {
     expect(sent).toMatch(/tracking number 1550 with DPD \(https:\/\/www\.dpd\.co\.uk\)/);
     const label = describeOrder(order({ ...uk, fulfillments: [{ createdAt: '2026-11-19T10:00:00Z', displayStatus: 'LABEL_PRINTED', trackingInfo: [{ number: '1550', url: null, company: 'DPD' }] }] }), now);
     expect(label).toMatch(/has not scanned the parcel yet/);
-    expect(label).toMatch(/chasing the warehouse and the courier/);
+    expect(label).toMatch(/we are chasing it/);
     expect(label).toMatch(/order_status/);
   });
 
