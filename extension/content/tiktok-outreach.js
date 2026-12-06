@@ -58,9 +58,14 @@
         if (!handle || found.has(handle)) continue;
         found.set(handle, { handle, video_url: video ? new URL(video, location.origin).href : '', caption: squash(val('outreach.search.caption', item)).slice(0, 300) });
       }
+      // Safety net for a changed results layout: every video link carries its creator (/@handle/video/id).
+      for (const a of qa('outreach.search.any_link')) {
+        const handle = handleOf(a.getAttribute('href'));
+        if (handle && !found.has(handle)) found.set(handle, { handle, video_url: a.href, caption: squash(a.getAttribute('title') || textOf(a)).slice(0, 300) });
+      }
     };
     const ended = () => rx('outreach.text.no_more').test(squash(document.body?.innerText?.slice(-3000) || ''));
-    await waitFor(() => blocker() || q('outreach.search.item', document, QUIET) || q('outreach.search.error', document, QUIET), { timeout: 20_000 });
+    await waitFor(() => blocker() || q('outreach.search.item', document, QUIET) || q('outreach.search.any_link', document, QUIET) || q('outreach.search.error', document, QUIET), { timeout: 20_000 });
     const max = num('outreach.search.max_items', 30);
     for (let i = 0; ; i++) {
       if (blocker()) break;

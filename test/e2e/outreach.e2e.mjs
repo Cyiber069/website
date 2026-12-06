@@ -182,6 +182,7 @@ async function main() {
 
   await until('Mia vetted and skipped', async () => (await creator('mia_b'))?.status === 'skipped');
   assert.match((await creator('mia_b')).reason, /Only 300 followers/);
+  assert.ok(await creator('plain.rider'), 'a result outside the known markup is still found by its video link');
   pass('vetting: a creator under the follower floor is skipped');
 
   // ---- the same creator handed out again: the chat already has our message, so nothing is typed --------------

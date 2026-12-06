@@ -1138,8 +1138,8 @@ async function findTab(lane) {
   let tabs = [];
   try { tabs = await chrome.tabs.query({ url: lane.def.match }); } catch { tabs = []; }
   const taken = new Set(lanes.filter((l) => l !== lane && l.tabId != null).map((l) => l.tabId));
-  // The creator outreach tab (lib/tiktok-outreach-lane.js) also visits /messages: never the inbox's tab, never counted.
-  if (lane.channel === 'tiktok') { const own = await outreach.tabId(); if (own) taken.add(own); }
+  // The creator outreach tab also visits /messages, and a logged out comments tab sits on /login: never the inbox's tab, never counted.
+  if (lane.channel === 'tiktok') for (const own of [await outreach.tabId(), await comments.tabId()]) if (own) taken.add(own);
   const sticky = await store.sessionGet(`tab:${lane.id}`, 0).catch(() => 0);
   const opened = await store.sessionGet('opened_tabs', {}).catch(() => ({}));
   // A tab on a page the lane would have to send home (TikTok Business Suite) is only taken when it is

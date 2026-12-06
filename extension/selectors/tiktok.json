@@ -1,5 +1,5 @@
 {
-  "version": 7,
+  "version": 8,
   "verified_against": "TikTok webapp-desktop build read on 2026-11-14 (chunks 49937 IM React SDK, 64027 legacy, 85075, editor). Not yet checked on the owner's logged in account: run the popup check.",
   "urls": {
     "inbox": "https://www.tiktok.com/messages?lang=en",
@@ -114,6 +114,7 @@
       "video_link": [{ "s": "a[href*=\"/video/\"]", "attr": "href" }],
       "handle": ["[data-e2e=\"search-card-user-unique-id\"]", { "s": "a[data-e2e=\"search-card-user-link\"]", "attr": "href" }, { "s": "[data-e2e=\"search-card-desc\"] a[href^=\"/@\"]", "attr": "href" }],
       "caption": ["[data-e2e=\"search-card-video-caption\"]", "[data-e2e=\"new-desc-span\"]", "[data-e2e^=\"desc-span-\"]", "[data-e2e=\"search-card-desc\"]"],
+      "any_link": ["a[href*=\"/@\"][href*=\"/video/\"]"],
       "error": ["[data-e2e=\"search-error-title\"]", "[data-e2e=\"search-error-desc\"]"],
       "scroll_steps": 5,
       "max_items": 30

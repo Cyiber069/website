@@ -18,6 +18,9 @@ const KEY = 'comments'; // session storage: { enabled, next_at, tab, opened }
 
 let running = false;
 
+/** The comments tab's id, or null. Logged out it sits on /login, a page the inbox lane also knows: sw.js findTab skips it. */
+export const tabId = async () => Number((await store.sessionGet(KEY, {}).catch(() => ({}))).tab) || null;
+
 const parseUrl = (u) => { try { return new URL(u || ''); } catch { return null; } };
 
 function withTimeout(promise, ms) {
