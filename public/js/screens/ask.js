@@ -1,0 +1,148 @@
+// Ask the agent: the owner's own chat with the agent. Nothing here is sent to a customer.
+// Type or talk a question, add screenshots or a video, get an answer and a reply to copy.
+// "Make the code X" makes that discount code in Shopify (POST /api/ask, src/routes/ask.ts).
+import { post } from '../api.js';
+import { $, html, icon, setHTML, toast, friendly } from '../ui.js';
+
+const MAX_PICS = 6;
+const TRY = ['What do I say to this customer? (add a screenshot)', 'Will a 2000W fit a Trek Marlin 7?', 'Make the code JAKE20 for £20 off'];
+
+/** A picture or one video frame, shrunk to a JPEG the server takes. */
+function toJpeg(source, w, h, max = 1280) {
+  const k = Math.min(1, max / Math.max(w, h));
+  const cv = document.createElement('canvas');
+  cv.width = Math.max(1, Math.round(w * k)); cv.height = Math.max(1, Math.round(h * k));
+  cv.getContext('2d').drawImage(source, 0, 0, cv.width, cv.height);
+  const url = cv.toDataURL('image/jpeg', 0.8);
+  return { media_type: 'image/jpeg', data: url.slice(url.indexOf(',') + 1), preview: url };
+}
+
+async function fromImage(file) {
+  const bmp = await createImageBitmap(file);
+  return [{ ...toJpeg(bmp, bmp.width, bmp.height), label: `Screenshot or photo from the owner (${file.name.slice(0, 40)})` }];
+}
+
+// shortcut: a video is read as up to 4 still frames with no sound. Upgrade to a real video upload if the agent misses what is said in videos.
+async function fromVideo(file, room) {
+  const v = document.createElement('video');
+  v.muted = true; v.preload = 'auto'; v.src = URL.createObjectURL(file);
+  try {
+    await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(new Error('That video could not be opened')); });
+    const n = Math.min(4, room);
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const t = (v.duration || 1) * ((i + 0.5) / n);
+      await new Promise((ok) => { v.onseeked = ok; v.currentTime = t; });
+      out.push({ ...toJpeg(v, v.videoWidth, v.videoHeight, 960), label: `Frame ${i + 1} of ${n} from the owner's video, at ${Math.round(t)} seconds` });
+    }
+    return out;
+  } finally { URL.revokeObjectURL(v.src); }
+}
+
+export default {
+  title: 'Ask the agent',
+  mount(view) {
+    const chat = [];   // { from: 'owner' | 'agent', text, pics?, customer_reply?, error? }
+    let pics = [];     // waiting to be sent with the next message
+    let thinking = false;
+    let rec = null;    // speech recognition while the microphone is on
+    const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    setHTML(view, html`<section class="card play" aria-labelledby="ask-h">
+      <div class="card__head"><div><h2 class="eyebrow" id="ask-h">Ask the agent</h2><p class="meta">Your own chat with the agent. Nothing here is sent to a customer. Add a screenshot or a video and ask what to reply, or tell it to make a discount code.</p></div>
+        <button type="button" class="btn btn--ghost btn--sm" data-action="reset">Start again</button></div>
+      <div class="thread play__thread" id="ask-thread" role="log" aria-live="polite" aria-label="Chat with the agent"></div>
+      <div class="wrap" id="ask-pics"></div>
+      <form class="composer" id="ask-form" novalidate>
+        <input type="file" id="ask-file" accept="image/*,video/*" multiple hidden>
+        <button type="button" class="btn btn--ghost" data-action="attach" aria-label="Add a screenshot, photo or video" title="Add a screenshot, photo or video">${icon('i-upload')}</button>
+        ${Speech ? html`<button type="button" class="btn btn--ghost" id="ask-mic" data-action="mic" aria-pressed="false" aria-label="Talk and it writes what you say" title="Talk and it writes what you say">${icon('i-voice')}</button>` : ''}
+        <label class="sr-only" for="ask-in">Your message</label>
+        <textarea class="input" id="ask-in" rows="1" placeholder="Ask anything, or paste a screenshot"></textarea>
+        <button class="btn btn--primary" type="submit">${icon('i-send')}<span class="composer__label">Send</span></button>
+      </form>
+    </section>`);
+    const threadEl = $('#ask-thread', view);
+    const input = $('#ask-in', view);
+
+    function paint() {
+      setHTML($('#ask-pics', view), html`${pics.map((p, i) => html`<button type="button" class="chip" data-drop="${i}" title="Remove"><img src="${p.preview}" alt="" width="28" height="28" style="object-fit:cover;border-radius:4px;vertical-align:middle"> Remove</button>`)}`);
+      if (!chat.length && !thinking) {
+        setHTML(threadEl, html`<div class="play__empty"><p class="voice muted">Ask it anything about the shop, or drop in a screenshot of a customer chat and ask what to reply.</p>
+          <div class="wrap">${TRY.map((t) => html`<button type="button" class="chip" data-try="${t}">${t}</button>`)}</div></div>`);
+        return;
+      }
+      setHTML(threadEl, html`${chat.map((m, i) => m.from === 'owner'
+        ? html`<div class="msg msg--customer"><span class="msg__by">You</span><div class="bubble">${m.text || 'Sent pictures'}${m.pics ? html`<br><span class="meta">${m.pics === 1 ? '1 picture' : `${m.pics} pictures`} added</span>` : ''}</div></div>`
+        : m.error ? html`<div class="msg msg--note"><div class="bubble">${m.error}</div></div>`
+        : html`<div class="msg msg--agent"><span class="msg__by">Agent</span><div class="bubble" style="white-space:pre-wrap">${m.text}</div></div>
+          ${m.customer_reply ? html`<div class="msg msg--agent"><span class="msg__by">Reply to copy</span><div class="bubble" style="white-space:pre-wrap">${m.customer_reply}</div><button type="button" class="btn btn--ghost btn--sm" data-copy="${i}">${icon('i-copy')}Copy</button></div>` : ''}`)}
+        ${thinking ? html`<div class="msg msg--agent"><span class="msg__by">Agent</span><div class="bubble"><span class="typing" role="img" aria-label="Thinking"><i></i><i></i><i></i></span></div></div>` : ''}`);
+      threadEl.scrollTop = threadEl.scrollHeight;
+    }
+
+    async function addFiles(files) {
+      for (const f of files) {
+        const room = MAX_PICS - pics.length;
+        if (room <= 0) { toast(`Up to ${MAX_PICS} pictures a message.`); break; }
+        try {
+          if (f.type.startsWith('video/')) pics.push(...await fromVideo(f, room));
+          else if (f.type.startsWith('image/')) pics.push(...await fromImage(f));
+          else toast('Only pictures and videos can be added.');
+        } catch (err) { toast(err?.message || 'That file could not be read.'); }
+      }
+      paint();
+    }
+
+    async function send(text) {
+      if (thinking || (!text && !pics.length)) return;
+      stopMic();
+      const images = pics.map(({ preview, ...p }) => p);
+      chat.push({ from: 'owner', text, pics: pics.length });
+      pics = []; thinking = true; paint();
+      try {
+        const messages = chat.filter((m) => !m.error).map((m) => ({ from: m.from, text: m.from === 'agent' && m.customer_reply ? `${m.text}\n\nReply to copy: ${m.customer_reply}` : m.text }));
+        const res = await post('/api/ask', { messages, images });
+        chat.push({ from: 'agent', text: res.reply || '', customer_reply: res.customer_reply || '' });
+        if (res.made?.ok) toast(`Code ${res.made.code} is live in Shopify.`);
+      } catch (err) {
+        if (err.name === 'AuthError') return;
+        chat.push({ from: 'agent', error: friendly(err, 'The agent did not answer. Try again.') });
+      }
+      thinking = false; paint();
+    }
+
+    // Talk and it writes: the browser's own speech to text, shown in the box as you speak. Nothing is sent until you press Send.
+    function stopMic() { if (rec) { try { rec.stop(); } catch { /* already stopped */ } } }
+    function toggleMic() {
+      const btn = $('#ask-mic', view);
+      if (rec) return stopMic();
+      const base = input.value ? input.value.replace(/\s*$/, ' ') : '';
+      rec = new Speech();
+      rec.lang = 'en-GB'; rec.continuous = true; rec.interimResults = true;
+      rec.onresult = (e) => { input.value = base + Array.from(e.results).map((r) => r[0].transcript).join(''); input.dispatchEvent(new Event('input', { bubbles: true })); };
+      rec.onerror = (e) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') toast('Allow the microphone for this page to talk to the agent.'); };
+      rec.onend = () => { rec = null; btn.setAttribute('aria-pressed', 'false'); btn.classList.remove('btn--primary'); };
+      btn.setAttribute('aria-pressed', 'true'); btn.classList.add('btn--primary');
+      rec.start();
+    }
+
+    view.addEventListener('input', (e) => { if (e.target === input) { input.style.height = 'auto'; input.style.height = Math.min(160, input.scrollHeight + 2) + 'px'; } });
+    view.addEventListener('keydown', (e) => { if (e.target === input && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#ask-form', view).requestSubmit(); } });
+    view.addEventListener('paste', (e) => { const files = [...(e.clipboardData?.files || [])]; if (files.length) { e.preventDefault(); addFiles(files); } });
+    view.addEventListener('change', (e) => { if (e.target.id === 'ask-file') { addFiles([...e.target.files]); e.target.value = ''; } });
+    view.addEventListener('submit', (e) => { e.preventDefault(); const t = input.value.trim(); input.value = ''; input.style.height = 'auto'; send(t); });
+    view.addEventListener('click', async (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b.dataset.action === 'attach') $('#ask-file', view).click();
+      else if (b.dataset.action === 'mic') toggleMic();
+      else if (b.dataset.action === 'reset') { stopMic(); chat.length = 0; pics = []; paint(); }
+      else if (b.dataset.try) { input.value = b.dataset.try.replace(/ \(add a screenshot\)$/, ''); input.focus(); }
+      else if (b.dataset.drop) { pics.splice(Number(b.dataset.drop), 1); paint(); }
+      else if (b.dataset.copy) { try { await navigator.clipboard.writeText(chat[Number(b.dataset.copy)].customer_reply); toast('Copied.'); } catch { toast('Could not copy. Select the text and copy it by hand.'); } }
+    });
+    paint();
+    return { destroy: stopMic };
+  },
+};

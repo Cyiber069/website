@@ -22,6 +22,7 @@ import { DASHBOARD_SECONDS, budget, type Budget, type BudgetLevel } from '../lib
 import { kbTotals } from '../kb/cache';
 import { learnUnlessLocked } from '../lib/locks';
 import { cleanName, normAccount, teamView } from '../pipeline/leader';
+import { tabState as commentsTab } from '../tiktok/comments';
 
 const count = async (db: D1Database, sql: string, ...p: (string | number)[]) => (await one<{ n: number }>(db, sql, ...p))?.n ?? 0;
 
@@ -143,6 +144,7 @@ async function overview(env: Env, db: D1Database, now: number) {
   const shopifyHook = Boolean(hints.shopify_webhook_secret);
   const brainProvider = settings.brain.provider === 'workers_ai' ? 'workers_ai' : hasClaude ? 'anthropic' : env.AI ? 'workers_ai' : 'none';
   const pushCount = await count(db, 'SELECT COUNT(*) AS n FROM push_subscriptions');
+  const ttc = await commentsTab(db);
   return {
     now,
     agent: { enabled: settings.agent.enabled },
@@ -151,6 +153,8 @@ async function overview(env: Env, db: D1Database, now: number) {
     lanes: team.lanes,
     main: team.main,
     channels: settings.channels,
+    // TikTok comments, shown as its own part of the TikTok card on Live.
+    tt_comments: { enabled: settings.comments.enabled, at: ttc.at, state: ttc.state },
     // Channel problems, chats waiting with no reply and AI failures found by the every minute check.
     monitor: { channels: mon.monitor.channels, stuck: mon.monitor.stuck_by_channel, ai_failing: mon.monitor.ai_failing },
     usage: usageToday(mon.usage, now),

@@ -921,3 +921,7 @@ conversations with a context note about the checkout.
   `{ "rev": n, "pack": { "whatsapp": { "send_button": ["..."] } } }`. Check `diagnostics` first.
 * The owner forgot the settings PIN: delete `state:lock_pin`, `state:locks` and `state:lock_fails` from `settings` (section 5, Settings locks).
 * Deploys happen on push to the connected branch (Cloudflare Workers Builds).
+
+
+## Ask the agent
+`POST /api/ask` (owner only, `src/routes/ask.ts`): the owner's chat with the agent on the `#/ask` screen. Body: up to 12 turns and 6 images. Answers from the knowledge with `callJson` purpose `ask`. Returns `reply`, `customer_reply` and `made` when a discount code was created. A code is only made when the owner's last message names it. Nothing is sent to a customer.
