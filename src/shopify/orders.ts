@@ -22,7 +22,7 @@ export const asksAboutOrder = (text: string): boolean => ASKS.test(text.replace(
 interface OrderNode {
   name: string; createdAt: string; cancelledAt: string | null; email: string | null; phone: string | null;
   displayFulfillmentStatus: string;
-  shippingAddress?: { countryCodeV2: string | null } | null;
+  shippingAddress?: { countryCodeV2: string | null; phone?: string | null } | null;
   shippingLine?: { title: string | null } | null;
   lineItems: { nodes: { title: string; variantTitle: string | null }[] };
   fulfillments: { createdAt: string; displayStatus: string | null; trackingInfo: { number: string | null; url: string | null; company: string | null }[] }[];
@@ -30,13 +30,18 @@ interface OrderNode {
 
 const QUERY = `query($q: String!) { orders(first: 3, sortKey: CREATED_AT, reverse: true, query: $q) { nodes {
   name createdAt cancelledAt email phone displayFulfillmentStatus
-  shippingAddress { countryCodeV2 }
+  shippingAddress { countryCodeV2 phone }
   shippingLine { title }
   lineItems(first: 5) { nodes { title variantTitle } }
   fulfillments(first: 5) { createdAt displayStatus trackingInfo(first: 3) { number url company } }
 } } }`;
 
 const digits = (s: string | null | undefined) => String(s ?? '').replace(/\D/g, '');
+
+/** Is this order the customer's own? Most buyers leave their phone only in the delivery address, so that counts too. */
+export const ownsOrder = (o: Pick<OrderNode, 'email' | 'phone' | 'shippingAddress'>, email: string, phone: string): boolean =>
+  Boolean(email && (o.email ?? '').toLowerCase() === email)
+  || (phone.length >= 9 && [o.phone, o.shippingAddress?.phone].some((p) => digits(p).slice(-9) === phone.slice(-9)));
 
 /** UK stock: the 2000W and 3000W on 27.5 or 29 inch wheels, 3 to 5 days. Everything else 2 to 3 weeks. */
 export function ukStock(o: Pick<OrderNode, 'lineItems'>): boolean {
@@ -95,7 +100,7 @@ export async function orderLookupNote(env: Env, opts: { text: string; phone: str
     // Shopify's search is loose: keep only the order with exactly that number, or orders whose own phone or email is the customer's.
     nodes = number ? all.filter((o) => digits(o.name) === number) : [];
     if (!nodes.length) {
-      nodes = all.filter((o) => (email && (o.email ?? '').toLowerCase() === email) || (phone.length >= 9 && digits(o.phone).slice(-9) === phone.slice(-9)));
+      nodes = all.filter((o) => ownsOrder(o, email, phone));
       by = email ? 'email' : 'phone number';
     }
   } catch (err) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asksAboutOrder, describeOrder, orderNumberIn, ukStock, workingDaysBetween } from '../../src/shopify/orders';
+import { asksAboutOrder, describeOrder, orderNumberIn, ukStock, workingDaysBetween, ownsOrder } from '../../src/shopify/orders';
 
 const DAY = 86_400_000;
 const order = (o: Partial<Parameters<typeof describeOrder>[0]> = {}) => ({
@@ -80,5 +80,12 @@ describe('order questions', () => {
     expect(label).toMatch(/has not scanned the parcel yet/);
     expect(label).toMatch(/chasing the warehouse and the courier/);
     expect(label).toMatch(/order_status/);
+  });
+
+  it('matches an order by the phone in the delivery address when the order itself has none', () => {
+    const o = { email: null, phone: null, shippingAddress: { countryCodeV2: 'DE', phone: '+49 1516 8590887' } };
+    expect(ownsOrder(o, '', '4915168590887')).toBe(true);
+    expect(ownsOrder(o, '', '4915168590000')).toBe(false);
+    expect(ownsOrder({ ...o, email: 'A@b.com'.toLowerCase() }, 'a@b.com', '')).toBe(true);
   });
 });
