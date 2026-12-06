@@ -296,9 +296,14 @@ describe('who gets a reminder', () => {
     const dupNew = await seed({ phone_e164: dupPhone, age_hours: 2 });
     const dupOld = await seed({ phone_e164: dupPhone, age_hours: 5 });
 
+    // No phone but an email: reached by email instead (WhatsApp first, email only without a phone).
+    const byEmail = await seed({ phone_e164: null, phone_raw: null });
+    await sql('UPDATE checkouts SET email = ? WHERE id = ?', ['jamie@example.com', byEmail]);
+
     const view = await overview();
     const codes = Object.fromEntries(view.skipped.map((s: any) => [s.id, s.code]));
-    expect(view.eligible.map((e: any) => e.id).sort()).toEqual([ok, dupNew].sort());
+    expect(view.eligible.map((e: any) => e.id).sort()).toEqual([ok, dupNew, byEmail].sort());
+    expect(view.eligible.find((e: any) => e.id === byEmail).phone_masked).toBe('Email ja***@example.com');
     expect(codes).toMatchObject({
       [completed]: 'completed', [noPhone]: 'no_phone', [badPhone]: 'invalid_phone', [tooRecent]: 'too_recent', [tooOld]: 'too_old', [dupOld]: 'duplicate_number',
     });
