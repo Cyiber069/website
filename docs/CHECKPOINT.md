@@ -76,3 +76,4 @@ Merge A and B when both report, run all checks, push, send extension 0.4.0 zip. 
 * Weekly report: `#/report`, `GET /api/reports/weekly?week=`, finished weeks kept in settings state `weekly:<monday>`.
 * Knowledge v21 and playbook v12: Ireland, Albania and others, Shop Pay 4 / Klarna 3 / no Clearpay, spare 72V to the owner, the supplier list "confirming with the warehouse".
 * Not built: follow up on quiet buyers (owner said no). Fitting help pack waits for the owner's video and manual links.
+* Thank you message: each new order gets one thank you from `shippedTick` (`thanks:<order>`), WhatsApp first, else Gmail. Not tried against real Shopify.

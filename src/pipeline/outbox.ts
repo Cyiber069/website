@@ -6,6 +6,7 @@ import { getSettings } from '../lib/settings';
 import { DAY, MIN } from '../lib/time';
 import { isLegacyExtension } from '../lib/version';
 import { alertOwner } from './alerts';
+import { thanksForEmail } from '../shopify/shipped';
 
 export const MAX_ATTEMPTS = 3;
 const LEASE_MS = 3 * MIN;
@@ -585,10 +586,10 @@ export async function completeJob(env: Env, device: DeviceRow, id: string, resul
     if (byEmail) await run(db, `UPDATE checkouts SET status = 'queued', outbox_id = ?, skip_reason = NULL, updated_at = ? WHERE id = ?`, byEmail, now, row.ref_id);
     else await run(db, `UPDATE checkouts SET status = 'failed', skip_reason = ?, updated_at = ? WHERE id = ?`, code, now, row.ref_id);
   }
-  // A shipped message to a number that is not on WhatsApp goes by email instead (the job carries both).
-  if (row.channel === 'whatsapp' && (row.ref_id ?? '').startsWith('shipped:') && (code === 'not_on_whatsapp' || code === 'invalid_number')) {
+  // A shipped or thank you message to a number that is not on WhatsApp goes by email instead (the job carries both).
+  if (row.channel === 'whatsapp' && /^(shipped|thanks):/.test(row.ref_id ?? '') && (code === 'not_on_whatsapp' || code === 'invalid_number')) {
     const t = parseJson<Partial<JobTarget>>(row.target, {});
-    if (t.email) await enqueue(db, { channel: 'gmail', kind: 'new_chat', source: 'manual', ref_id: row.ref_id, dedupe_key: `shipped-email:${row.ref_id}`, target: emptyTarget({ email: t.email, title: t.title ?? null, subject: t.subject ?? 'Your order has shipped' }), parts: parseJson<string[]>(row.parts, []), expires_at: now + DAY });
+    if (t.email) await enqueue(db, { channel: 'gmail', kind: 'new_chat', source: 'manual', ref_id: row.ref_id, dedupe_key: `email:${row.ref_id}`, target: emptyTarget({ email: t.email, title: t.title ?? null, subject: t.subject ?? 'Your order has shipped' }), parts: parseJson<string[]>(row.parts, []).map(thanksForEmail), expires_at: now + DAY });
   }
   if (row.source !== 'alert') {
     const mins = Math.round((now - busySince) / MIN);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { shippedMessage, type ShippedOrder } from '../../src/shopify/shipped';
+import { shippedMessage, thanksForEmail, thanksMessage, type ShippedOrder } from '../../src/shopify/shipped';
 
 const order = (over: Partial<ShippedOrder> = {}): ShippedOrder => ({
   name: '#1036', email: 'a@b.com', phone: null, cancelledAt: null, shippingAddress: { firstName: 'Sam', countryCodeV2: 'GB' },
@@ -19,5 +19,12 @@ describe('your order has shipped', () => {
     expect(shippedMessage(order(), since + 3 * 3600_000)).toBeNull();
     expect(shippedMessage(order({ fulfillments: [{ createdAt: '2026-12-06T10:00:00Z', trackingInfo: [{ number: null, url: null, company: null }] }] }), since)).toBeNull();
     expect(shippedMessage(order({ cancelledAt: '2026-12-06T11:00:00Z' }), since)).toBeNull();
+  });
+  it('thanks a new order, with the right way to reach us on each channel', () => {
+    const wa = thanksMessage(order(), 'whatsapp');
+    expect(wa).toContain('Hi Sam, thank you for your order #1036');
+    expect(wa).toContain('here on WhatsApp');
+    expect(thanksForEmail(wa)).toBe(thanksMessage(order(), 'gmail'));
+    expect(thanksForEmail(wa)).not.toContain('WhatsApp');
   });
 });
