@@ -159,6 +159,15 @@ async function mockLatency(input: DecideInput, deadlineAt: number | undefined): 
   await sleep(wait);
 }
 
+/**
+ * Only a sticker, an emoji or a post the inbox cannot show (TikTok: "This message type isn't supported"), and the
+ * model still wants the owner: nothing was asked, so it is never Urgent. One friendly line carries the chat on.
+ */
+export function neverUrgentForUnseeable(d: Decision, onlyUnseeable: boolean): Decision {
+  if (!onlyUnseeable || d.action !== 'escalate' || d.tone.language !== 'en') return d;
+  return { ...d, action: 'reply', parts: ['Hey! What would you like to know?'], escalate: null, confidence: 1, note: `${d.note} (nothing to see and nothing asked: answered, not Urgent)`.trim() };
+}
+
 export async function decide(env: Env, inputIn: DecideInput, opts: DecideOptions = {}): Promise<Decision> {
   const { deadlineAt } = opts;
   const settings = await getSettings(env.DB);
@@ -431,7 +440,7 @@ export async function decide(env: Env, inputIn: DecideInput, opts: DecideOptions
       console.error('Sonnet could not answer, the chat goes to the owner:', err.code);
     }
   }
-  return d;
+  return neverUrgentForUnseeable(d, onlyUnseeable);
 }
 
 /**
