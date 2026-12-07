@@ -78,3 +78,4 @@ Merge A and B when both report, run all checks, push, send extension 0.4.0 zip. 
 * Not built: follow up on quiet buyers (owner said no). Fitting help pack waits for the owner's video and manual links.
 * Thank you message: each new order gets one thank you from `shippedTick` (`thanks:<order>`), WhatsApp first, else Gmail. Not tried against real Shopify.
 * 7 Dec: supplier answers taught (owner rules v22, playbook v13). Open with the owner: what answer 6 "Not supported" was for, and the range table against the supplier's 2 to 2.5 km per Ah.
+* 7 Dec: outreach runs day and night, rests when the day's messages are sent (`done_today`), tab stays open and reopens within a minute (extension 0.7.3). Urgent cards parked by code now use the brain's note as the headline, with a "What is urgent" label.

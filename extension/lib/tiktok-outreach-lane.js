@@ -57,7 +57,8 @@ function rightPage(step, url) {
   return p.startsWith('/messages');
 }
 
-async function openTab(url) {
+/** The outreach tab, made if it is not there. It stays open the whole time outreach is on, so the owner can see it. */
+async function ensureTab() {
   const id = await tabId();
   let tab = null;
   if (id) { try { tab = await chrome.tabs.get(id); } catch { tab = null; } }
@@ -72,13 +73,18 @@ async function openTab(url) {
     await setTab(tab.id);
     try { await chrome.tabs.update(tab.id, { autoDiscardable: false }); } catch { /* closed */ }
   }
+  return tab;
+}
+
+async function openTab(url) {
+  const tab = await ensureTab();
   await chrome.tabs.update(tab.id, { url });
 }
 
 /** Between steps the tab rests on the extension's own page: nothing of TikTok stays open in it, and a restart finds it again. */
 async function park() {
-  const id = await tabId();
-  if (id) { try { await chrome.tabs.update(id, { url: PARKED }); } catch { /* closed */ } }
+  const tab = await ensureTab();
+  if (tab.url !== PARKED) { try { await chrome.tabs.update(tab.id, { url: PARKED }); } catch { /* closed */ } }
 }
 
 async function closeTab() {
@@ -105,6 +111,8 @@ export async function tick(force = false) {
       s.step = null;
       await save(s);
     }
+    // Closed by hand or by a Chrome restart: back within a minute while outreach is on.
+    if (s.on && !s.step) await ensureTab();
     if (!force && now < s.next_at) return;
     let res;
     try {
@@ -118,11 +126,13 @@ export async function tick(force = false) {
     if (!res || !['search', 'vet', 'send'].includes(res.step)) {
       s.next_at = now + Math.max(15_000, Number(res?.next_ms) || 60_000);
       await save(s);
-      if (res?.enabled === false) await closeTab();
+      s.on = res?.enabled !== false;
+      await save(s);
+      if (!s.on) await closeTab();
       else await park();
       return;
     }
-    Object.assign(s, { step: res, at: now, handed: false, next_at: 0 });
+    Object.assign(s, { step: res, at: now, handed: false, next_at: 0, on: true });
     await save(s);
     await openTab(await urlFor(res));
   } catch (err) {

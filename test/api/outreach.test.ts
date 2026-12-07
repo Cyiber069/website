@@ -61,12 +61,8 @@ describe('creator outreach planner', () => {
     expect(s).toMatchObject({ step: 'wait', enabled: false });
   });
 
-  it('only works between 10:00 and 20:00 UK time', async () => {
-    await clock(londonDateTimeToTs(londonTime(now).date, 8));
-    expect(await next(undefined, 0)).toMatchObject({ step: 'wait', why: 'hours' });
-    await clock(londonDateTimeToTs(londonTime(now).date, 20, 5));
-    expect(await next(undefined, 0)).toMatchObject({ step: 'wait', why: 'hours' });
-    await clock(londonDateTimeToTs(londonTime(now).date, 10, 1));
+  it('works day and night', async () => {
+    await clock(londonDateTimeToTs(londonTime(now).date, 3));
     expect((await next(undefined, 0)).step).toBe('search');
   });
 
@@ -126,7 +122,7 @@ describe('creator outreach planner', () => {
     await clock(londonDateTimeToTs(londonTime(now).date, 18));
     for (let i = 0; i < 5; i++) await sql(`INSERT INTO tt_creators (handle, uid, status, created_at, sent_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)`, [`day${i}`, String(uidN++), i ? 'sent' : 'failed', now - (6 + i) * 60 * MIN, now - (6 + i) * 60 * MIN, now]);
     await addApproved('e.five');
-    expect((await next(undefined, 0)).step).not.toBe('send');
+    expect(await next(undefined, 0)).toMatchObject({ step: 'wait', why: 'done_today' }); // rests: no search or check either
     await settings({ per_day: 6 });
     expect((await next(undefined, 6)).step).toBe('send');
     expect((await settings({ per_day: 16 })).status).toBe(400);

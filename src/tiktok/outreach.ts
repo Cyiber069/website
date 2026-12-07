@@ -12,7 +12,7 @@ import { tiktokElsewhere } from '../pipeline/leader';
 import { all, clip, one, run, stmt } from '../lib/db';
 import { logEvent } from '../lib/events';
 import { getSettings, getState, setState } from '../lib/settings';
-import { londonDateTimeToTs, londonTime, nextLondonHour, MIN } from '../lib/time';
+import { DAY, londonDateTimeToTs, londonTime, MIN } from '../lib/time';
 
 export type CreatorStatus = 'found' | 'vetted' | 'approved' | 'sending' | 'sent' | 'pending_request' | 'skipped' | 'failed' | 'replied';
 
@@ -40,8 +40,6 @@ const BLANK: OutState = { stopped_reason: '', stopped_at: 0, alerted: false, fai
 
 export const HOUR_CAP = 3;
 export const MAX_PER_DAY = 15;
-const START_HOUR = 10;
-const END_HOUR = 20;
 const VETTED_WAITING = 10;
 const FOUND_WAITING = 20;
 const SEARCH_GAP = 20 * MIN;
@@ -217,11 +215,9 @@ const wait = (ms: number, why: string, enabled = true): Step => ({ step: 'wait',
 
 async function plan(env: Env, o: OutreachSettings, st: OutState, device: string, now: number): Promise<Step> {
   const db = env.DB;
-  if (!o.enabled) return wait(10 * MIN, 'off', false);
+  if (!o.enabled) return wait(3 * MIN, 'off', false);
   if (o.paused) return wait(5 * MIN, 'paused');
   if (st.stopped_reason) return wait(10 * MIN, 'stopped');
-  const hour = londonTime(now).hour;
-  if (hour < START_HOUR || hour >= END_HOUR) return wait(nextLondonHour(now, START_HOUR) - now, 'hours');
   if (st.step && now - st.step.at < STEP_TTL) return wait(STEP_TTL - (now - st.step.at), 'busy');
   if (st.step) {
     // No answer in time. A send that may have gone is never tried again.
@@ -242,10 +238,11 @@ async function plan(env: Env, o: OutreachSettings, st: OutState, device: string,
   const lastHour = sends.filter((x) => x.sent_at > now - 3_600_000).length;
   const perDay = Math.min(MAX_PER_DAY, Math.max(1, Math.round(o.per_day)));
   let sendAt = Infinity; // when a send could go next, for the wait
+  // The day's messages are sent: rest until midnight UK. No searching or checking either, so nothing is spent (owner, 2026-12-07).
+  if (today >= perDay) return wait(dayStart(now) + DAY - now, 'done_today');
 
   if (n('approved')) {
-    if (today >= perDay) sendAt = nextLondonHour(now, START_HOUR);
-    else if (lastHour >= HOUR_CAP) sendAt = Math.min(...sends.filter((x) => x.sent_at > now - 3_600_000).map((x) => x.sent_at)) + 3_600_000;
+    if (lastHour >= HOUR_CAP) sendAt = Math.min(...sends.filter((x) => x.sent_at > now - 3_600_000).map((x) => x.sent_at)) + 3_600_000;
     else if (now < st.next_send_at) sendAt = st.next_send_at;
     else {
       const list = await all<CreatorRow>(db, `SELECT * FROM tt_creators WHERE status = 'approved' ORDER BY COALESCE(vetted_at, created_at), created_at LIMIT 5`);

@@ -788,7 +788,8 @@ export async function processConversation(env: Env, convId: string, device: Devi
       draft = decision.parts.join('\n');
       act = 'escalate';
       decision.escalate = decision.escalate ?? {
-        question: clip(lastMsgNow.body, 300),
+        // The agent's own note says what the chat is about. Their last message alone ("how long does it take?") told the owner nothing.
+        question: clip(decision.note, 400) || clip(lastMsgNow.body, 300),
         reason: promisesCode ? 'The reply says a discount code is ready, but no code was made' : decision.flags.needs_human ? 'Looks like this one needs a person' : 'Not confident enough to answer alone',
         category: 'low_confidence',
       };
