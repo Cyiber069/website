@@ -8,7 +8,6 @@ const LINKS = [
   ['ask', 'i-brain', 'Ask the agent', 'Chat with the agent. Add a screenshot, talk or type.'],
   ['report', 'i-health', 'Weekly report', 'How the week went and what to fix next. Every past week is kept.'],
   ['discounts', 'i-tag', 'Discount codes', 'Codes for creators and sponsors, sent in their chat.'],
-  ['outreach', 'i-send', 'Creator outreach', 'Finds ebike creators on TikTok and offers them a code.'],
   ['connections', 'i-plug', 'Connections', 'Laptop, AI brain, Shopify, notifications, password.'],
   ['health', 'i-health', 'Health', 'Is everything working, and what went wrong if not.'],
 ];
