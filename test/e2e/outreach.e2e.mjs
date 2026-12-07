@@ -86,6 +86,8 @@ async function main() {
     const u = new URL(route.request().url());
     const page = (body) => route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body });
     if (u.pathname.startsWith('/messages')) {
+      // A business account: the first plain chat address is moved to Business Suite, like real TikTok does.
+      if (u.searchParams.has('u') && !hits.bounced && u.searchParams.get('scene') !== 'business') { hits.bounced = 1; return page(`<!doctype html><script>location.replace('/business-suite/messages${u.search}&from=homepage')</script>`); }
       if (u.searchParams.has('u')) { hits.chat++; return page(CHAT_HTML); }
       return page(INBOX_HTML);
     }
@@ -180,6 +182,9 @@ async function main() {
   assert.equal(lane.state, 'no_tab');
   pass('inbox lane: no tab while only the outreach tab is on /messages');
 
+  // The visit above may have landed on top of a profile check that had just started: put the tab back on it.
+  const mid = await msg({ type: 'outreach', op: 'tick' });
+  if (mid.step?.step === 'vet' && !mid.handed) await popup.evaluate(([id, url]) => chrome.tabs.update(id, { url }), [outTab, `https://www.tiktok.com/@${mid.step.handle}?lang=en`]);
   await until('Mia vetted and skipped', async () => (await creator('mia_b'))?.status === 'skipped');
   assert.match((await creator('mia_b')).reason, /Only 300 followers/);
   assert.ok(await creator('plain.rider'), 'a result outside the known markup is still found by its video link');

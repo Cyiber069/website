@@ -22,6 +22,8 @@ const URLS = {
   search: 'https://www.tiktok.com/search/video?q={q}',
   profile: 'https://www.tiktok.com/@{handle}?lang=en',
   chat: 'https://www.tiktok.com/messages?lang=en&u={uid}',
+  // A business account is moved from /messages to Business Suite, where the page cannot be worked. This form stays on /messages.
+  chat_business: 'https://www.tiktok.com/messages?allow_label=true&lang=en&scene=business&u={uid}',
 };
 
 let tabCache = null;
@@ -45,7 +47,8 @@ async function urlFor(step) {
   const fill = (t, k, v) => String(t).replace(`{${k}}`, encodeURIComponent(v));
   if (step.step === 'search') return fill(urls.search, 'q', step.term);
   if (step.step === 'vet') return fill(urls.profile, 'handle', step.handle);
-  return fill(urls.chat, 'uid', step.uid);
+  const biz = (await chrome.storage.local.get('outreach_business').catch(() => ({}))).outreach_business;
+  return fill(biz ? urls.chat_business : urls.chat, 'uid', step.uid);
 }
 
 /** The page a step must be on: a page elsewhere (an old page, a redirect) never gets it, a sign in page does (to say so). */
@@ -134,7 +137,7 @@ export async function tick(force = false) {
       else await park();
       return;
     }
-    Object.assign(s, { step: res, at: now, handed: 0, typed: false, next_at: 0, on: true });
+    Object.assign(s, { step: res, at: now, handed: 0, typed: false, biz: false, next_at: 0, on: true });
     await save(s);
     await openTab(await urlFor(res));
   } catch (err) {
@@ -154,6 +157,22 @@ async function handle(msg, sender) {
     case 'step': {
       if (!mine) return { step: null };
       const s = await load();
+      // TikTok moved the chat to Business Suite (a business account): open the business form of the chat instead,
+      // and remember it. If TikTok still moves it, stop and say so: nothing was typed.
+      if (s.step?.step === 'send' && /^\/business-suite\//i.test(new URL(sender.url || sender.tab.url).pathname)) {
+        if (!s.biz) {
+          s.biz = true; s.at = Date.now();
+          await save(s);
+          await chrome.storage.local.set({ outreach_business: true });
+          await chrome.tabs.update(own, { url: await urlFor(s.step) });
+        } else {
+          s.result = { step: 'send', handle: s.step.handle, outcome: 'not_sent', blocked: 'warning', notice: 'TikTok keeps opening Business Suite instead of the chat' };
+          s.step = null;
+          await save(s);
+          tick(true);
+        }
+        return { step: null };
+      }
       if (!s.step || s.typed || (Number(s.handed) || 0) >= 3 || !rightPage(s.step, sender.url || sender.tab.url)) return { step: null };
       s.handed = (Number(s.handed) || 0) + 1; // a reload before anything was typed may start again, a reload after never
       await save(s);
