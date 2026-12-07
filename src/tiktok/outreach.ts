@@ -226,7 +226,7 @@ async function takeResult(env: Env, settings: Settings, st: OutState, r: StepRes
 }
 
 export type Step =
-  | { step: 'wait'; next_ms: number; enabled: boolean; why: string }
+  | { step: 'wait'; next_ms: number; enabled: boolean; why: string; say?: string }
   | { step: 'search'; term: string }
   | { step: 'vet'; handle: string }
   | { step: 'send'; handle: string; uid: string; nickname: string; text: string };
@@ -237,7 +237,7 @@ async function plan(env: Env, o: OutreachSettings, st: OutState, device: string,
   const db = env.DB;
   if (!o.enabled) return wait(3 * MIN, 'off', false);
   if (o.paused) return wait(5 * MIN, 'paused');
-  if (st.stopped_reason) return wait(10 * MIN, 'stopped');
+  if (st.stopped_reason) return { ...wait(10 * MIN, 'stopped'), say: st.stopped_reason } as Step; // shown on the resting tab
   if (st.step && now - st.step.at < STEP_TTL) return wait(STEP_TTL - (now - st.step.at), 'busy');
   if (st.step) {
     // No answer in time. A send that may have gone is never tried again.

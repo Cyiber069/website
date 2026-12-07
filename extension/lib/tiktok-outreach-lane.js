@@ -128,6 +128,7 @@ export async function tick(force = false) {
       s.next_at = now + Math.max(15_000, Number(res?.next_ms) || 60_000);
       await save(s);
       s.on = res?.enabled !== false;
+      s.why = String(res?.why || ''); s.say = String(res?.say || '').slice(0, 300); // the resting tab says why it rests
       await save(s);
       if (!s.on) await closeTab();
       else await park();
