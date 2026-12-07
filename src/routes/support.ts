@@ -130,6 +130,10 @@ export async function buildReport(db: D1Database, now: number): Promise<Record<s
     message_counts: messageCounts,
     // The question and the customer's words of each Urgent item, contact details masked, so the open ones can be answered.
     urgent: urgent.map((u) => ({ ...u, reason: scrub(cut(u.reason, 300)), question: scrub(cut(u.question, 500)), customer_message: scrub(cut(u.customer_message, 500)) })),
+    outreach: {
+      state: await getState<Record<string, unknown> | null>(db, 'outreach', null),
+      creators: await all<Record<string, unknown>>(db, 'SELECT handle, status, reason, followers, updated_at FROM tt_creators ORDER BY updated_at DESC LIMIT 25').catch(() => []),
+    },
     llm_usage: llm,
     // Agent replies in the last 24 hours: time from the customer's message to sent, in ms.
     reply_times: { ...replies, slowest: replies.slowest ? { ...replies.slowest, customer: initial(replies.slowest.customer) } : null },

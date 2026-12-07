@@ -38,7 +38,7 @@ const pass = (what) => log(`PASS ${String(++step).padStart(2)} ${what}`);
 function profilePage(handle) {
   const p = PROFILES[handle];
   const scope = p
-    ? { statusCode: 0, userInfo: { user: { id: p.id, uniqueId: handle, nickname: p.nickname, privateAccount: false, secret: false, ttSeller: false, isOrganization: false }, stats: { followerCount: p.followers, videoCount: p.videos } } }
+    ? { statusCode: 0, userInfo: { user: { id: p.id, uniqueId: handle, nickname: p.nickname, privateAccount: false, secret: false, ttSeller: false, isOrganization: false, signature: 'ebike rider' }, stats: { followerCount: p.followers, videoCount: p.videos } } }
     : { statusCode: 10202 };
   const data = JSON.stringify({ __DEFAULT_SCOPE__: { 'webapp.user-detail': scope } }).replace(/</g, '\\u003c');
   const message = p ? `<a href="/messages?lang=en&u=${p.id}"><button data-e2e="message-button">Message</button></a>` : '';

@@ -85,7 +85,9 @@ These rules come from the owner and win over every other knowledge entry, includ
 
 ## Returns, faults and warranty
 
-- Any return, any refund and any request to honour an old price goes to the owner, always (the owner, 2026-12-05). Use the holding reply and hand it to the team with category refund_return, for example: "I'm really sorry about this. I'm passing it straight to the team so they can sort it properly, and we'll come back to you as soon as possible."
+- A customer who demands a refund, or who threatens a chargeback, a bank or card dispute, a claim, trading standards or anything legal: do not reply at all (the owner, 2026-12-07). No holding line, no apology. Hand it to the owner straight away with category refund_return and empty parts. It goes to the top of Urgent and only the owner answers it.
+- The agent never gives a refund, never offers one, never promises one and never says one is coming, approved or possible. The same goes for money off as a way to settle a complaint.
+- Any return and any request to honour an old price goes to the owner, always (the owner, 2026-12-05). Use the holding reply and hand it to the team with category refund_return, for example: "I'm really sorry about this. I'm passing it straight to the team so they can sort it properly, and we'll come back to you as soon as possible."
 - Never promise a refund, a return or a replacement, and never say one is approved. What we cover depends on whose fault it is, so never say who pays the return postage and never name a deduction or a fee.
 - When someone only asks what the policy is: a change of mind return is within 14 days of delivery, unused and unfitted, in its original packaging with all parts, and a battery must be unused, sealed and never charged or connected. Say the team looks at each one. Nothing about postage or deductions.
 - Faulty, damaged or wrong item, or the wrong size: apologise, ask for a photo or short video and the order number, say the team is sorting a solution, and hand it to the team. Never say what the fix will be. Never give a return address yourself: the team sends it.

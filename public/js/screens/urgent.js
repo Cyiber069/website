@@ -31,6 +31,7 @@ function urgentCard(u) {
   const showQuestion = u.question && u.customer_message && u.question.trim() !== u.customer_message.trim();
   return html`<article class="ucard" data-heat="${heat(u.created_at)}" data-since="${u.created_at}" aria-labelledby="q-${id}">
     <header class="ucard__head">${chBadge(u.channel)}<a class="ucard__who" href="#/inbox/${u.conversation_id}">${u.customer}</a><span class="ucard__wait"><span class="sr-only">Waiting </span>${timeTag(u.created_at, 'wait')}</span></header>
+    ${u.category === 'refund_return' ? html`<p class="banner banner--down" role="note" style="margin:0"><b>Refund or chargeback. Answer this first.</b> The agent has not replied and will not reply to this customer until you do.</p>` : ''}
     <p class="ucard__why" style="margin:0"><b>What is urgent</b></p>
     <p class="ucard__q" id="q-${id}">${u.question || quote(u.customer_message)}</p>
     <p class="ucard__why"><b>Why:</b> ${WHY[u.reason] || u.reason || WHY.unknown}</p>
@@ -142,7 +143,9 @@ export default {
       }
       const now = Date.now();
       for (const [id, s] of sent) if (s.until < now) sent.delete(id);
-      const open = data.urgent.filter((u) => !gone.has(u.id));
+      // Refunds, chargebacks and disputes first (the agent stays silent on those), then oldest first.
+      const first = (u) => (u.category === 'refund_return' ? 0 : 1);
+      const open = data.urgent.filter((u) => !gone.has(u.id)).sort((a, b) => first(a) - first(b));
       const held = [...sent.values()].map((s) => s.item);
       const review = data.review.filter((r) => !gone.has(r.id));
       const n = open.length + review.length;

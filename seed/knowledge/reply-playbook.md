@@ -237,9 +237,12 @@ Customers outside the UK usually think in km/h: give km/h first for them, with m
 
 # 9. Refunds, returns, cancellations, complaints (always hand to the team)
 
-**Q: I want a refund / cancel my order / I'll go to my bank**
+**Q: I want a refund / I want my money back / I'll go to my bank / chargeback / legal threat**
+> (Send nothing. No reply and no holding line. Hand it to the owner with category refund_return and empty parts. Never agree to a refund, never refuse one, never promise one.)
+
+**Q: Cancel my order / I want to return it**
 > I'm really sorry about this. I'm passing it straight to the team so they can sort it properly, and we'll come back to you as soon as possible.
-> (Hand to the team. Never agree to a refund, never refuse one, never mention timescales. A request to honour an old price goes the same way.)
+> (Hand to the team. Never mention timescales. A request to honour an old price goes the same way.)
 
 **Q: Angry customer / formal complaint**
 > I'm really sorry, you shouldn't have had this experience. I've passed this to the owner and you'll hear back as soon as possible.

@@ -22,7 +22,7 @@ import { recordSalesRead } from '../sales/leads'; // SALES: lead stage tracking
 import { applyMeta, describeForBrain, parseMeta, type BrainMedia, type MediaExtra } from '../vision';
 import { parseVoiceMeta, transcribeForBrain, type BrainVoice } from '../speech';
 import { wordsOf } from '../brain/prompt';
-import { SOFT_CATEGORIES, promisesFollowUp } from '../brain/rules';
+import { SOFT_CATEGORIES, asksMoneyBack, promisesFollowUp } from '../brain/rules';
 import { noteGap } from '../kb/gaps';
 
 const KINDS: MessageKind[] = ['text', 'image', 'voice', 'video', 'sticker', 'document', 'other'];
@@ -777,6 +777,19 @@ export async function processConversation(env: Env, convId: string, device: Devi
       await logEvent(db, { level: 'warn', type: 'opt_out', channel: conv!.channel, conversation_id: convId, message: `${who} asked not to be messaged. They will not be contacted again.` });
     }
 
+    // Refund, chargeback, dispute or legal threat (owner, 2026-12-07): the agent never answers. No reply, no
+    // holding line, no suggested reply. It goes to Urgent, first in the list, and stays silent until the owner answers.
+    const moneyBack = decision.action !== 'ignore' && (asksMoneyBack(unanswered.map((m) => m.body ?? '').join('\n'))
+      || decision.escalate?.category === 'refund_return' || openUrgent?.category === 'refund_return');
+    if (moneyBack) {
+      decision.action = 'escalate';
+      decision.escalate = {
+        question: decision.escalate?.question || decision.note || clip(lastMsgNow.body, 300),
+        reason: 'Refund, chargeback or dispute. The agent never answers these, it is yours to answer', category: 'refund_return',
+      };
+      decision.parts = [];
+    }
+
     let act = decision.action;
     let draft: string | null = null;
     // SALES: the parts queued to the customer this turn, so the product link we sent is remembered.
@@ -866,7 +879,7 @@ export async function processConversation(env: Env, convId: string, device: Devi
           await run(db, `UPDATE conversations SET status = 'waiting_owner' WHERE id = ?`, convId);
           await logEvent(db, { level: 'warn', type: 'escalated', channel: conv!.channel, conversation_id: convId, message: `Needs you: ${who} asked "${clip(esc.question, 160)}"`, data: { urgent_id: urgentId } });
           await holdingLine(urgentId);
-          await alertOwner(env, settings, { kind: 'urgent', title: 'A customer question needs you', body: `${who}: ${clip(esc.question, 120)}`, path: '/#/urgent' });
+          await alertOwner(env, settings, { kind: 'urgent', title: moneyBack ? 'Refund or chargeback. Answer this first' : 'A customer question needs you', body: `${who}: ${clip(esc.question, 120)}`, path: '/#/urgent' });
         } else {
           reason = 'already_with_owner';
         }

@@ -101,6 +101,7 @@
     const button = code === 0 ? await waitFor(() => q('outreach.profile.message_button', document, QUIET), { timeout: 8000 }) : null;
     return {
       data: true, status_code: code, uid: String(user.id || ''), nickname: String(user.nickname || '').slice(0, 80),
+      bio: String(user.signature || '').slice(0, 500),
       followers: Number(stats.followerCount ?? -1), videos: Number(stats.videoCount ?? -1),
       private: Boolean(user.privateAccount || user.secret), seller: Boolean(user.ttSeller), organisation: Boolean(user.isOrganization),
       message_button: Boolean(button),
@@ -139,11 +140,14 @@
     if (!editor) {
       const tip = q('state.request_pending', box, QUIET);
       if (tip && rx('text.request_pending').test(textOf(tip))) return done('skipped', 'A message request is already waiting');
+      // Nothing was typed, so this is not a failed send. The server stops outreach if it keeps happening.
       ACX.snapshot('tiktok.outreach.no_composer', box);
-      return done('failed', 'No message box in the chat');
+      return done('skipped', 'No message box in their chat. They may only take messages from friends', { no_box: true });
     }
 
     // Paste once. If TikTok does not take it, nothing went: clear it and say so.
+    const go = await ACX.toWorker({ type: 'outreach', op: 'typing' });
+    if (!go || !go.ok) return done('failed', 'The extension restarted before typing');
     try {
       await ACX.insertText(editor, text);
     } catch (err) {

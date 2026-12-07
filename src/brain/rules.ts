@@ -414,3 +414,10 @@ export const promisesRefund = (text: string): boolean => REFUND_PROMISE.test(tex
 export function withoutRefundPromise(text: string): string {
   return text.split(/(?<=[.!?])\s+/).filter((x) => !promisesRefund(x)).join(' ').trim();
 }
+
+/**
+ * A refund demand, a chargeback, a bank or card dispute, or a legal threat (owner, 2026-12-07): the agent never
+ * answers these. A question about the returns policy before buying does not match: the brain sorts that one.
+ */
+const MONEY_BACK = /\b(charge\s?back|dispute|trading standards|small claims|ombudsman|solicitor|lawyer|legal action|take (?:you|this) to court|sue you|report(?:ing)? you|my bank|card (?:company|provider)|paypal (?:claim|case)|scam(?:med|mers?)?|fraud)\b|\b(?:want|need|give|get|send|process|issue|request|demand|expect|asking for|waiting (?:for|on))\b.{0,30}\b(?:refund|money back)\b|\b(?:refund|money back)\b.{0,12}\b(?:me|now|please|asap|today|immediately|or else|or i)\b|\bwhere(?:'?s| is) my (?:refund|money)\b|\brefund(?:ed)?\b.{0,25}\b(?:not|never|still|hasn'?t|havent|haven'?t)\b/i;
+export const asksMoneyBack = (text: string): boolean => MONEY_BACK.test(text.replace(/[\u2019\u2018]/g, "'"));

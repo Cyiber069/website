@@ -32,7 +32,7 @@ const row = async (handle: string) => (await sql('SELECT * FROM tt_creators WHER
 const overview = async () => (await api('/api/outreach')).data;
 let uidN = 7000000000;
 const vetOk = (handle: string, extra: Record<string, unknown> = {}) => ({
-  step: 'vet', handle, data: true, status_code: 0, uid: String(uidN++), nickname: `Nick ${handle}`, followers: 5000, videos: 20,
+  step: 'vet', handle, data: true, status_code: 0, uid: String(uidN++), nickname: `Nick ${handle}`, bio: 'ebike rider', followers: 5000, videos: 20,
   private: false, seller: false, organisation: false, message_button: true, ...extra,
 });
 async function addApproved(handle: string) {

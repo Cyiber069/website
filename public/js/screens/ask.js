@@ -96,7 +96,7 @@ export default {
 
     async function send(text) {
       if (thinking || (!text && !pics.length)) return;
-      stopMic();
+      stopMic(true);
       const images = pics.map(({ preview, ...p }) => p);
       chat.push({ from: 'owner', text, pics: pics.length });
       pics = []; thinking = true; paint();
@@ -114,36 +114,58 @@ export default {
     }
 
     // Talk and it writes: the browser's own speech to text, shown in the box as you speak. Nothing is sent until you press Send.
-    function stopMic() { if (rec) { try { rec.stop(); } catch { /* already stopped */ } } }
+    // drop: throw away what is still being heard (after Send or Start again), so old words never come back.
+    function stopMic(drop) {
+      if (!rec) return;
+      if (drop === true) { rec.onresult = null; rec.heard = false; }
+      try { if (drop === true) rec.abort(); else rec.stop(); } catch { /* already stopped */ }
+    }
+    const spaced = (t) => (t ? t.replace(/\s*$/, ' ') : '');
     function toggleMic() {
       const btn = $('#ask-mic', view);
       if (rec) return stopMic();
-      const base = input.value ? input.value.replace(/\s*$/, ' ') : '';
-      rec = new Speech();
-      rec.lang = 'en-GB'; rec.continuous = true; rec.interimResults = true;
-      rec.onresult = (e) => { input.value = base + Array.from(e.results).map((r) => r[0].transcript).join(''); input.dispatchEvent(new Event('input', { bubbles: true })); };
-      rec.onerror = (e) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') toast('Allow the microphone for this page to talk to the agent.'); };
-      rec.onend = () => { rec = null; btn.setAttribute('aria-pressed', 'false'); btn.classList.remove('btn--primary'); };
+      const r = rec = new Speech();
+      r.base = spaced(input.value); r.from = 0; r.seen = 0; r.heard = false;
+      r.lang = 'en-GB'; r.continuous = true; r.interimResults = true;
+      r.onresult = (e) => {
+        r.seen = e.results.length;
+        const said = Array.from(e.results).slice(r.from).map((x) => x[0].transcript).join('');
+        if (said.trim()) r.heard = true;
+        input.value = r.base + said; input.dispatchEvent(new Event('input', { bubbles: true }));
+      };
+      r.onerror = (e) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') toast('Allow the microphone for this page to talk to the agent.'); };
+      r.onend = () => { if (rec === r) rec = null; btn.setAttribute('aria-pressed', 'false'); btn.classList.remove('btn--primary'); if (r.heard) tidy(); };
       btn.setAttribute('aria-pressed', 'true'); btn.classList.add('btn--primary');
-      rec.start();
+      r.start();
+    }
+    // The owner changed the box by hand while the mic is on: keep what they left, forget what was heard before.
+    function edited() { if (rec) { rec.base = spaced(input.value); rec.from = rec.seen; } }
+    // When the mic goes off the agent fixes misheard words. Skipped if the box changed while it was thinking.
+    async function tidy() {
+      const before = input.value;
+      if (before.trim().split(/\s+/).length < 3) return;
+      try {
+        const res = await post('/api/ask/tidy', { text: before });
+        if (res.text && input.value === before) { input.value = res.text; input.dispatchEvent(new Event('input', { bubbles: true })); }
+      } catch { /* the words stay as heard */ }
     }
 
-    view.addEventListener('input', (e) => { if (e.target === input) { input.style.height = 'auto'; input.style.height = Math.min(160, input.scrollHeight + 2) + 'px'; } });
+    view.addEventListener('input', (e) => { if (e.target === input) { if (e.isTrusted) edited(); input.style.height = 'auto'; input.style.height = Math.min(160, input.scrollHeight + 2) + 'px'; } });
     view.addEventListener('keydown', (e) => { if (e.target === input && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#ask-form', view).requestSubmit(); } });
     view.addEventListener('paste', (e) => { const files = [...(e.clipboardData?.files || [])]; if (files.length) { e.preventDefault(); addFiles(files); } });
     view.addEventListener('change', (e) => { if (e.target.id === 'ask-file') { addFiles([...e.target.files]); e.target.value = ''; } });
-    view.addEventListener('submit', (e) => { e.preventDefault(); const t = input.value.trim(); input.value = ''; input.style.height = 'auto'; send(t); });
+    view.addEventListener('submit', (e) => { e.preventDefault(); const t = input.value.trim(); stopMic(true); input.value = ''; input.style.height = 'auto'; send(t); });
     view.addEventListener('click', async (e) => {
       const b = e.target.closest('button');
       if (!b) return;
       if (b.dataset.action === 'attach') $('#ask-file', view).click();
       else if (b.dataset.action === 'mic') toggleMic();
-      else if (b.dataset.action === 'reset') { stopMic(); chat.length = 0; pics = []; paint(); }
+      else if (b.dataset.action === 'reset') { stopMic(true); input.value = ''; chat.length = 0; pics = []; paint(); }
       else if (b.dataset.try) { input.value = b.dataset.try.replace(/ \(add a screenshot\)$/, ''); input.focus(); }
       else if (b.dataset.drop) { pics.splice(Number(b.dataset.drop), 1); paint(); }
       else if (b.dataset.copy) { try { await navigator.clipboard.writeText(chat[Number(b.dataset.copy)].customer_reply); toast('Copied.'); } catch { toast('Could not copy. Select the text and copy it by hand.'); } }
     });
     paint();
-    return { destroy: stopMic };
+    return { destroy: () => stopMic(true) };
   },
 };

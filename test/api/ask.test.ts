@@ -19,6 +19,12 @@ describe('Ask the agent', () => {
     expect(res.data.made).toBeNull();
   });
 
+  it('voice typing: the tidy call fixes a misheard word and adds nothing', async () => {
+    const res = await api('/api/ask/tidy', { body: { text: 'can you perform the order for jake' } });
+    expect(res.status).toBe(200);
+    expect(res.data.text).toBe('Can you confirm the order for jake');
+  });
+
   it('saves "learn this" to Knowledge and uses the standard £20 for a code with no amount', async () => {
     const res = await ask('learn this: Ireland standard delivery is £15 and takes 30 to 50 days');
     expect(res.data.learned).toMatch(/Ireland/);
@@ -64,5 +70,18 @@ describe('Weekly report', () => {
     expect(res.data.weeks[0]).toBe(res.data.this_week);
     expect(typeof res.data.report.chats).toBe('number');
     expect((await api('/api/reports/weekly?week=2026-12-01')).status).toBe(400);
+  });
+});
+
+describe('Refund and chargeback messages', () => {
+  it('get no reply at all and open an Urgent item marked refund', async () => {
+    const { inbound, unique } = await import('../helpers/client');
+    const out = await inbound('whatsapp', `${unique('4479')}@c.us`, [{ external_id: unique('m'), direction: 'in', body: 'This is taking too long. I want a refund or I will do a chargeback' }]);
+    expect(out.action).toBe('escalate');
+    expect(out.jobs).toEqual([]);
+    const u = (await sql('SELECT category, reason FROM urgent WHERE conversation_id = ?', [out.conversation_id])).data.results[0];
+    expect(u.category).toBe('refund_return');
+    const sent = (await sql('SELECT COUNT(*) AS n FROM outbox WHERE conversation_id = ?', [out.conversation_id])).data.results[0];
+    expect(sent.n).toBe(0);
   });
 });

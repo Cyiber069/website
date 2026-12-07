@@ -6,7 +6,8 @@
 //   content/tiktok-outreach.js on that page asks for its step ('step'), does it once, reports ('done')
 //   wait: ask again after next_ms (a minute alarm checks)
 //
-// A step is handed to the page once. A page that does not report within STEP_MS is reported as failed,
+// A step is handed to the page again after a reload (up to 3 times) until it starts typing: TikTok often reloads
+// its messages page once. After typing began it is never handed again. A page that does not report within STEP_MS is reported as failed,
 // so a send whose result is unclear is never tried again. The inbox lane never uses this tab (sw.js
 // findTab skips tabId()) and content/tiktok.js stays passive in it ('whoami').
 import * as api from './api.js';
@@ -132,7 +133,7 @@ export async function tick(force = false) {
       else await park();
       return;
     }
-    Object.assign(s, { step: res, at: now, handed: false, next_at: 0, on: true });
+    Object.assign(s, { step: res, at: now, handed: 0, typed: false, next_at: 0, on: true });
     await save(s);
     await openTab(await urlFor(res));
   } catch (err) {
@@ -152,10 +153,19 @@ async function handle(msg, sender) {
     case 'step': {
       if (!mine) return { step: null };
       const s = await load();
-      if (!s.step || s.handed || !rightPage(s.step, sender.url || sender.tab.url)) return { step: null };
-      s.handed = true; // once: a reload in the middle of a step never runs it again
+      if (!s.step || s.typed || (Number(s.handed) || 0) >= 3 || !rightPage(s.step, sender.url || sender.tab.url)) return { step: null };
+      s.handed = (Number(s.handed) || 0) + 1; // a reload before anything was typed may start again, a reload after never
       await save(s);
       return { step: s.step };
+    }
+    // The page is about to type the message: from here a reload never runs the step again.
+    case 'typing': {
+      if (!mine) return { ok: false };
+      const s = await load();
+      if (!s.step) return { ok: false };
+      s.typed = true;
+      await save(s);
+      return { ok: true };
     }
     case 'done': {
       if (!mine) return { ok: false };

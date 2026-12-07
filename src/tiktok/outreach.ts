@@ -115,11 +115,25 @@ function blockedReason(kind: string, notice: string): string {
   return notice ? `TikTok showed a warning: "${clip(notice, 160)}"` : 'TikTok showed a warning';
 }
 
+// Who we want (owner, 2026-12-07): a person who rides an ebike or a converted bike. Never a Surron or other
+// electric dirt bike, never a scooter, never a shop or a company.
+const NOT_EBIKE = /sur[\s-]?r[o0]n|talaria|stark\s?varg|\be?[\s-]?scooters?\b|dirt\s?bikes?|pit\s?bikes?|moto\s?cross|\bmx\b|\bmopeds?\b|motor\s?bikes?|motorcycles?|\bquads?\b|hover\s?board|one\s?wheel/i;
+const COMPANY = /\b(shop|store|ltd|limited|official|dealer|dealership|wholesale|retailer|supplier|factory|manufacturer|showroom|for sale|we sell|dm to (?:order|buy)|order now|free shipping|rentals?|hire)\b|\.(?:com|co\.uk|shop|store)\b/i;
+const EBIKE = /e[\s-]?bikes?|electric\s?(?:bike|bicycle|mtb|mountain)|e[\s-]?mtb|conversion|hub\s?motor|mid\s?drive|bafang|\b\d{3,4}\s?w\b|\b(?:48|52|60|72)\s?v\b/i;
+/** Why this creator is not for us, or '' when they fit. Words only: no AI call, so it costs nothing. */
+export function creatorMisfit(c: { handle?: string | null; nickname?: string | null; caption?: string | null; bio?: string | null }): string {
+  const all = [c.handle, c.nickname, c.caption, c.bio].map((x) => String(x ?? '')).join(' \n ');
+  if (NOT_EBIKE.test(all)) return 'A Surron, dirt bike or scooter, not an ebike';
+  if (COMPANY.test([c.handle, c.nickname, c.bio].map((x) => String(x ?? '')).join(' \n '))) return 'Looks like a shop or a company';
+  if (!EBIKE.test(all)) return 'No sign of an ebike in the video or the profile';
+  return '';
+}
+
 interface StepResult {
   step?: unknown; handle?: unknown; term?: unknown; items?: unknown; blocked?: unknown; notice?: unknown;
   outcome?: unknown; reason?: unknown; text?: unknown;
   status_code?: unknown; uid?: unknown; nickname?: unknown; followers?: unknown; videos?: unknown;
-  private?: unknown; seller?: unknown; organisation?: unknown; message_button?: unknown; data?: unknown;
+  private?: unknown; seller?: unknown; organisation?: unknown; message_button?: unknown; data?: unknown; bio?: unknown; no_box?: unknown;
 }
 
 /** Store what the laptop found or did in the step before. */
@@ -139,8 +153,9 @@ async function takeResult(env: Env, settings: Settings, st: OutState, r: StepRes
     const rows = items.map((it) => ({ handle: normHandle(it?.handle), video: str(it?.video_url, 300), caption: str(it?.caption, 300) })).filter((x) => x.handle);
     if (rows.length) {
       await db.batch(rows.map((x) => stmt(db,
-        `INSERT OR IGNORE INTO tt_creators (handle, term, video_url, caption, status, created_at, updated_at) VALUES (?, ?, ?, ?, 'found', ?, ?)`,
-        x.handle, term, x.video, x.caption, now, now)));
+        `INSERT OR IGNORE INTO tt_creators (handle, term, video_url, caption, status, reason, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        // A Surron or scooter video is dropped here, before its profile is ever opened.
+        x.handle, term, x.video, x.caption, NOT_EBIKE.test(`${x.handle} ${x.caption}`) ? 'skipped' : 'found', NOT_EBIKE.test(`${x.handle} ${x.caption}`) ? 'A Surron, dirt bike or scooter, not an ebike' : '', now, now)));
     }
     if (blocked) await stop(env, settings, st, blockedReason(blocked, notice), now);
     return;
@@ -161,6 +176,8 @@ async function takeResult(env: Env, settings: Settings, st: OutState, r: StepRes
     if (Number(r.status_code ?? 0) !== 0) return skip('Profile not available');
     if (r.private === true) return skip('Private account');
     if (r.seller === true || r.organisation === true) return skip('A shop or a brand');
+    const misfit = creatorMisfit({ handle, nickname: base.nickname, caption: row.caption, bio: str(r.bio, 500) });
+    if (misfit) return skip(misfit);
     if (followers === null || followers < o.min_followers) return skip(`Only ${followers ?? 0} followers`);
     if (followers > o.max_followers) return skip(`Too big with ${followers} followers`);
     if (videos === null || videos < MIN_VIDEOS) return skip(`Fewer than ${MIN_VIDEOS} videos`);
@@ -192,6 +209,9 @@ async function takeResult(env: Env, settings: Settings, st: OutState, r: StepRes
     } else if (outcome === 'skipped') {
       // Checked before anything was typed (already a chat, blocked, account gone): not an attempt.
       await setRow(db, handle, now, { status: 'skipped', reason: why || 'TikTok would not let us message them', sent_at: null, sent_text: null });
+      // No message box three times running: the page changed or the account cannot message. Stop and say so.
+      st.no_button_streak = r.no_box ? st.no_button_streak + 1 : 0;
+      if (st.no_button_streak >= NO_BUTTON_STOP) await stop(env, settings, st, 'TikTok showed no message box in three chats in a row', now);
     } else if (outcome === 'not_sent' && blocked) {
       // Stopped by TikTok before anything was typed: it can go later, after the owner resumes.
       await setRow(db, handle, now, { status: 'approved', sent_at: null, sent_text: null });

@@ -41,7 +41,7 @@ function settingsCard(s) {
     <div class="card__head"><div><h2 class="eyebrow" id="or-set-h">How it works</h2><p class="meta">A pinned TikTok tab on the laptop searches for ebike videos, checks each creator and sends your message once. Only 10am to 8pm UK time. It stops by itself on any TikTok warning.</p></div>
       ${s.enabled ? html`<button type="button" class="btn btn--ghost btn--sm" data-action="${s.paused ? 'resume' : 'pause'}">${icon(s.paused ? 'i-play' : 'i-pause')}${s.paused ? 'Resume' : 'Pause'}</button>` : ''}</div>
     <form class="stack form" id="or-set" novalidate>
-      ${switchRow({ name: 'enabled', checked: s.enabled, label: 'Creator outreach on', hint: s.enabled ? (s.paused ? 'Paused. Nothing is sent.' : 'Runs day and night on the laptop that answers TikTok. Its tab stays open and comes back within a minute if you close it. When the messages for the day are sent it rests until midnight UK time.') : 'Off. Nothing is searched or sent.' })}
+      ${switchRow({ name: 'enabled', checked: s.enabled, label: 'Creator outreach on', hint: s.enabled ? (s.paused ? 'Paused. Nothing is sent.' : 'Runs day and night on the laptop that answers TikTok. Its tab stays open and comes back within a minute if you close it. When the messages for the day are sent it rests until midnight UK time. It only messages people who ride an ebike. Never a Surron, a Talaria, a dirt bike or a scooter, and never a shop or a company.') : 'Off. Nothing is searched or sent.' })}
       ${segmented({ legend: 'Who gets the message', name: 'mode', value: s.mode, options: MODES.map(([v, t]) => [v, t]) })}
       <p class="field__hint" id="or-mode-say">${mode[2]}</p>
       <div class="grid grid--2">
