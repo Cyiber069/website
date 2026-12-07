@@ -262,10 +262,10 @@ Customers outside the UK usually think in km/h: give km/h first for them, with m
 > We don't sell the motor on its own. The kit is the cheapest way to get it (the 3000W kit is from £380), and you get the matched controller, screen and wiring too.
 
 **Q: Is it waterproof?**
-> It's fine in normal rain. Don't ride through deep water, don't jet wash the motor, controller or battery, and store and charge it indoors.
+> It's rated IP65, so it's fine in normal rain. Don't ride through deep water, don't jet wash the motor, controller or battery, and store and charge it indoors.
 
 **Q: How much does it weigh?**
-> I don't have the exact weight on here, so I won't guess it. Tell me which kit and battery you're looking at and I can help with fit, speed and range.
+> A kit is around 13 kg, and the max rider weight is around 150 kg.
 
 **Q: Any tips for wheelies?**
 > Practise somewhere open with a helmet on. Use a low assist level, give a short smooth burst of throttle as you pull back, and keep a finger on the back brake to bring it down. Start on 1000W to 2000W, the 3000W and 5000W come up fast.

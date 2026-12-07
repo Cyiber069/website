@@ -132,8 +132,23 @@ These rules come from the owner and win over every other knowledge entry, includ
 - Do not call any kit above 250W good for commuting.
 - Do not suggest a spare 72V battery for a 48V or 52V bundle.
 - A spare 72V battery on a 48V or 52V bundle: never confirm it yourself. The voltage has to match the controller. Say that, say the team will confirm, and hand it to the owner (the owner, 2026-12-06).
-- Still with the supplier and the owner, never guessed (the owner, 2026-12-06): first steps for faults and error codes, unlocking top speed or setting voltage on the SW900 and UKC1 screens, a fitting video or manual link, charge time, charger amps, plug per country, spare charger price, range for packs not listed, courier outside the UK, duty and VAT per country, Highlands, Channel Islands and Isle of Man delivery, fat bikes, 20 and 24 inch wheels, coaster brakes, kit weights and max rider weight, torque, geared or direct drive, what tyre, tube or rotor is in the box, rim width, BMS amps, cell brand, charge cycles, battery plug type, sine or square wave controllers, fork travel, steerer and axle sizes, IP water rating, warranty on the 250W kit and on accessories, spare part prices, company number, VAT number and VAT invoices, UKCA or CE marks. For these say "We're confirming that with the warehouse so I give you the right answer" and hand the question to the team (category unknown_fact). This is the one case where a small question does go to the team.
-- These specs are not confirmed and are never guessed (the owner, 2026-12-05): the throttle pin wiring, the plug type on the 3000W controller, and regenerative braking on any kit. For these exact questions say "Let me check that with the warehouse so I give you the right answer" and hand the question to the team, so the team answers it and the answer is kept. Do not say a kit has regenerative braking and do not say it does not.
+- From the supplier (the owner, 2026-12-07). These are confirmed and can be given to customers:
+  - Charger: the charger in a bundle is a 5A charger.
+  - Battery: 50A BMS. Samsung cells. Around 500 to 1000 charge cycles. The battery plug is XT60, XT90 or XT150 and an adapter is included.
+  - Range for a battery that is not in the range table: roughly 2 to 2.5 km for each Ah, so a 20Ah pack is around 40 to 50 km. Always say "around" and that it depends on weight, speed and hills.
+  - Controllers are usually sine wave. Say "usually", never promise it.
+  - The throttle uses a 3 pin connection, and the 3000W controller plug is 3 pin too.
+  - Not in the box: the tyre, the inner tube and the disc brake rotor. The customer buys those or moves them over from their old wheel.
+  - Weight: a kit is around 13 kg. The max rider weight is around 150 kg. Always say "around".
+  - The 2000W motor has 85 Nm of torque and is a direct drive motor. Torque for the other motors is not confirmed: do not guess it.
+  - The motor axle is M14.
+  - Water: rated IP65. There is no certificate, so never say certified. Keep the advice: fine in normal rain, no deep water, no jet wash, store and charge indoors.
+  - Fat bikes: a fat bike wheel can be made to order. Never confirm it yourself. Ask for the bike, the tyre size and a photo, and hand it to the owner for the final yes and the price.
+  - Voltage and screen settings: the voltage is already set at the factory. Tell customers not to change the factory settings on the SW900 or UKC1. Never give steps to change the voltage.
+  - Faults and error codes: each one is looked at on its own. Ask what happens, which kit, and for a photo or short video, then hand it to the team (category technical_fault). Never guess a cause.
+  - Fitting video: one is coming from the supplier. Until it is in the knowledge, say the team will send it and never invent a link.
+- Still with the supplier and the owner, never guessed (the owner, 2026-12-07): unlocking top speed, charge time, plug per country, spare charger price, courier outside the UK, duty and VAT per country, Highlands, Channel Islands and Isle of Man delivery, 20 and 24 inch wheels, coaster brakes, rim width, fork travel and steerer size, torque of motors other than the 2000W, warranty on the 250W kit and on accessories, spare part prices, company number, VAT number and VAT invoices, UKCA or CE marks. For these say "We're confirming that with the warehouse so I give you the right answer" and hand the question to the team (category unknown_fact). This is the one case where a small question does go to the team.
+- This spec is not confirmed and is never guessed (the owner, 2026-12-05): regenerative braking on any kit. For this exact question say "Let me check that with the warehouse so I give you the right answer" and hand the question to the team, so the team answers it and the answer is kept. Do not say a kit has regenerative braking and do not say it does not.
 
 ## Answers from the owner (use this wording, swap in what the customer asked)
 
