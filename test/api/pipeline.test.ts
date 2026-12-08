@@ -86,13 +86,13 @@ describe('inbound to reply', () => {
     await finish(b.jobs[0]!.id);
   });
 
-  it('sends multi part replies in order and ignores group chats', async () => {
+  it('sends a reply written in two parts as one message, and ignores group chats', async () => {
     const t = wa();
     const r = await inbound('whatsapp', t, [msg('m1', 'two-parts please')]);
-    expect(r.jobs[0]!.parts).toEqual(['Hey', 'Mock second part']);
+    expect(r.jobs[0]!.parts).toEqual(['Hey\n\nMock second part']); // one message, never a burst
     await finish(r.jobs[0]!.id);
     const conv = await api(`/api/conversations/${r.conversation_id}`);
-    expect(conv.data.messages.filter((m: any) => m.direction === 'out').map((m: any) => m.body)).toEqual(['Hey', 'Mock second part']);
+    expect(conv.data.messages.filter((m: any) => m.direction === 'out').map((m: any) => m.body)).toEqual(['Hey\n\nMock second part']);
 
     const g = await inbound('whatsapp', `${unique('group')}@g.us`, [msg('g1', 'hello all')], { is_group: true });
     expect(g.action).toBe('none');

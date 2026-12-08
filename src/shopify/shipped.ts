@@ -41,7 +41,8 @@ const HERE = { whatsapp: 'you can message us right here on WhatsApp', gmail: 'ju
 /** The thank you for a new order (owner, 2026-12-06). The email swap in the outbox relies on the WhatsApp wording. */
 export const thanksMessage = (o: ShippedOrder, channel: 'whatsapp' | 'gmail'): string => {
   const name = (o.shippingAddress?.firstName ?? '').trim();
-  return `Hi${name ? ` ${name}` : ''}, thank you for your order ${o.name} with ACX Ebikes. We really appreciate it.\n\nIf you have any questions ${HERE[channel]}.`;
+  // The owner's own words (playbook, 2026-12-08).
+  return `Hi${name ? ` ${name}` : ''}, thank you so much for ordering with ACX Ebikes, we really appreciate it! Your order ${o.name} is confirmed and our team is getting it ready.\n\nTo see where your order is at any time, head to our Track Your Order page and enter your order number and email: https://acxebikes.com/apps/parcelpanel\n\nIf you have any questions ${HERE[channel]}.`;
 };
 export const thanksForEmail = (text: string): string => text.replace(HERE.whatsapp, HERE.gmail);
 

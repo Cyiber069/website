@@ -22,7 +22,8 @@ describe('your order has shipped', () => {
   });
   it('thanks a new order, with the right way to reach us on each channel', () => {
     const wa = thanksMessage(order(), 'whatsapp');
-    expect(wa).toContain('Hi Sam, thank you for your order #1036');
+    expect(wa).toContain('Hi Sam, thank you so much for ordering with ACX Ebikes');
+    expect(wa).toContain('Your order #1036 is confirmed');
     expect(wa).toContain('here on WhatsApp');
     expect(thanksForEmail(wa)).toBe(thanksMessage(order(), 'gmail'));
     expect(thanksForEmail(wa)).not.toContain('WhatsApp');

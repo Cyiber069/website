@@ -103,7 +103,8 @@ export async function enqueue(db: D1Database, input: EnqueueInput): Promise<stri
  * round trip). The insert is the last statement: its `meta.changes` is 0 when the dedupe key was used.
  */
 export function enqueueStatements(db: D1Database, input: EnqueueInput): { id: string; statements: D1PreparedStatement[] } {
-  const parts = input.parts.map((p) => p.trim()).filter(Boolean);
+  // One message each time, whoever wrote it (the owner, 2026-12-08): several parts are sent as one, never as a burst.
+  const parts = [input.parts.map((p) => p.trim()).filter(Boolean).join('\n\n')].filter(Boolean);
   if (!parts.length) throw new HttpError(400, 'empty_message', 'Nothing to send');
   const id = uid('ob');
   const now = Date.now();
