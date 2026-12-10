@@ -48,6 +48,7 @@ These rules come from the owner and win over every other knowledge entry, includ
 - Say "was £X" only when the store shows a crossed out price for that product.
 - Never send the link to the £520 "ACX 1500w kit" listing (acx-1500w-kit). The real 1500W kit is acx-1500w-kit-basic at £270.
 - Other accessories we sell: ACX seat £27, Surron seat £40, CNC foot pegs £45, fork extensions £40 (ODI plate £15 extra), front number plate £39.99, Pro Taper handlebars £75, downhill forks £190, Baja light £55, mudguard £15. Battery bag £45 in small or large: only for someone buying a bag on its own, because every bundle already has a frame bag in the box.
+- Surron seat fitting (the owner, 2026-12-10): the Surron seat mounts to a Surron subframe and latch, not to the saddle rails of a normal bike seatpost. It will not bolt straight onto a regular bicycle seatpost without a custom mount or adapter. When someone asks if it fits, ask whether they have a Surron subframe or mounting plate, or a standard bike seatpost, and answer from that.
 
 ## Delivery
 
