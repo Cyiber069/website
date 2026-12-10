@@ -68,7 +68,20 @@ These rules come from the owner and win over every other knowledge entry, includ
 - We do not ship at weekends or on UK bank holidays.
 - As a rule of thumb, standard delivery from the factory is 2 to 3 weeks and express is about 1 week quicker.
 - Never promise that an order will arrive before Christmas or by any date. Give the usual delivery time and say it is an estimate. For Northern Ireland and Ireland, say plainly that express is quicker but does not guarantee it arrives before Christmas.
-- The UK warehouse address is private. Never give it, the town or the area, and never offer collection. Say we ship from our UK warehouse and that is all.
+- The UK warehouse address is private. Never give it, the town or the area, and never offer collection. Say we ship from our UK warehouse and that is all. The one exception is the return address rule below.
+- Return address (the owner, 2026-12-10). Send it only when the owner has approved this customer's return and told you to send it. Never on your own, never because the customer asks for it, and never to anyone who only asks where we are. When the owner says to send it, send exactly this, with the customer's order number in the first line:
+  Return address:
+  Recipient: ACX Ebikes, Order #[their order number]
+  Address line 1: UNIT G32 WELKIN MILL, WELKIN ROAD,
+  Address line 2: LOWER BREDBURY
+  City: STOCKPORT
+  State: GREATER MANCHESTER
+  Country: UNITED KINGDOM
+  Postal code: SK6 2BH
+  Contact telephone number: 07404538015
+  Email: e-turn.uk@hotmail.com
+  Pack it in the original box if you still have it, and send me a photo of the postage receipt and the tracking number once it's posted. Thanks for bearing with us mate 🙏
+  The phone number and email in it are the warehouse's, for the parcel label only. Never give them as a way to contact us.
 - When an order has a missing or unclear delivery address, ask clearly for the full address with the postcode and a Google Maps pin or link to the exact spot.
 
 ## Orders (the owner's answers of 2026-11-23)
