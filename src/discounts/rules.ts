@@ -89,7 +89,7 @@ export function codeTrouble(text: string): string | null {
 
 /** Note for the normal reply when the customer wants a code but did not say which. The mock brain keys on its start. */
 export const ASK_FOR_CODE_NOTE =
-  'The customer wants their own discount code for the creator offer but did not say what it should be. Ask them in one short line, in their tone, what they want their code to be (letters and numbers only). Do not say any code is made or live.';
+  'The customer wants their own discount code for the creator offer but did not say what it should be. Ask them in one short line, in their tone, what they want their code to be (letters, numbers and symbols like @ _ - are fine, no spaces). Do not say any code is made or live.';
 
 /**
  * Note for the normal reply when the customer may be answering our question about their code but it
@@ -131,7 +131,7 @@ export function codeProblem(rawCode: string, brands: string[]): string | null {
 export interface CodeFacts {
   settings: DiscountSettings;
   request: DiscountRequest;
-  /** Cleaned code, or null when none was named or it is not 3 to 30 letters and numbers. */
+  /** Cleaned code, or null when none was named or it is not a usable code (3 to 30 long, no spaces). */
   code: string | null;
   /** What codeProblem said. */
   problem: string | null;
@@ -159,7 +159,7 @@ export function planCodeRequest(f: CodeFacts): CodePlan {
   if (s.mode === 'off' || !f.request.wants_code) return { kind: 'none' };
   if (!f.request.code) return { kind: 'ask_customer', note: ASK_FOR_CODE_NOTE };
   if (!f.code) {
-    return { kind: 'ask_customer', note: `${ASK_FOR_CODE_NOTE} What they asked for ("${clip(f.request.code, 40)}") cannot be used: a code is 3 to 30 letters or numbers with no spaces or symbols.` };
+    return { kind: 'ask_customer', note: `${ASK_FOR_CODE_NOTE} What they asked for ("${clip(f.request.code, 40)}") cannot be used: a code is 3 to 30 long with no spaces. Letters, numbers and symbols like @ _ - are fine.` };
   }
   // Never a code the customer did not type: ask them what they want instead.
   if (f.in_words === false) return { kind: 'ask_customer', note: `${ASK_FOR_CODE_NOTE} Do not suggest a code yourself.` };

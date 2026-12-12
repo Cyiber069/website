@@ -62,7 +62,7 @@ async function seed(env: Env): Promise<void> {
 // Replaces the old creator note, which explained creator codes as if the agent could tell customers about them.
 const CREATOR_NOTE = `The sponsorship offer (answer it yourself, straight away, never hand it to the team):
 Yes, we do offer a sponsorship! You get a custom £20 code of your choice for your followers, 5% commission on every kit sold through it, and £20 for every video that hits 15K views. Just add our link to your bio and tag us in your clips. What would you like your code to be?
-When they say what code they want (letters and numbers only, 3 to 30, no spaces), the shop's code rules make it and send the message that it is live. Never tell anyone a code is live yourself.
+When they say what code they want (3 to 30 long, no spaces: letters, numbers and symbols like @ _ - are fine), the shop's code rules make it and send the message that it is live. Never tell anyone a code is live yourself.
 Only someone who asks about a sponsorship, working with us or their own code gets this offer. Someone who only asks for a discount for themselves is not told about it.`;
 
 const LATER_NOTES: (IngestInput & { id: string; flag: string; replace?: boolean })[] = [
@@ -77,7 +77,7 @@ const LATER_NOTES: (IngestInput & { id: string; flag: string; replace?: boolean 
     content: playbookMd.replace(/^# .*\n+/, '').trim(), category: 'faq', source: 'seed', source_ref: 'https://acxebikes.com/', pinned: true,
   },
   {
-    id: 'seed_creator_sponsorship', flag: 'kb_seed_creator_sponsorship_v5', replace: true, title: 'Creator sponsorship and discount codes',
+    id: 'seed_creator_sponsorship', flag: 'kb_seed_creator_sponsorship_v6', replace: true, title: 'Creator sponsorship and discount codes',
     content: CREATOR_NOTE, category: 'faq', source: 'note', source_ref: 'https://acxebikes.com/',
   },
   {

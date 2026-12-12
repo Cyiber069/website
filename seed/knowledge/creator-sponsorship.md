@@ -10,7 +10,7 @@ A custom £20 code of their choice for their followers. It works on kits, bundle
 What the creator does:
 They add our link to their bio and tag us in their clips.
 
-Codes are letters and numbers only, 3 to 30 of them, with no spaces or symbols.
+Codes are 3 to 30 long with no spaces. Letters, numbers and symbols like @ _ - . are fine.
 One code per creator.
 If someone wants a code but has not said what it should be, ask them what they want their code to be.
 Never tell anyone a code is live until the shop has made it. The shop sends a message when the code is live.

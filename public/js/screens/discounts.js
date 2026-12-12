@@ -7,7 +7,7 @@ const DEFAULT_AMOUNT = 20;
 const DEFAULT_APPLIES = 'kits, bundles and batteries';
 
 const pounds = (n) => `£${Number.isInteger(Number(n)) ? Number(n) : Number(n).toFixed(2)}`;
-const cleanCode = (s) => String(s || '').replace(/[^A-Za-z0-9._-]/g, '').replace(/^[._-]+|[._-]+$/g, '');
+const cleanCode = (s) => String(s || '').replace(/[^A-Za-z0-9@_.\-!$*+]/g, '').replace(/^[.\-!*+]+|[.!]+$/g, '');
 const dateOnly = (ts) => new Date(ts).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/London' });
 
 /** Handle if there is one, else the first name, upper case, letters and digits only, plus the amount. */
@@ -163,7 +163,7 @@ export default {
           <div class="grid grid--2">
             <div class="field"><label class="field__label" for="dc-code"><span class="stepno">2</span> Code</label>
               <input class="input dc-codein num" id="dc-code" name="code" value="${f.code}" maxlength="30" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="NAME20">
-              <p class="field__hint">Letters and numbers only. 3 to 30 of them.</p></div>
+              <p class="field__hint">Letters, numbers and symbols like @ _ - are fine. 3 to 30 long, no spaces.</p></div>
             <div class="field"><label class="field__label" for="dc-amount">Amount off</label>
               <div class="moneyin"><span aria-hidden="true">£</span><input class="input num" id="dc-amount" name="amount" type="number" min="1" max="500" step="0.01" inputmode="decimal" value="${f.amount}"></div>
               <p class="field__hint">From £1 to £500, taken off the order.</p></div>
@@ -261,7 +261,7 @@ export default {
       const code = cleanCode(form.code);
       const amount = Number(form.amount);
       if (!form.conv) return fail('Pick who the code is for first.', $('#dc-q', view));
-      if (!/^[A-Za-z0-9][A-Za-z0-9._-]{1,28}[A-Za-z0-9]$/.test(code) || code !== String(form.code).trim()) return fail('The code should be 3 to 30 letters or numbers. Dots, underscores and dashes are fine in the middle, spaces are not.', f.elements.code);
+      if (!/^[A-Za-z0-9@_$][A-Za-z0-9@_.\-!$*+]{1,28}[A-Za-z0-9@_$*+-]$/.test(code) || code !== String(form.code).trim()) return fail('The code should be 3 to 30 long. Letters, numbers and these symbols are fine: @ _ - . ! $ * +. No spaces.', f.elements.code);
       if (!(amount >= 1 && amount <= 500)) return fail('The amount should be between £1 and £500.', f.elements.amount);
       if (form.uses && !(Number.isInteger(Number(form.uses)) && Number(form.uses) >= 1)) return fail('Times it can be used should be a whole number, or empty for no limit.', f.elements.uses);
       const message = (form.msgTouched ? form.message : messageFor(code, amount, form.applies)).trim();

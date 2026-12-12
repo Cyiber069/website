@@ -43,18 +43,18 @@ export function messageFor(s: DiscountSettings, code: string, amount: number, ap
 
 /**
  * The code exactly as the customer wrote it (creators use codes like User_1.5kw or amzz.5kw), with
- * quotes and spaces removed. Letters, numbers, dot, underscore and dash, 3 to 30 long. Null otherwise.
+ * quotes and spaces removed. Letters, numbers and the symbols @ _ - . ! $ * +, 3 to 30 long, no spaces (the owner, 2026-12-12). Null otherwise.
  */
 export function normaliseCode(raw: string | null | undefined): string | null {
   const code = String(raw ?? '').trim().replace(/^["'“‘`]+|["'”’`.,!?]+$/g, '').replace(/\s+/g, '');
-  return /^[A-Za-z0-9][A-Za-z0-9._-]{1,28}[A-Za-z0-9]$/.test(code) ? code : null;
+  return /^[A-Za-z0-9@_$][A-Za-z0-9@_.\-!$*+]{1,28}[A-Za-z0-9@_$*+-]$/.test(code) ? code : null;
 }
 
 /** Ask the agent (src/routes/ask.ts): the owner's own words must name the code. A screenshot or the model alone can never make one. */
 export function codeAskedFor(ownerText: string, code: string): string | null {
   const c = normaliseCode(code);
   if (!c || !/\b(code|discount)\b/i.test(ownerText) || !ownerText.toLowerCase().includes(c.toLowerCase())) return null;
-  return /^[A-Za-z0-9][A-Za-z0-9._-]{1,28}[A-Za-z0-9]$/.test(c) ? c : null;
+  return /^[A-Za-z0-9@_$][A-Za-z0-9@_.\-!$*+]{1,28}[A-Za-z0-9@_$*+-]$/.test(c) ? c : null;
 }
 
 export const isLive = (row: Pick<DiscountRow, 'shopify_status'>) => row.shopify_status === 'created' || row.shopify_status === 'owner_confirmed';

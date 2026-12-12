@@ -16,7 +16,7 @@ const MAX_MESSAGE_CHARS = 1000;
 
 function codeOf(v: unknown): string {
   const code = str(v, 'code', { max: 60 });
-  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{1,28}[A-Za-z0-9]$/.test(code)) throw bad('invalid_code', 'The code should be 3 to 30 letters or numbers. Dots, underscores and dashes are fine in the middle, spaces are not.', { field: 'code' });
+  if (!/^[A-Za-z0-9@_$][A-Za-z0-9@_.\-!$*+]{1,28}[A-Za-z0-9@_$*+-]$/.test(code)) throw bad('invalid_code', 'The code should be 3 to 30 long. Letters, numbers and these symbols are fine: @ _ - . ! $ * +. No spaces.', { field: 'code' });
   return code;
 }
 
