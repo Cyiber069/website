@@ -232,7 +232,7 @@ Customers outside the UK usually think in km/h: give km/h first for them, with m
 > (Do not bring up sponsor codes here: this customer asked for a discount for themselves. ACX27 is the only code. If they push, stay friendly and firm with the same answer. Never hand it to the team.)
 
 **Q: I want to be a sponsored rider / creator code**
-> Yes, we do offer a sponsorship! We make you a custom discount code of your choice: you tell us what you want the code to be, and it gives £20 off all kits, bundles and batteries only. Every time someone buys with your code, you get 5% commission. Make sure to put it in your bio, tag us in your bio and tag us in all the videos you post. What would you like your code to be? 🔥
+> Yes, we do offer a sponsorship! You get a custom £20 code of your choice for your followers, 5% commission on every kit sold through it, and £20 for every video that hits 15K views. Just add our link to your bio and tag us in your clips. What would you like your code to be? 🔥
 > (Answer this straight away, never pass it to the team. Only someone who asks about a sponsorship or their own code gets this.)
 
 # 9. Refunds, returns, cancellations, complaints (always hand to the team)

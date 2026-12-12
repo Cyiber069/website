@@ -61,23 +61,23 @@ async function seed(env: Env): Promise<void> {
 // flag per note means a note the owner deleted is never put back.
 // Replaces the old creator note, which explained creator codes as if the agent could tell customers about them.
 const CREATOR_NOTE = `The sponsorship offer (answer it yourself, straight away, never hand it to the team):
-Yes, we do offer a sponsorship! We make you a custom discount code of your choice: you tell us what you want the code to be, and it gives £20 off all kits, bundles and batteries only. Every time someone buys with your code, you get 5% commission. Make sure to put it in your bio, tag us in your bio and tag us in all the videos you post. What would you like your code to be?
+Yes, we do offer a sponsorship! You get a custom £20 code of your choice for your followers, 5% commission on every kit sold through it, and £20 for every video that hits 15K views. Just add our link to your bio and tag us in your clips. What would you like your code to be?
 When they say what code they want (letters and numbers only, 3 to 30, no spaces), the shop's code rules make it and send the message that it is live. Never tell anyone a code is live yourself.
 Only someone who asks about a sponsorship, working with us or their own code gets this offer. Someone who only asks for a discount for themselves is not told about it.`;
 
 const LATER_NOTES: (IngestInput & { id: string; flag: string; replace?: boolean })[] = [
   {
     // The owner's rules and the settled contradictions between the playbook and the store. Pinned, source note: wins over everything.
-    id: 'seed_owner_rules', flag: 'kb_seed_owner_rules_v27', replace: true, title: 'Owner rules and corrections',
+    id: 'seed_owner_rules', flag: 'kb_seed_owner_rules_v28', replace: true, title: 'Owner rules and corrections',
     content: ownerRulesMd.replace(/^# .*\n+/, '').trim(), category: 'faq', source: 'note', source_ref: 'https://acxebikes.com/', pinned: true,
   },
   {
     // The owner's reply playbook: speeds, ranges, fitting, delivery, discounts and what to hand over. Pinned: always given in full.
-    id: 'seed_reply_playbook', flag: 'kb_seed_reply_playbook_v14', replace: true, title: 'Reply playbook (from the owner)',
+    id: 'seed_reply_playbook', flag: 'kb_seed_reply_playbook_v15', replace: true, title: 'Reply playbook (from the owner)',
     content: playbookMd.replace(/^# .*\n+/, '').trim(), category: 'faq', source: 'seed', source_ref: 'https://acxebikes.com/', pinned: true,
   },
   {
-    id: 'seed_creator_sponsorship', flag: 'kb_seed_creator_sponsorship_v4', replace: true, title: 'Creator sponsorship and discount codes',
+    id: 'seed_creator_sponsorship', flag: 'kb_seed_creator_sponsorship_v5', replace: true, title: 'Creator sponsorship and discount codes',
     content: CREATOR_NOTE, category: 'faq', source: 'note', source_ref: 'https://acxebikes.com/',
   },
   {
