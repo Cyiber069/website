@@ -85,7 +85,7 @@ describe('decide prompt', () => {
 
   it('never changes the fixed instructions when the owner changes a writing setting', () => {
     expect(decideInstructions(settings({ max_chars: 120, commas: 'none', emojis: 'never', extra_rules: 'x', banned_phrases: ['y'] }))).toBe(decideInstructions(settings()));
-    expect(decideInstructions({ ...settings(), store: { ...DEFAULT_SETTINGS.store, name: 'Volt Bikes' }, voice: { ...DEFAULT_SETTINGS.voice, brand_name: 'Volt' } })).toContain('this is the Volt AI assistant');
+    expect(decideInstructions({ ...settings(), store: { ...DEFAULT_SETTINGS.store, name: 'Volt Bikes' }, voice: { ...DEFAULT_SETTINGS.voice, brand_name: 'Volt' } })).toContain('Volt assistant here');
     expect(decideInstructions(settings())).not.toContain('{{');
   });
 

@@ -225,7 +225,7 @@ export function enforceDecision(d: RawDecision, ctx: EnforceContext): Enforced {
     out.parts = [];
   }
   if (out.flags.asked_if_bot && voice.bot_question_policy === 'honest_short' && out.action === 'reply' && !admitsAssistant(out.parts.join(' '))) {
-    if (!final) out.retry.push(`the customer asked if this is a bot: say honestly in one short line that this is the ${voice.brand_name} AI assistant and that the team can step in, then carry on`);
+    if (!final) out.retry.push(`the customer asked if this is a bot: say yes honestly in a few words (this is the ${voice.brand_name} assistant), then carry on`);
     else if (tone.language === 'en') useBotLines();
     else { out.flags.needs_human = true; escalate('The customer asked whether they are talking to a bot', 'bot_question'); out.parts = []; }
   }
