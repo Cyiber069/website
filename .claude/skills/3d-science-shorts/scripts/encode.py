@@ -53,9 +53,17 @@ def master(source, output, frames):
         effect, levels = measure(source, target, peak)
         if not attempt:
             print('Source', report(levels))
-        effect += (f":measured_I={levels['input_i']}:measured_TP={levels['input_tp']}"
-                   f":measured_LRA={levels['input_lra']}:measured_thresh={levels['input_thresh']}"
-                   f":offset={levels['target_offset']}:linear=true")
+        gain = target - levels['input_i']
+        if levels['input_tp'] + gain > peak:
+            # A peaky voice cannot reach the target with gain alone, and loudnorm's
+            # dynamic fallback undershoots it. Limit the peaks instead, at the output
+            # rate so resampling adds no overshoot afterwards.
+            effect = (f'aresample={RATE},volume={gain:.2f}dB,'
+                      f'alimiter=limit={10 ** (peak / 20):.4f}:level=false')
+        else:
+            effect += (f":measured_I={levels['input_i']}:measured_TP={levels['input_tp']}"
+                       f":measured_LRA={levels['input_lra']}:measured_thresh={levels['input_thresh']}"
+                       f":offset={levels['target_offset']}:linear=true")
         samples = round(RATE * frames / FPS)
         effect += f',aresample={RATE},apad=whole_len={samples},atrim=end_sample={samples}'
         ffmpeg('-i', str(source), '-map', '0:a:0', '-vn', '-af', effect,
