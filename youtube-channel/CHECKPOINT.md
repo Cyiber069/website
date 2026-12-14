@@ -8,7 +8,7 @@ New faceless channel of 30 to 60 second animated explainer and story Shorts in t
 ## Decisions so far
 - Format is viable, but Shorts pay little; long-form is the money side (see first research in chat, 14 Dec).
 - Scripts follow `.claude/skills/retention-shorts-script/SKILL.md` (built from five of his TikToks).
-- Production kit is `.claude/skills/3d-science-shorts/` (user-supplied, MIT licence, installed unchanged).
+- Production kit is `.claude/skills/3d-science-shorts/` (user-supplied, MIT licence, one audio fix in `scripts/encode.py`).
 
 ## Done
 - Kit installed and setup check prints READY (Python 3.13, Kokoro voice, word timer, OpenCV, Chrome).
