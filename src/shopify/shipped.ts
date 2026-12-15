@@ -57,7 +57,8 @@ export async function shippedTick(env: Env, now: number): Promise<boolean> {
   // The first run only marks the start: orders shipped before the feature existed are never messaged.
   if (!last) return false;
   const since = Math.max(last, now - DAY) - 5 * MIN;
-  const res = await adminGraphQL<{ orders: { nodes: ShippedOrder[] } }>(env, QUERY, { q: `fulfillment_status:shipped updated_at:>=${new Date(since - HOUR).toISOString()}` });
+  // The time goes in single quotes: Shopify answers an unquoted one with a server error (seen 2026-12-15), which stopped both messages.
+  const res = await adminGraphQL<{ orders: { nodes: ShippedOrder[] } }>(env, QUERY, { q: `fulfillment_status:shipped updated_at:>='${new Date(since - HOUR).toISOString()}'` });
   let queued = 0;
   for (const o of res.orders?.nodes ?? []) {
     if (queued >= MAX_PER_RUN) break;
@@ -75,7 +76,7 @@ export async function shippedTick(env: Env, now: number): Promise<boolean> {
     if (id) queued++;
   }
   // New orders since the last look get one thank you. Same rule: WhatsApp first, else email.
-  const fresh = await adminGraphQL<{ orders: { nodes: ShippedOrder[] } }>(env, QUERY, { q: `created_at:>=${new Date(since).toISOString()}` });
+  const fresh = await adminGraphQL<{ orders: { nodes: ShippedOrder[] } }>(env, QUERY, { q: `created_at:>='${new Date(since).toISOString()}'` });
   for (const o of fresh.orders?.nodes ?? []) {
     if (queued >= MAX_PER_RUN) break;
     if (o.cancelledAt) continue;
