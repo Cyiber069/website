@@ -422,6 +422,16 @@ export async function completeJob(env: Env, device: DeviceRow, id: string, resul
         `UPDATE conversations SET last_outbound_at = ?, last_preview = ?, last_direction = 'out', updated_at = ? WHERE id = ?`,
         now, clip(parts[parts.length - 1] ?? '', 140), now, convId,
       );
+      // A message about an order (thank you, shipped, or one the owner sent from Ask the agent): the contact keeps
+      // the order number, and the agent knows which order this chat is about when they write back.
+      const about = /^(thanks|shipped|ask):(#?\d+)/.exec(row.ref_id ?? '');
+      if (about) {
+        const order = `#${about[2]!.replace('#', '')}`;
+        const note = `We messaged this customer first about their order ${order} (${about[1] === 'thanks' ? 'a thank you for ordering' : about[1] === 'shipped' ? 'to say it has shipped' : 'a message from the team'}). This chat is about order ${order} unless they say otherwise.`;
+        await run(db, `UPDATE contacts SET order_name = ? WHERE id = (SELECT contact_id FROM conversations WHERE id = ?)`, order, convId);
+        const kept = parseJson<string[]>((await one<{ context_notes: string }>(db, 'SELECT context_notes FROM conversations WHERE id = ?', convId))?.context_notes ?? '[]', []);
+        await run(db, 'UPDATE conversations SET context_notes = ? WHERE id = ?', JSON.stringify([...kept.filter((n) => !n.startsWith('We messaged this customer first about their order')), note]), convId);
+      }
       if (row.source === 'recovery' && row.ref_id) {
         const co = await one<{ items: string; recovery_url: string | null }>(db, 'SELECT items, recovery_url FROM checkouts WHERE id = ?', row.ref_id);
         const items = parseJson<{ title: string }[]>(co?.items ?? '[]', []).map((i) => i.title).join(', ');

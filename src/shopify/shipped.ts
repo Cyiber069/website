@@ -4,6 +4,8 @@
 import type { Env } from '../types';
 import { getSettings, getState, setState } from '../lib/settings';
 import { DAY, HOUR, MIN } from '../lib/time';
+import { all, clip } from '../lib/db';
+import { logEvent } from '../lib/events';
 import { emptyTarget, enqueue } from '../pipeline/outbox';
 import { adminGraphQL, hasApiCredentials } from './client';
 import { DPD_UK, TRACK_PAGE } from './orders';
@@ -46,7 +48,12 @@ export const thanksMessage = (o: ShippedOrder, channel: 'whatsapp' | 'gmail'): s
 };
 export const thanksForEmail = (text: string): string => text.replace(HERE.whatsapp, HERE.gmail);
 
-/** Every 30 minutes: queue a message for each order that got tracking since the last look. True when it ran. */
+const contactOf = (o: ShippedOrder) => {
+  const iso = o.shippingAddress?.countryCodeV2 ?? null;
+  return { phone: toE164(o.phone, iso, 'GB') ?? toE164(o.shippingAddress?.phone, iso, 'GB'), email: (o.email ?? '').trim().toLowerCase() || null };
+};
+
+/** Every 30 minutes: queue a message for each new order and each order that got tracking since the last look. True when it ran. */
 export async function shippedTick(env: Env, now: number): Promise<boolean> {
   const db = env.DB;
   const last = await getState<number>(db, 'shipped_at', 0);
@@ -54,41 +61,41 @@ export async function shippedTick(env: Env, now: number): Promise<boolean> {
   const settings = await getSettings(db);
   if (!settings.agent.enabled || !(await hasApiCredentials(db))) return false;
   await setState(db, 'shipped_at', now);
-  // The first run only marks the start: orders shipped before the feature existed are never messaged.
-  if (!last) return false;
-  const since = Math.max(last, now - DAY) - 5 * MIN;
-  // The time goes in single quotes: Shopify answers an unquoted one with a server error (seen 2026-12-15), which stopped both messages.
-  const res = await adminGraphQL<{ orders: { nodes: ShippedOrder[] } }>(env, QUERY, { q: `fulfillment_status:shipped updated_at:>='${new Date(since - HOUR).toISOString()}'` });
-  let queued = 0;
-  for (const o of res.orders?.nodes ?? []) {
-    if (queued >= MAX_PER_RUN) break;
-    const text = shippedMessage(o, since);
-    if (!text) continue;
-    const iso = o.shippingAddress?.countryCodeV2 ?? null;
-    const phone = toE164(o.phone, iso, 'GB') ?? toE164(o.shippingAddress?.phone, iso, 'GB');
-    const email = (o.email ?? '').trim().toLowerCase() || null;
-    if (!phone && !email) continue;
-    // The order's own key: a second look at the same order never sends twice.
-    const id = await enqueue(db, {
-      channel: phone ? 'whatsapp' : 'gmail', kind: 'new_chat', source: 'manual', ref_id: `shipped:${o.name}`, dedupe_key: `shipped:${o.name}`,
-      target: emptyTarget({ phone, email, title: o.shippingAddress?.firstName ?? null, subject: SHIPPED_SUBJECT }), parts: [text], expires_at: now + DAY,
-    });
-    if (id) queued++;
+  // The first run only marks the start: orders from before the feature existed are never messaged.
+  if (!last) { await setState(db, 'shipped_ok', now); return false; }
+  // Look back to the last look Shopify answered, not the last try, so a look that failed loses no order (a day at most).
+  const since = Math.max(await getState<number>(db, 'shipped_ok', 0), now - DAY) - 5 * MIN;
+  let shipped: ShippedOrder[]; let fresh: ShippedOrder[];
+  try {
+    // The time goes in single quotes: Shopify ignores the time of day on an unquoted one.
+    shipped = (await adminGraphQL<{ orders: { nodes: ShippedOrder[] } }>(env, QUERY, { q: `fulfillment_status:shipped updated_at:>='${new Date(since - HOUR).toISOString()}'` })).orders?.nodes ?? [];
+    fresh = (await adminGraphQL<{ orders: { nodes: ShippedOrder[] } }>(env, QUERY, { q: `created_at:>='${new Date(since).toISOString()}'` })).orders?.nodes ?? [];
+  } catch (err) {
+    await logEvent(db, { level: 'warn', type: 'order_messages', message: `Could not read new orders from Shopify, so no thank you or shipped message went out this time. Trying again in 30 minutes. (${clip(err instanceof Error ? err.message : String(err), 120)})` });
+    return true;
   }
-  // New orders since the last look get one thank you. Same rule: WhatsApp first, else email.
-  const fresh = await adminGraphQL<{ orders: { nodes: ShippedOrder[] } }>(env, QUERY, { q: `created_at:>='${new Date(since).toISOString()}'` });
-  for (const o of fresh.orders?.nodes ?? []) {
-    if (queued >= MAX_PER_RUN) break;
-    if (o.cancelledAt) continue;
-    const iso = o.shippingAddress?.countryCodeV2 ?? null;
-    const phone = toE164(o.phone, iso, 'GB') ?? toE164(o.shippingAddress?.phone, iso, 'GB');
-    const email = (o.email ?? '').trim().toLowerCase() || null;
+  // The messages to send: shipped first, then one thank you per new order. WhatsApp first, else email.
+  const jobs: { ref: string; o: ShippedOrder; subject: string; text: (channel: 'whatsapp' | 'gmail') => string }[] = [];
+  for (const o of shipped) { const text = shippedMessage(o, since); if (text) jobs.push({ ref: `shipped:${o.name}`, o, subject: SHIPPED_SUBJECT, text: () => text }); }
+  for (const o of fresh) if (!o.cancelledAt) jobs.push({ ref: `thanks:${o.name}`, o, subject: THANKS_SUBJECT, text: (channel) => thanksMessage(o, channel) });
+  // An order that ever had its message queued is done, sent or not: a longer look back never sends twice or retries a dead number.
+  const done = new Set(jobs.length ? (await all<{ ref_id: string }>(db, `SELECT ref_id FROM outbox WHERE source = 'manual' AND created_at > ? AND ref_id IN (${jobs.map(() => '?').join(',')})`, now - 3 * DAY, ...jobs.map((j) => j.ref))).map((r) => r.ref_id) : []);
+  const sent: string[] = [];
+  let left = false;
+  for (const j of jobs) {
+    if (done.has(j.ref)) continue;
+    const { phone, email } = contactOf(j.o);
     if (!phone && !email) continue;
+    if (sent.length >= MAX_PER_RUN) { left = true; break; }
+    const channel = phone ? 'whatsapp' : 'gmail';
     const id = await enqueue(db, {
-      channel: phone ? 'whatsapp' : 'gmail', kind: 'new_chat', source: 'manual', ref_id: `thanks:${o.name}`, dedupe_key: `thanks:${o.name}`,
-      target: emptyTarget({ phone, email, title: o.shippingAddress?.firstName ?? null, subject: THANKS_SUBJECT }), parts: [thanksMessage(o, phone ? 'whatsapp' : 'gmail')], expires_at: now + DAY,
+      channel, kind: 'new_chat', source: 'manual', ref_id: j.ref, dedupe_key: j.ref,
+      target: emptyTarget({ phone, email, title: j.o.shippingAddress?.firstName ?? null, subject: j.subject }), parts: [j.text(channel)], expires_at: now + DAY,
     });
-    if (id) queued++;
+    if (id) sent.push(`${j.ref.startsWith('thanks') ? 'thank you' : 'shipped'} ${j.o.name}`);
   }
-  return queued > 0;
+  // More than one run can send: the next look starts from the same place and picks up the rest.
+  if (!left) await setState(db, 'shipped_ok', now);
+  if (sent.length) await logEvent(db, { level: 'info', type: 'order_messages', message: `Order messages queued: ${sent.join(', ')}` });
+  return true;
 }

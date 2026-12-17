@@ -719,7 +719,8 @@ export async function processConversation(env: Env, convId: string, device: Devi
     {
       const asked = unanswered.map((m) => m.body ?? '').join('\n');
       const typedEmail = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/.exec(history.filter((m) => m.direction === 'in').map((m) => m.body ?? '').join(' '))?.[0] ?? null;
-      const typedNumber = history.filter((m) => m.direction === 'in').map((m) => orderNumberIn(m.body ?? '')).filter(Boolean).pop() ?? null;
+      // The order number they typed, else the order we messaged them about.
+      const typedNumber = history.filter((m) => m.direction === 'in').map((m) => orderNumberIn(m.body ?? '')).filter(Boolean).pop() ?? ((contact.order_name ?? '').replace(/\D/g, '') || null);
       const orderNote = await orderLookupNote(env, { text: asked, phone: contact.phone ?? null, email: contact.email ?? typedEmail, number: typedNumber, now }).catch(() => '');
       if (orderNote) notes.push(orderNote);
     }

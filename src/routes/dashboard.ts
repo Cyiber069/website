@@ -202,6 +202,9 @@ async function urgentList(db: D1Database, status: 'open' | 'done', now: number) 
   return { urgent: await urgentView(db, rows, now), review: reviewOut };
 }
 
+/** The customer's name with their order number, the way the Inbox shows and finds them. */
+const withOrder = (name: string, order: string | null) => (order && !name.includes(order) ? `${name} ${order}` : name);
+
 /** One chat for the Inbox thread view: the newest 120 messages and what is waiting to send. Null when there is no such chat. */
 async function conversationView(db: D1Database, id: string, now: number) {
   const conv = await one<ConversationRow>(db, 'SELECT * FROM conversations WHERE id = ?', id);
@@ -214,7 +217,7 @@ async function conversationView(db: D1Database, id: string, now: number) {
   ]);
   return {
     conversation: {
-      id: conv.id, contact_id: contact.id, channel: conv.channel, customer: contact.display_name || conv.title || 'Customer', subject: conv.subject,
+      id: conv.id, contact_id: contact.id, channel: conv.channel, customer: withOrder(contact.display_name || conv.title || 'Customer', contact.order_name), subject: conv.subject,
       status: conv.status, paused_until: conv.paused_until && conv.paused_until > now ? conv.paused_until : null, pause_reason: conv.pause_reason,
       phone: contact.phone, email: contact.email, handle: contact.handle, opted_out: Boolean(contact.opted_out),
       tone: parseJson(contact.tone_profile, {}),
@@ -375,17 +378,17 @@ export function register(r: Router): void {
       const where: string[] = [];
       const params: (string | number)[] = [];
       if (ch) { where.push('cv.channel = ?'); params.push(ch); }
-      if (q) { where.push('(cv.title LIKE ? OR cv.last_preview LIKE ? OR ct.display_name LIKE ?)'); const like = `%${q.replace(/[%_]/g, '')}%`; params.push(like, like, like); }
+      if (q) { where.push('(cv.title LIKE ? OR cv.last_preview LIKE ? OR ct.display_name LIKE ? OR ct.order_name LIKE ?)'); const like = `%${q.replace(/[%_]/g, '')}%`; params.push(like, like, like, like); }
       // Only the columns the list shows, the newest 80 (conversations_updated, or conversations_channel_updated for one channel).
-      const rows = await all<Pick<ConversationRow, 'id' | 'channel' | 'title' | 'subject' | 'status' | 'last_preview' | 'last_direction' | 'updated_at' | 'paused_until'> & { display_name: string; opted_out: number }>(
+      const rows = await all<Pick<ConversationRow, 'id' | 'channel' | 'title' | 'subject' | 'status' | 'last_preview' | 'last_direction' | 'updated_at' | 'paused_until'> & { display_name: string; opted_out: number; order_name: string | null }>(
         c.db,
-        `SELECT cv.id, cv.channel, cv.title, cv.subject, cv.status, cv.last_preview, cv.last_direction, cv.updated_at, cv.paused_until, ct.display_name, ct.opted_out
+        `SELECT cv.id, cv.channel, cv.title, cv.subject, cv.status, cv.last_preview, cv.last_direction, cv.updated_at, cv.paused_until, ct.display_name, ct.opted_out, ct.order_name
          FROM conversations cv JOIN contacts ct ON ct.id = cv.contact_id
          ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY cv.updated_at DESC LIMIT ${CONVERSATION_LIST_LIMIT}`,
         ...params,
       );
       return rows.map((cv) => ({
-        id: cv.id, channel: cv.channel, customer: cv.display_name || cv.title || 'Customer', subject: cv.subject, status: cv.status,
+        id: cv.id, channel: cv.channel, customer: withOrder(cv.display_name || cv.title || 'Customer', cv.order_name), subject: cv.subject, status: cv.status,
         preview: cv.last_preview, last_direction: cv.last_direction, updated_at: cv.updated_at,
         paused_until: cv.paused_until, opted_out: Boolean(cv.opted_out),
       }));

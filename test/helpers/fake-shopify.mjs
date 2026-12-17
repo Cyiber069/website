@@ -4,6 +4,7 @@
 //
 //   POST /admin/api/<version>/graphql.json   the collections query and discountCodeBasicCreate
 //                                            (a code in `taken` gets Shopify's TAKEN user error)
+//                                            and the order searches (`orders`, `failOrders`)
 //   POST /admin/oauth/access_token           a client credentials token
 //   POST /push                               a push service: 201
 // Every request is recorded in `requests` ({ path, op }).
@@ -15,7 +16,7 @@ const json = (res, status, body) => {
 };
 
 export async function startFakeShopify() {
-  const state = { requests: [], taken: new Set() };
+  const state = { requests: [], taken: new Set(), orders: [], failOrders: false };
   const server = createServer((req, res) => {
     let raw = '';
     req.on('data', (c) => { raw += c; });
@@ -44,6 +45,17 @@ export async function startFakeShopify() {
           return;
         }
         json(res, 200, { data: { discountCodeBasicCreate: { codeDiscountNode: { id: `gid://shopify/DiscountCodeNode/${code}`, codeDiscount: { status: 'ACTIVE', title: code } }, userErrors: [] } } });
+        return;
+      }
+      // The order searches (new orders, shipped orders, one order by number). `failOrders` makes Shopify answer 500.
+      if (/\borders\(first:/.test(query)) {
+        const q = String(body.variables?.q || '');
+        state.requests.push({ path, op: 'orders', q });
+        if (state.failOrders) { json(res, 500, { errors: 'Internal Server Error' }); return; }
+        const name = /name:#?(\d+)/.exec(q)?.[1];
+        const from = Date.parse(/created_at:>='([^']+)'/.exec(q)?.[1] ?? '') || 0;
+        const nodes = state.orders.filter((o) => (name ? o.name.replace(/\D/g, '') === name : true) && Date.parse(o.createdAt) >= from && (/fulfillment_status:shipped/.test(q) ? o.fulfillments.length > 0 : true));
+        json(res, 200, { data: { orders: { nodes } } });
         return;
       }
       state.requests.push({ path, op: 'other' });

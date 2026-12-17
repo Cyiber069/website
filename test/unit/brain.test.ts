@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SETTINGS } from '../../src/lib/settings';
 import { LlmError, callJson, chooseProvider, knowledgeBudget, parseLooseJson, readWorkersAiResponse, supportsFallbacks } from '../../src/brain/llm';
 import { mockDecide } from '../../src/brain/mock';
@@ -518,6 +518,9 @@ function fakeEnv(opts: { secret?: string; envKey?: string; ai?: boolean; test?: 
 }
 
 describe('chooseProvider', () => {
+  // Midday: the free evening window (22:00 UTC) would pick another model.
+  beforeAll(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-12-01T12:00:00Z')); });
+  afterAll(() => { vi.useRealTimers(); });
   it('uses the mock in test mode whatever is configured', async () => {
     expect((await chooseProvider(fakeEnv({ test: true, secret: 'sk-x', ai: true }), settings())).provider).toBe('mock');
   });

@@ -397,6 +397,8 @@ export interface ContactRow {
   id: string; channel: Channel; external_id: string; display_name: string;
   phone: string | null; email: string | null; handle: string | null;
   tone_profile: string; notes: string; opted_out: number; created_at: number; updated_at: number;
+  /** The order the agent last messaged them about, like #21023. */
+  order_name: string | null;
 }
 
 export interface ConversationRow {
