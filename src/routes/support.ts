@@ -70,7 +70,8 @@ export async function buildReport(db: D1Database, now: number): Promise<Record<s
       FROM messages m JOIN conversations c ON c.id = m.conversation_id WHERE m.created_at >= ? GROUP BY c.channel, m.direction, m.author, m.kind`, since),
     // Every open Urgent item (the owner asked for them to be read), and the last day's others.
     all<Record<string, unknown>>(db, `SELECT id, channel, category, reason, status, question, customer_message, created_at FROM urgent WHERE status = 'open' OR created_at >= ? ORDER BY created_at DESC LIMIT 60`, since),
-    all<Record<string, unknown>>(db, `SELECT provider, model, purpose, COUNT(*) AS calls, SUM(ok) AS ok, CAST(AVG(ms) AS INTEGER) AS avg_ms, MAX(ms) AS max_ms
+    all<Record<string, unknown>>(db, `SELECT provider, model, purpose, COUNT(*) AS calls, SUM(ok) AS ok, CAST(AVG(ms) AS INTEGER) AS avg_ms, MAX(ms) AS max_ms,
+        SUM(input_tokens) AS input_tokens, SUM(output_tokens) AS output_tokens, SUM(cache_read_tokens) AS cache_read_tokens, SUM(cache_write_tokens) AS cache_write_tokens
       FROM llm_usage WHERE ts >= ? GROUP BY provider, model, purpose`, since),
     getState<{ rev?: number } | null>(db, 'selectors_override', null),
     replyTimes(db, since),

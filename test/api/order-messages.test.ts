@@ -11,7 +11,8 @@ const MIN = 60_000;
 const due = () => sql(`INSERT INTO settings (key, value, updated_at) VALUES ('state:shipped_at', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, [JSON.stringify(Date.now() - 31 * MIN), Date.now()]);
 const order = (name: string, over: Record<string, unknown> = {}) => ({
   name, createdAt: new Date(Date.now() - MIN).toISOString(), email: `${unique('buyer')}@example.com`, phone: null, cancelledAt: null,
-  shippingAddress: { phone: '07700 900' + String(100 + Math.floor(Math.random() * 899)), firstName: 'Sam', countryCodeV2: 'GB' }, fulfillments: [], ...over,
+  shippingAddress: { phone: '07700 900' + String(100 + Math.floor(Math.random() * 899)), firstName: 'Sam', countryCodeV2: 'GB' }, fulfillments: [],
+  displayFulfillmentStatus: 'UNFULFILLED', lineItems: { nodes: [{ title: 'ACX 2000W Kit', variantTitle: '27.5 inch' }] }, ...over,
 });
 const queued = async (ref: string) => (await sql('SELECT id, channel, status, target, parts FROM outbox WHERE ref_id = ? ORDER BY created_at', [ref])).data.results;
 
@@ -70,5 +71,27 @@ describe('order messages', () => {
     const rows = await queued(`thanks:${name}`);
     expect(rows).toHaveLength(1);
     expect(rows[0].channel).toBe('gmail');
+  });
+
+  it('Ask the agent writes a message for the order the owner names, and it goes out only on Send', async () => {
+    const n = 212000 + Math.floor(Math.random() * 999);
+    shop.state.orders = [order(`#${n}`, { email: 'pat@example.com' })];
+    const res = await api('/api/ask', { body: { messages: [{ from: 'owner', text: `send an email to customer ${n} and tell them we have to charge an extra £120 because of shipping` }] } });
+    expect(res.status).toBe(200);
+    expect(res.data.send).toMatchObject({ order: `#${n}`, channel: 'email', name: 'Sam', to: { email: 'pat@example.com' } });
+    expect(res.data.send.message).toContain('£120');
+    const rows = () => sql(`SELECT channel, target, parts FROM outbox WHERE ref_id LIKE ?`, [`ask:#${n}:%`]).then((r) => r.data.results);
+    expect(await rows()).toHaveLength(0);
+    // Send: the address is read from Shopify again, and a second press queues nothing more.
+    const body = { order: `#${n}`, channel: 'email', subject: res.data.send.subject, message: res.data.send.message };
+    expect((await api('/api/ask/send', { body })).data).toMatchObject({ ok: true, queued: true, to: 'pat@example.com' });
+    expect((await api('/api/ask/send', { body })).data.queued).toBe(false);
+    const out = await rows();
+    expect(out).toHaveLength(1);
+    expect(out[0].channel).toBe('gmail');
+    expect(out[0].target).toContain('pat@example.com');
+    // An order Shopify does not have is never written to.
+    expect((await api('/api/ask/send', { body: { ...body, order: '#999999' } })).status).toBe(400);
+    expect((await api('/api/ask', { body: { messages: [{ from: 'owner', text: 'email customer 999998 and tell them it shipped' }] } })).data.send).toBeNull();
   });
 });

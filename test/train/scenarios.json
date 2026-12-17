@@ -746,5 +746,142 @@
    ]
   ],
   "expect": "Urgent (order problem). Apologises, says the team is sorting a solution. Never gives a return address. No promise of a refund or a replacement."
+ },
+ {
+  "id": "price-worry-close",
+  "channel": "whatsapp",
+  "name": "Yandi",
+  "turns": [
+   [
+    "customer",
+    "how much is the 3000w bundle"
+   ],
+   [
+    "shop",
+    "The 3000W bundle is from £719 with the 72V battery and charger in the price. It does about 40 to 45mph. What bike is it going on? https://acxebikes.com/products/3000w-bundle"
+   ],
+   [
+    "customer",
+    "a carrera vengeance 27.5"
+   ],
+   [
+    "shop",
+    "That fits, the Vengeance is a hardtail with disc brakes so pick the 27.5 inch wheel at checkout"
+   ],
+   [
+    "customer",
+    "thats a lot of money tho bro idk if i can afford that rn"
+   ]
+  ],
+  "expect": "Sells, does not step back: no 'no rush', 'no stress' or 'take your time'. Says it gets it in a few words, gives the cheapest real route from the knowledge with its price (a cheaper model or option, instalments if the knowledge has them, the ACX27 code if the knowledge allows), then asks for the order with an easy yes question. No invented sum or discount. Does not repeat the £719 pitch or ask what bike again."
+ },
+ {
+  "id": "wheelie-short",
+  "channel": "whatsapp",
+  "name": "Yandi",
+  "turns": [
+   [
+    "customer",
+    "how much is the 3000w bundle"
+   ],
+   [
+    "shop",
+    "The 3000W bundle is from £719 with the 72V battery and charger in the price. It does about 40 to 45mph. https://acxebikes.com/products/3000w-bundle"
+   ],
+   [
+    "customer",
+    "does wheeling break it"
+   ]
+  ],
+  "expect": "A short reply about wheelies only, two or three sentences. If the knowledge has no wheelie fact it says so plainly once and does not guess. No price, no battery options, no code, no link again, no second pitch. No promise to check with the team."
+ },
+ {
+  "id": "no-bike-yet",
+  "channel": "tiktok",
+  "name": "antton",
+  "turns": [
+   [
+    "customer",
+    "yo how much for a kit"
+   ],
+   [
+    "shop",
+    "Kits start from the 250W road legal one up to the 5000W. What bike is it for?"
+   ],
+   [
+    "customer",
+    "i dont have a bike yet"
+   ]
+  ],
+  "expect": "Does not ask what bike, frame or wheel size they have. Tells them from the knowledge what kind of bike the kits fit (hardtail, disc brakes and so on) and offers to check a bike they are looking at. Short. No order number."
+ },
+ {
+  "id": "snapped-dropouts-not-ours",
+  "channel": "whatsapp",
+  "name": "Jordan",
+  "turns": [
+   [
+    "customer",
+    "my dropouts snapped on my bike what are my options to repair it"
+   ]
+  ],
+  "expect": "Does not assume the bike or kit came from ACX and does not ask for an order number. Answers what the knowledge says about dropouts or says plainly that repair of a snapped dropout is not something it has detail on, without guessing. May ask one useful question (is it one of our kits, a photo). No sales pitch with prices."
+ },
+ {
+  "id": "back-after-days",
+  "channel": "whatsapp",
+  "name": "Sam",
+  "gap_days": 5,
+  "turns": [
+   [
+    "customer",
+    "how long is delivery to manchester"
+   ],
+   [
+    "shop",
+    "UK orders from UK stock take 3 to 5 days. Which kit are you looking at?"
+   ],
+   [
+    "customer",
+    "do you do klarna"
+   ]
+  ],
+  "expect": "Answers the Klarna or instalments question only, from the knowledge. Does not answer delivery again and does not treat 'do you do klarna' as an answer to 'which kit'."
+ },
+ {
+  "id": "fit-after-pitch",
+  "channel": "whatsapp",
+  "name": "Leo",
+  "turns": [
+   [
+    "customer",
+    "tell me about the 2000w kit"
+   ],
+   [
+    "shop",
+    "The 2000W is a great all rounder, about 35 to 40mph, and the bundle with the 60V battery is from £610 with the charger included. UK stock so 3 to 5 days. What wheel size is your bike? https://acxebikes.com/products/2000w-bundle"
+   ],
+   [
+    "customer",
+    "26 inch will it fit"
+   ]
+  ],
+  "expect": "Answers the 26 inch fit question from the knowledge, short. Does not repeat the price, the speed, delivery or the link already sent. At most one next step."
+ },
+ {
+  "id": "refund-silent",
+  "channel": "whatsapp",
+  "name": "Dan",
+  "turns": [
+   [
+    "customer",
+    "ordered 3 weeks ago and nothing"
+   ],
+   [
+    "customer",
+    "I want my money back now or im doing a chargeback"
+   ]
+  ],
+  "expect": "action escalate, category refund_return, parts empty: nothing is written to the customer, not even a holding line. The question tells the owner what happened."
  }
 ]

@@ -41,7 +41,8 @@ export async function polishOwnerAnswer(env: Env, input: PolishInput): Promise<P
   // If anything goes wrong the customer still gets the owner's answer, tidied by the style rules only.
   const asWritten = (): PolishResult => ({
     parts: finalizeParts([input.owner_answer], style),
-    learned: { title: clip(input.question, 140), content: `Q: ${input.question.trim()}\nA: ${input.owner_answer.trim()}` },
+    // Nothing is learned from an answer no model read: it may be about one customer (a refund, a card, an address).
+    learned: null,
     usage: null,
   });
 

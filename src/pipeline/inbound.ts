@@ -14,7 +14,7 @@ import { HOUR, MIN } from '../lib/time';
 import { handleCodeTurn } from '../discounts/agent';
 import { promisesLiveCode } from '../discounts/rules';
 import { alertOwner } from './alerts';
-import { noReplyNeeded } from './noreply';
+import { closesChat, noReplyNeeded } from './noreply';
 export { noReplyNeeded };
 import { cancelAgentJobs, cancelForOptOut, emptyTarget, enqueue, leaseById, reofferOwn } from './outbox';
 import { isLegacyExtension } from '../lib/version';
@@ -22,7 +22,8 @@ import { recordSalesRead } from '../sales/leads'; // SALES: lead stage tracking
 import { applyMeta, describeForBrain, parseMeta, type BrainMedia, type MediaExtra } from '../vision';
 import { parseVoiceMeta, transcribeForBrain, type BrainVoice } from '../speech';
 import { wordsOf } from '../brain/prompt';
-import { SOFT_CATEGORIES, asksMoneyBack, promisesFollowUp } from '../brain/rules';
+import { SOFT_CATEGORIES, asksMoneyBack, confidentHoldingLine, promisesFollowUp } from '../brain/rules';
+import { analyzeTone } from '../brain/tone';
 import { noteGap } from '../kb/gaps';
 
 const KINDS: MessageKind[] = ['text', 'image', 'voice', 'video', 'sticker', 'document', 'other'];
@@ -625,7 +626,9 @@ export async function processConversation(env: Env, convId: string, device: Devi
   }
 
   // Messages that need no answer at all (day 12 streaks, a lone thumbs up) are skipped without using the AI.
-  const skip = unanswered.every((m) => noReplyNeeded(m.body, m.kind));
+  // So is a lone sign off (ok, thanks, cheers) after a shop message that asked nothing.
+  const lastShop = [...history].reverse().find((m) => m.direction === 'out')?.body ?? null;
+  const skip = unanswered.every((m) => noReplyNeeded(m.body, m.kind) || (m.kind === 'text' && closesChat(m.body, lastShop)));
   if (skip) {
     await clearIfAnswered(db, convId, lastMsg.ts);
     await logEvent(db, { type: 'skipped', channel: conv.channel, conversation_id: convId, message: `No reply needed for ${contact.display_name || 'a customer'}: "${clip(lastMsg.body, 80)}"` });
@@ -745,6 +748,17 @@ export async function processConversation(env: Env, convId: string, device: Devi
         sales_stage: conv!.sales_stage ?? null,
       }, { deadlineAt });
     } catch (err) {
+      // A refund demand or a chargeback must reach the owner even with the AI down (no credit, a refused key, a timeout).
+      // It needs no model: the card is opened from the customer's own words. Anything else waits for the model.
+      const words = unanswered.map((m) => m.body ?? '').join('\n');
+      if (asksMoneyBack(words)) {
+        console.error('refund card opened without the model', err);
+        decision = {
+          action: 'escalate', parts: [], confidence: 1, escalate: { question: clip(words, 400), reason: 'Refund, chargeback or dispute', category: 'refund_return' },
+          tone: parseJson<Decision['tone']>(contact.tone_profile, analyzeTone(history).profile), flags: { opt_out: false, asked_if_bot: false, needs_human: true }, kb_refs: [], note: '', usage: null,
+        };
+        return finish(decision);
+      }
       // Worth trying again: a timeout, an overloaded or rate limited model, a network error, a bug in the mock.
       const retryable = !(err instanceof LlmError) || err.retryable;
       const timedOut = err instanceof LlmError && err.code === 'timeout';
@@ -765,6 +779,10 @@ export async function processConversation(env: Env, convId: string, device: Devi
       return none(convId, timedOut ? 'deadline' : 'brain_error', newInbound, again ? { final: false, retry_after_ms: retryIn(Math.min(MAX_RETRY_AFTER_MS, wait)) } : {});
     }
 
+    return finish(decision);
+
+    // What the decision turns into: a queued reply, an Urgent card, or nothing.
+    async function finish(decision: Decision): Promise<Outcome> {
     await run(db, 'UPDATE contacts SET tone_profile = ?, updated_at = ? WHERE id = ?', JSON.stringify(decision.tone), now, contact.id);
     const who = contact.display_name || conv!.title || 'customer';
     const jobs: AgentJob[] = [];
@@ -781,7 +799,7 @@ export async function processConversation(env: Env, convId: string, device: Devi
     // Refund, chargeback, dispute or legal threat (owner, 2026-12-07): the agent never answers. No reply, no
     // holding line, no suggested reply. It goes to Urgent, first in the list, and stays silent until the owner answers.
     const moneyBack = decision.action !== 'ignore' && (asksMoneyBack(unanswered.map((m) => m.body ?? '').join('\n'))
-      || decision.escalate?.category === 'refund_return' || openUrgent?.category === 'refund_return');
+      || (decision.action === 'escalate' && ['refund_return', 'legal'].includes(decision.escalate?.category ?? '')) || openUrgent?.category === 'refund_return');
     if (moneyBack) {
       decision.action = 'escalate';
       decision.escalate = {
@@ -812,7 +830,8 @@ export async function processConversation(env: Env, convId: string, device: Devi
 
     // Small questions never ring the owner (owner, 2026-12-04): what the knowledge covers is sent as a normal reply
     // and the question goes on Teach me. A reply that promises a check still opens an Urgent item, so the promise is kept.
-    if (act === 'escalate' && !draft && !openUrgent && decision.parts.length && SOFT_CATEGORIES.includes(decision.escalate?.category ?? '') && !decision.parts.some(promisesFollowUp)) {
+    // Also while another question of this chat waits for the owner: that card stays as it is and this one is simply answered.
+    if (act === 'escalate' && !draft && decision.parts.length && SOFT_CATEGORIES.includes(decision.escalate?.category ?? '') && !decision.parts.some(promisesFollowUp)) {
       const noted = await noteGap(env, decision.escalate!.question).catch((err) => { console.error('teach me note not stored', err); return false; });
       if (noted) await logEvent(db, { type: 'gap', channel: conv!.channel, conversation_id: convId, message: `Could not fully answer ${who}: "${clip(decision.escalate!.question, 160)}". It is on Teach me.` });
       act = 'reply';
@@ -862,8 +881,20 @@ export async function processConversation(env: Env, convId: string, device: Devi
         .map((m) => (heardBy.has(m.id) ? `[voice note] ${heardBy.get(m.id)}` : m.body)).join('\n');
       draft = draft || esc.suggested || null; // the agent's suggested reply, for the owner to send or edit
       if (openUrgent) {
-        await run(db, 'UPDATE urgent SET question = ?, customer_message = ?, reason = ?, polished_answer = COALESCE(?, polished_answer) WHERE id = ?',
-          clip(esc.question, 500), clip(customerWords, 1500), clip(esc.reason, 300), draft, openUrgent.id);
+        // One card per chat. The same kind of question again: the card shows the newest wording. Something else
+        // on top (a cracked frame, then a late order): it is added, so the first problem is never wiped off the card.
+        const other = esc.category !== openUrgent.category && esc.category !== 'low_confidence' && !moneyBack;
+        // A refund, chargeback or legal threat on a card that was about something else: it moves to the top and the owner is told.
+        const nowFirst = moneyBack && openUrgent.category !== 'refund_return';
+        await run(db, `UPDATE urgent SET question = ?, customer_message = ?, reason = ?, category = ?, polished_answer = ${other ? 'COALESCE(polished_answer, ?)' : 'COALESCE(?, polished_answer)'} WHERE id = ?`,
+          other ? clip(`${openUrgent.question.split('\nAlso: ')[0]}\nAlso: ${esc.question}`, 900) : clip(esc.question, 500),
+          other ? clip(`${openUrgent.customer_message}\n${customerWords}`, 1500) : clip(customerWords, 1500),
+          other ? openUrgent.reason : clip(esc.reason, 300), nowFirst ? 'refund_return' : openUrgent.category, moneyBack ? null : draft, openUrgent.id);
+        if (nowFirst) {
+          await run(db, 'UPDATE urgent SET polished_answer = NULL WHERE id = ?', openUrgent.id);
+          await logEvent(db, { level: 'warn', type: 'escalated', channel: conv!.channel, conversation_id: convId, message: `Refund or chargeback: ${who} wrote "${clip(customerWords, 160)}". Answer this first.`, data: { urgent_id: openUrgent.id } });
+          await alertOwner(env, settings, { kind: 'urgent', first: true, title: 'Refund or chargeback. Answer this first', body: `${who}: ${clip(esc.question, 120)}`, path: '/#/urgent' });
+        }
         // Their holding line was dropped before it went out: send one now.
         if (!told) await holdingLine(openUrgent.id);
       } else {
@@ -879,8 +910,10 @@ export async function processConversation(env: Env, convId: string, device: Devi
         if (opened) {
           await run(db, `UPDATE conversations SET status = 'waiting_owner' WHERE id = ?`, convId);
           await logEvent(db, { level: 'warn', type: 'escalated', channel: conv!.channel, conversation_id: convId, message: `Needs you: ${who} asked "${clip(esc.question, 160)}"`, data: { urgent_id: urgentId } });
+          // A draft parked for the owner (not sure enough, a figure to check): the customer is told someone is checking instead of hearing nothing.
+          if (!decision.parts.length && draft && esc.category === 'low_confidence' && !moneyBack) decision.parts = [confidentHoldingLine(decision.tone, lastMsgNow.id)];
           await holdingLine(urgentId);
-          await alertOwner(env, settings, { kind: 'urgent', title: moneyBack ? 'Refund or chargeback. Answer this first' : 'A customer question needs you', body: `${who}: ${clip(esc.question, 120)}`, path: '/#/urgent' });
+          await alertOwner(env, settings, { kind: 'urgent', first: moneyBack, title: moneyBack ? 'Refund or chargeback. Answer this first' : 'A customer question needs you', body: `${who}: ${clip(esc.question, 120)}`, path: '/#/urgent' });
         } else {
           reason = 'already_with_owner';
         }
@@ -896,6 +929,7 @@ export async function processConversation(env: Env, convId: string, device: Devi
     // The lock then runs out by itself.
     await clearIfAnswered(db, convId, lastMsgNow.ts).catch((err) => console.error('clear after the reply failed', err));
     return { conversation_id: convId, action, reason, jobs, new_inbound: newInbound, final: true, retry_after_ms: null, jobs_pending: queuedUnleased > 0 };
+    }
   }
 }
 

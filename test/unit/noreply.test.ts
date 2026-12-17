@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { noReplyNeeded } from '../../src/pipeline/noreply';
+import { closesChat, noReplyNeeded } from '../../src/pipeline/noreply';
 
 describe('noReplyNeeded', () => {
   it('skips streak counting and lone reactions', () => {
@@ -12,5 +12,16 @@ describe('noReplyNeeded', () => {
     for (const t of ['day 12 and my order still has not come', 'how fast does the 2000w go', 'ok but which battery do I need', 'day 3 of waiting for my refund', 'yo', 'thanks bro, one more question']) {
       expect(noReplyNeeded(t), t).toBe(false);
     }
+  });
+});
+
+describe('closesChat', () => {
+  it('skips a lone sign off after a shop message that asked nothing', () => {
+    for (const t of ['ok', 'Thanks bro', 'ok cheers mate', 'perfect thank you 👍', 'nice one', 'Thanks!']) expect(closesChat(t, 'You can grab it here https://x.example'), t).toBe(true);
+  });
+  it('lets the agent read it after a question, with no shop message, or when it says more', () => {
+    expect(closesChat('ok', 'Want the link with the SW900 picked?')).toBe(false);
+    expect(closesChat('thanks', null)).toBe(false);
+    for (const t of ['ok how do I pay', 'thanks, does it fit a 26 inch', 'ok but its too much', 'no']) expect(closesChat(t, 'It ships in 3 to 5 days'), t).toBe(false);
   });
 });

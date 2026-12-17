@@ -1,11 +1,12 @@
-// Ask the agent: the owner's own chat with the agent. Nothing here is sent to a customer.
-// Type or talk a question, add screenshots or a video, get an answer and a reply to copy.
+// Ask the agent: the owner's own chat with the agent. Type or talk a question, add screenshots or a
+// video, get an answer and a reply to copy. "Email customer 21023 and tell them..." gets a full message
+// written for that order: it reaches the customer only when the owner presses Send (POST /api/ask/send).
 // "Make the code X" makes that discount code in Shopify (POST /api/ask, src/routes/ask.ts).
 import { post } from '../api.js';
-import { $, html, icon, setHTML, toast, friendly } from '../ui.js';
+import { $, html, icon, raw, setHTML, toast, friendly } from '../ui.js';
 
 const MAX_PICS = 6;
-const TRY = ['What do I say to this customer? (add a screenshot)', 'Will a 2000W fit a Trek Marlin 7?', 'Make the code JAKE20 for £20 off'];
+const TRY = ['What do I say to this customer? (add a screenshot)', 'Will a 2000W fit a Trek Marlin 7?', 'Make the code JAKE20 for £20 off', 'Email customer 21023 and tell them their kit ships on Monday'];
 
 /** A picture or one video frame, shrunk to a JPEG the server takes. */
 function toJpeg(source, w, h, max = 1280) {
@@ -49,7 +50,7 @@ export default {
     const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
 
     setHTML(view, html`<section class="card play" aria-labelledby="ask-h">
-      <div class="card__head"><div><h2 class="eyebrow" id="ask-h">Ask the agent</h2><p class="meta">Your own chat with the agent. Nothing here is sent to a customer. Add a screenshot or a video and ask what to reply, or tell it to make a discount code.</p></div>
+      <div class="card__head"><div><h2 class="eyebrow" id="ask-h">Ask the agent</h2><p class="meta">Your own chat with the agent. Add a screenshot and ask what to reply, tell it to make a discount code, or tell it to message a customer by their order number. Nothing reaches a customer until you press Send.</p></div>
         <button type="button" class="btn btn--ghost btn--sm" data-action="reset">Start again</button></div>
       <div class="thread play__thread" id="ask-thread" role="log" aria-live="polite" aria-label="Chat with the agent"></div>
       <div class="wrap" id="ask-pics"></div>
@@ -76,9 +77,37 @@ export default {
         ? html`<div class="msg msg--customer"><span class="msg__by">You</span><div class="bubble">${m.text || 'Sent pictures'}${m.pics ? html`<br><span class="meta">${m.pics === 1 ? '1 picture' : `${m.pics} pictures`} added</span>` : ''}</div></div>`
         : m.error ? html`<div class="msg msg--note"><div class="bubble">${m.error}</div></div>`
         : html`<div class="msg msg--agent"><span class="msg__by">Agent</span><div class="bubble" style="white-space:pre-wrap">${m.text}</div></div>
+          ${m.send ? sendCard(m.send, i) : ''}
           ${m.customer_reply ? html`<div class="msg msg--agent"><span class="msg__by">Reply to copy</span><div class="bubble" style="white-space:pre-wrap">${m.customer_reply}</div><button type="button" class="btn btn--ghost btn--sm" data-copy="${i}">${icon('i-copy')}Copy</button></div>` : ''}`)}
         ${thinking ? html`<div class="msg msg--agent"><span class="msg__by">Agent</span><div class="bubble"><span class="typing" role="img" aria-label="Thinking"><i></i><i></i><i></i></span></div></div>` : ''}`);
       threadEl.scrollTop = threadEl.scrollHeight;
+    }
+
+    // A message the agent wrote for one order. The owner can change the words, then sends it or drops it.
+    function sendCard(d, i) {
+      const how = d.channel === 'whatsapp' ? 'WhatsApp' : 'Email';
+      if (d.state === 'sent') return html`<div class="msg msg--note"><div class="bubble">Sent to the laptop. ${how} to ${d.to[d.channel]} for order ${d.order} goes out in a moment and then shows in the Inbox.</div></div>`;
+      if (d.state === 'dropped') return html`<div class="msg msg--note"><div class="bubble">Not sent.</div></div>`;
+      return html`<div class="msg msg--agent"><span class="msg__by">Message for order ${d.order} · ${how} to ${d.to[d.channel]}</span>
+        ${d.channel === 'email' ? html`<label class="sr-only" for="ask-sub-${i}">Subject</label><input class="input" id="ask-sub-${i}" data-send-subject="${i}" value="${d.subject}" maxlength="150">` : ''}
+        <label class="sr-only" for="ask-msg-${i}">Message</label><textarea class="input" id="ask-msg-${i}" data-send-text="${i}" rows="9" maxlength="3000">${d.message}</textarea>
+        <div class="wrap"><button type="button" class="btn btn--primary btn--sm" data-send="${i}" ${d.state === 'sending' ? raw('disabled') : ''}>${icon('i-send')}Send to customer</button>
+        ${d.to.email && d.to.whatsapp ? html`<button type="button" class="btn btn--ghost btn--sm" data-send-swap="${i}">Use ${d.channel === 'email' ? 'WhatsApp' : 'email'}</button>` : ''}
+        <button type="button" class="btn btn--ghost btn--sm" data-send-drop="${i}">Do not send</button></div></div>`;
+    }
+    async function sendDraft(i) {
+      const d = chat[i]?.send;
+      if (!d || d.state || !d.message.trim()) return;
+      d.state = 'sending'; paint();
+      try {
+        const res = await post('/api/ask/send', { order: d.order, channel: d.channel, subject: d.subject, message: d.message });
+        d.state = 'sent';
+        toast(res.queued ? 'On its way to the customer.' : 'That message was already sent.');
+      } catch (err) {
+        if (err.name === 'AuthError') return;
+        d.state = ''; toast(friendly(err, 'Not sent. Try again.'));
+      }
+      paint();
     }
 
     async function addFiles(files) {
@@ -94,6 +123,7 @@ export default {
       paint();
     }
 
+    const d = (m) => m.send;
     async function send(text) {
       if (thinking || (!text && !pics.length)) return;
       stopMic(true);
@@ -101,9 +131,9 @@ export default {
       chat.push({ from: 'owner', text, pics: pics.length });
       pics = []; thinking = true; paint();
       try {
-        const messages = chat.filter((m) => !m.error).map((m) => ({ from: m.from, text: m.from === 'agent' && m.customer_reply ? `${m.text}\n\nReply to copy: ${m.customer_reply}` : m.text }));
+        const messages = chat.filter((m) => !m.error).map((m) => ({ from: m.from, text: m.from === 'agent' && m.send ? `${m.text}\n\nMessage drafted for order ${d(m).order} (${d(m).state === 'sent' ? 'sent' : 'not sent yet'}): ${d(m).message}` : m.from === 'agent' && m.customer_reply ? `${m.text}\n\nReply to copy: ${m.customer_reply}` : m.text }));
         const res = await post('/api/ask', { messages, images });
-        chat.push({ from: 'agent', text: res.reply || '', customer_reply: res.customer_reply || '' });
+        chat.push({ from: 'agent', text: res.reply || '', customer_reply: res.customer_reply || '', send: res.send || null });
         if (res.learned) toast('Saved to Knowledge.');
         if (res.made?.ok) toast(`Code ${res.made.code} is live in Shopify.`);
       } catch (err) {
@@ -150,7 +180,11 @@ export default {
       } catch { /* the words stay as heard */ }
     }
 
-    view.addEventListener('input', (e) => { if (e.target === input) { if (e.isTrusted) edited(); input.style.height = 'auto'; input.style.height = Math.min(160, input.scrollHeight + 2) + 'px'; } });
+    view.addEventListener('input', (e) => {
+      // Words the owner changes in a drafted message are kept through a repaint.
+      if (e.target.dataset.sendText) chat[Number(e.target.dataset.sendText)].send.message = e.target.value;
+      if (e.target.dataset.sendSubject) chat[Number(e.target.dataset.sendSubject)].send.subject = e.target.value;
+      if (e.target === input) { if (e.isTrusted) edited(); input.style.height = 'auto'; input.style.height = Math.min(160, input.scrollHeight + 2) + 'px'; } });
     view.addEventListener('keydown', (e) => { if (e.target === input && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#ask-form', view).requestSubmit(); } });
     view.addEventListener('paste', (e) => { const files = [...(e.clipboardData?.files || [])]; if (files.length) { e.preventDefault(); addFiles(files); } });
     view.addEventListener('change', (e) => { if (e.target.id === 'ask-file') { addFiles([...e.target.files]); e.target.value = ''; } });
@@ -163,6 +197,9 @@ export default {
       else if (b.dataset.action === 'reset') { stopMic(true); input.value = ''; chat.length = 0; pics = []; paint(); }
       else if (b.dataset.try) { input.value = b.dataset.try.replace(/ \(add a screenshot\)$/, ''); input.focus(); }
       else if (b.dataset.drop) { pics.splice(Number(b.dataset.drop), 1); paint(); }
+      else if (b.dataset.send) sendDraft(Number(b.dataset.send));
+      else if (b.dataset.sendDrop) { chat[Number(b.dataset.sendDrop)].send.state = 'dropped'; paint(); }
+      else if (b.dataset.sendSwap) { const x = chat[Number(b.dataset.sendSwap)].send; x.channel = x.channel === 'email' ? 'whatsapp' : 'email'; paint(); }
       else if (b.dataset.copy) { try { await navigator.clipboard.writeText(chat[Number(b.dataset.copy)].customer_reply); toast('Copied.'); } catch { toast('Could not copy. Select the text and copy it by hand.'); } }
     });
     paint();

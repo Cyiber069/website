@@ -19,3 +19,15 @@ export function noReplyNeeded(body: string, kind = 'text'): boolean {
   }
   return false;
 }
+
+// One to four closing words and nothing else: "ok", "thanks bro", "ok cheers mate", "perfect thank you".
+const CLOSER = /^(?:(?:ok(?:ay|ie)?|k|kk|thanks?|thank (?:you|u)|thx|ty|cheers|ta|nice(?: one)?|perfect|great|cool|sound|sweet|lovely|brilliant|got it|will do|no worries|alright|aight|bet|safe)\s*){1,3}(?:bro|mate|man|pal|bud|fam|boss|sir|lad)?$/;
+/**
+ * True when the customer only signs off after a shop message that asked them nothing: the chat is done
+ * and no AI call is spent on it. After a question from the shop, "ok" is an answer, so the agent reads it.
+ */
+export function closesChat(body: string, lastShop: string | null | undefined): boolean {
+  if (!lastShop || lastShop.includes('?')) return false;
+  const text = body.toLowerCase().replace(/[\p{Extended_Pictographic}\p{Emoji_Modifier}\u200d\ufe0f!.,]+/gu, ' ').replace(/\s+/g, ' ').trim();
+  return text.length > 0 && text.length <= 40 && CLOSER.test(text);
+}

@@ -192,7 +192,10 @@ export function visionText(p: DecideMedia): string {
  * from closing a tag or faking a turn. `attach` false: the pictures are not in the request (a model
  * that cannot see), so only what the vision model wrote about them is shown.
  */
-export function conversationLines(history: HistoryMessage[], media: DecideMedia[] = [], attach = true): string {
+export function conversationLines(history: HistoryMessage[], media: DecideMedia[] = [], attach = true, now?: number): string {
+  // The customer's messages nobody has answered yet: the reply is for these.
+  let firstNew = history.length;
+  while (firstNew > 0 && history[firstNew - 1]!.direction === 'in') firstNew--;
   const names = new Map(attach ? media.map((p, i) => [p.index, photoName(p, i)] as const) : []);
   const described = new Map(media.filter((p) => p.description).map((p) => [p.index, p] as const));
   return history.map((m, i) => {
@@ -200,7 +203,10 @@ export function conversationLines(history: HistoryMessage[], media: DecideMedia[
     // A voice note a speech model wrote out (src/speech): the words go under their own label, not as typed text.
     const heard = m.voice_text?.trim();
     const text = heard && m.kind === 'voice' ? '' : wordsOf(m).slice(0, 1500);
-    const line: Record<string, string> = m.kind === 'text' ? { from, text } : heard && !text ? { from, kind: m.kind } : { from, kind: m.kind, text };
+    const line: Record<string, string | boolean> = m.kind === 'text' ? { from, text } : heard && !text ? { from, kind: m.kind } : { from, kind: m.kind, text };
+    // When it was sent, so a customer who comes back days later is not read as mid chat.
+    const when = now ? ago(now - m.ts).replace(/^ \(|\)$/g, '') : '';
+    if (when) line.ago = when;
     if (heard) line.voice_note_transcript = voiceText(heard);
     // Written and queued, not sent yet: the customer gets it in a moment, so it must not be said again.
     if (m.pending) line.status = 'queued';
@@ -209,7 +215,8 @@ export function conversationLines(history: HistoryMessage[], media: DecideMedia[
     // What the vision model saw in it (Google AI Studio), labelled as such.
     const d = described.get(i);
     if (d) line[visionField(d)] = visionText(d);
-    return JSON.stringify(line);
+    // Only the reply prompt (it passes the time) marks the unanswered messages.
+    return JSON.stringify(now && i >= firstNew && m.direction === 'in' ? { ...line, new: true } : line);
   }).join('\n');
 }
 
@@ -240,7 +247,7 @@ function requestHeader(p: { settings: Settings; channel: Channel; now: number; n
   return [
     `<channel>${p.channel}</channel>`,
     `<now>${londonNow(p.now)}</now>`,
-    `<limits max_chars="${limits.max_chars}" max_sentences="${limits.max_sentences}" max_parts="${p.channel === 'gmail' ? 1 : 2}"/>`,
+    `<limits max_chars="${limits.max_chars}" max_sentences="${limits.max_sentences}" max_parts="1"/>`,
     `<notes>\n${p.notes.length ? p.notes.join('\n') : 'none'}\n</notes>`,
     `<tone>${JSON.stringify(p.tone)}</tone>`,
     `<mirror_plan>${JSON.stringify(p.plan)}</mirror_plan>`,
@@ -292,8 +299,8 @@ export function buildDecidePrompt(p: DecidePromptInput): BuiltPrompt {
     user.push('<knowledge>\nThe knowledge base is empty. Only greetings and small talk can be answered. Escalate everything else.\n</knowledge>');
   }
   const attach = p.attachImages !== false;
-  user.push(`<conversation>\n${conversationLines(input.history, input.media, attach)}\n</conversation>`);
-  user.push("Write the JSON for the next reply to the customer's latest messages.");
+  user.push(`<conversation>\n${conversationLines(input.history, input.media, attach, input.now)}\n</conversation>`);
+  user.push('Write the JSON for the next reply. Answer the lines marked new and nothing older.');
   return { system, user: user.join('\n'), images: attach ? promptImages(input.media) : [] };
 }
 

@@ -27,7 +27,9 @@ export async function addLearnedFact(env: Env, fact: { title: string; content: s
   if (!title || !content) return null;
   await ensureSeeded(env);
   const learned = await all<Pick<KbDocRow, 'id' | 'title'>>(env.DB, `SELECT id, title FROM kb_docs WHERE source = 'learned' ORDER BY updated_at DESC LIMIT 500`);
-  const same = learned.find((d) => titleSimilarity(d.title, title) >= 0.8);
+  // The same question about another model is another fact: "does the 1000W fit" must not replace "does the 2000W fit".
+  const figures = (t: string) => (t.match(/\d+(?:\.\d+)?/g) ?? []).sort().join(',');
+  const same = learned.find((d) => titleSimilarity(d.title, title) >= 0.8 && figures(d.title) === figures(title));
   const doc = await ingestDocument(env, {
     id: same?.id, title, content, category: 'learned', source: 'learned', source_ref: fact.urgent_id, enabled: true,
   });

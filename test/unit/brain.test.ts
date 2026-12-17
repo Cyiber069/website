@@ -57,9 +57,9 @@ describe('decide prompt', () => {
     for (const leak of ['how long is delivery', 'Margaret Hughes', 'Jake', 'kb_ship', 'kb_ret', 'Europe/London', '"register"', 'email subject']) expect(sys).not.toContain(leak);
     expect(a.user).toContain('<channel>whatsapp</channel>');
     expect(a.user).toMatch(/<now>\w+day \d{4}-\d{2}-\d{2} \d{2}:\d{2} Europe\/London<\/now>/);
-    expect(a.user).toContain('<limits max_chars="900" max_sentences="10" max_parts="2"/>');
+    expect(a.user).toContain('<limits max_chars="900" max_sentences="10" max_parts="1"/>');
     expect(a.user).toContain('kb_ship');
-    expect(a.user).toContain('{"from":"customer","text":"yoooo brooo"}');
+    expect(a.user).toMatch(/\{"from":"customer","text":"yoooo brooo"[^}]*"new":true\}/); // unanswered, so marked new
     expect(a.user).toContain('first reply in this conversation');
     expect(a.user).toContain('customer name as shown on their profile: Jake');
     const tone = JSON.parse(/<tone>(.*)<\/tone>/.exec(a.user)![1]!);
@@ -70,7 +70,7 @@ describe('decide prompt', () => {
     expect(b.user).toContain('<limits max_chars="1600" max_sentences="16" max_parts="1"/>');
     expect(b.user).toContain('email subject: Returns');
     expect(JSON.parse(/<mirror_plan>(.*)<\/mirror_plan>/.exec(b.user)![1]!)).toMatchObject({ address: '', serious: true, end_with_full_stop: true });
-    expect(a.user.trimEnd().endsWith("Write the JSON for the next reply to the customer's latest messages.")).toBe(true);
+    expect(a.user.trimEnd().endsWith("Write the JSON for the next reply. Answer the lines marked new and nothing older.")).toBe(true);
   });
 
   it('puts the whole knowledge base in the cached block when it is small, and says so when it is empty', () => {
@@ -102,7 +102,7 @@ describe('decide prompt', () => {
     const p = prompt([inMsg('hi')], settings({ extra_rules: 'Never mention competitors.' }));
     expect(p.system[1]!.text).toMatch(/^<owner_rules>[\s\S]*Never mention competitors\.[\s\S]*<\/owner_rules>\n\n<knowledge>/);
     // Limits are numbers in the request, not adjectives.
-    expect(prompt([inMsg('hi')], settings({ max_sentences: 2, max_chars: 140 })).user).toContain('<limits max_chars="140" max_sentences="2" max_parts="2"/>');
+    expect(prompt([inMsg('hi')], settings({ max_sentences: 2, max_chars: 140 })).user).toContain('<limits max_chars="140" max_sentences="2" max_parts="1"/>');
   });
 
   it('carries the rules that matter most', () => {
@@ -176,7 +176,12 @@ describe('decide prompt', () => {
     const p = prompt(history, settings(), knowledge, { context_notes: ['A checkout reminder was sent yesterday.'] });
     expect(p.user).toContain('<notes>\nA checkout reminder was sent yesterday.');
     expect(p.user).not.toContain('first reply in this conversation');
-    expect(knowledgeQuery(input(history, { subject: 'Order question' }))).toBe('Order question\nhow long is delivery\nand to ireland');
+    // The shop's last message is searched too: it names what "it" points at.
+    expect(knowledgeQuery(input(history, { subject: 'Order question' }))).toBe('Order question\nhow long is delivery\nand to ireland\n2 to 4 days');
+    // Only the unanswered customer messages are marked new, and each line says how old it is.
+    const now = Date.now();
+    const lines = conversationLines([{ ...inMsg('how long is delivery'), ts: now - 3 * 86_400_000 }, { ...outMsg('2 to 4 days'), ts: now - 3 * 86_400_000 }, { ...inMsg('and to ireland'), ts: now }], [], true, now).split('\n').map((l) => JSON.parse(l));
+    expect(lines).toEqual([{ from: 'customer', text: 'how long is delivery', ago: '3 days ago' }, { from: 'shop', text: '2 to 4 days', ago: '3 days ago' }, { from: 'customer', text: 'and to ireland', new: true }]);
     expect(pendingInbound(history).map((m) => m.body)).toEqual(['and to ireland']);
   });
 

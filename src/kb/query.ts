@@ -69,7 +69,8 @@ export function searchTerms(text: string, maxTerms = 32): string[] {
   }
   for (const [re, extra] of PHRASES) if (re.test(lower)) extra.forEach(add);
 
-  const own = terms.slice(0, maxTerms);
+  // Model names and sizes (2000w, 72v, sw900) first: in a long message they must not lose their place to filler words.
+  const own = [...terms.filter((t) => /\d/.test(t)), ...terms.filter((t) => !/\d/.test(t))].slice(0, maxTerms);
   const out = [...own];
   for (const t of own) for (const s of SYNONYMS.get(t) ?? []) if (!out.includes(s)) out.push(s);
   return out.slice(0, maxTerms * 2);

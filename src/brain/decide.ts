@@ -17,7 +17,7 @@ import {
   recordMockUsage, sonnetChoice, workersFallback, type CallBudget, type ProviderChoice,
 } from './llm';
 import { mockDecide } from './mock';
-import { DECISION_SCHEMA, buildDecidePrompt, buildRetryUser, renderConversation, validateDecision, type RawDecision } from './prompt';
+import { DECISION_SCHEMA, buildDecidePrompt, buildRetryUser, ownerRules, renderConversation, validateDecision, type RawDecision } from './prompt';
 import { repairStyle } from './repair';
 import { chatSignals, wantsSecondOpinion, type RouteOptions } from './route';
 import { confidentHoldingLine, enforceDecision, hasWords, holdingLine, isShopping, knowledgeQuery, pendingInbound, promptToneNotes, seriousTopic, type EnforceContext } from './rules';
@@ -180,9 +180,9 @@ export async function decide(env: Env, inputIn: DecideInput, opts: DecideOptions
   let input = recentPart(heard);
   const serious = seriousTopic(input.history);
   const basePlan = mirrorPlan(tone, settings.voice, serious);
-  // The owner's playbook wants a full answer even to a short question (speed, price, link, next step).
   // Professional (owner): never call a customer bro, mate or the like back, whatever they write.
-  const plan = { ...basePlan, address: '', char_budget: Math.max(basePlan.char_budget, Math.min(450, lengthLimits(settings.voice, inputIn.channel).max_chars)) };
+  // The length follows the customer's own (owner, 2026-12-17: a small question gets a small answer); the prompt says when to go longer.
+  const plan = { ...basePlan, address: '' };
   const pending = pendingInbound(input.history);
   const fx = await storedRates(env.DB).catch(() => null);
   const lastText = [...pending].reverse().find(hasWords)?.body ?? '';
@@ -264,7 +264,8 @@ export async function decide(env: Env, inputIn: DecideInput, opts: DecideOptions
     // rather than works out the sums and the figure check finds every converted price.
     const fxNote = currencyNote(input.contact_phone, fx, playbookPrices(knowledge.stable));
     if (fxNote) notes.push(fxNote);
-    const sources = [knowledge.stable, knowledge.retrieved, call.context_notes.join('\n'), call.subject ?? '', fullConversation, seen].join('\n');
+    // The owner's own extra rules (Settings) are a source too: a figure typed there is not made up.
+    const sources = [knowledge.stable, knowledge.retrieved, ownerRules(settings), call.context_notes.join('\n'), call.subject ?? '', fullConversation, seen].join('\n');
     const ctx: EnforceContext = { settings, input: call, tone, sources, customerEmojis: analysis.emojis, fxRates: fx?.rates ?? null };
 
     const guard = (d: Decision): Decision => {

@@ -73,14 +73,14 @@ describe('inbound to reply', () => {
   it('matches messages without platform ids by order, including repeats', async () => {
     await api('/api/settings/channels', { method: 'PUT', body: { tiktok: { mode: 'auto' } } });
     const t = unique('tt_');
-    const a = await inbound('tiktok', t, [{ direction: 'in', body: 'ok' }]);
+    const a = await inbound('tiktok', t, [{ direction: 'in', body: 'same question' }]);
     expect(a.action).toBe('reply');
     await finish(a.jobs[0]!.id);
     const reply = a.jobs[0]!.parts[0]!;
     // Same view again: nothing new.
-    expect((await inbound('tiktok', t, [{ direction: 'in', body: 'ok' }, { direction: 'out', body: reply }])).action).toBe('none');
+    expect((await inbound('tiktok', t, [{ direction: 'in', body: 'same question' }, { direction: 'out', body: reply }])).action).toBe('none');
     // The customer says the very same thing again: that is a new message.
-    const b = await inbound('tiktok', t, [{ direction: 'in', body: 'ok' }, { direction: 'out', body: reply }, { direction: 'in', body: 'ok' }]);
+    const b = await inbound('tiktok', t, [{ direction: 'in', body: 'same question' }, { direction: 'out', body: reply }, { direction: 'in', body: 'same question' }]);
     expect(b.action).toBe('reply');
     expect(b.new_inbound).toBe(1);
     await finish(b.jobs[0]!.id);
@@ -166,7 +166,11 @@ describe('owner in the loop', () => {
     const t = wa();
     const r = await inbound('whatsapp', t, [msg('m1', 'lowconf how many days')]);
     expect(r.action).toBe('escalate');
-    expect(r.jobs).toHaveLength(0);
+    // The draft waits for the owner. The customer is told someone is checking and is not left in silence.
+    expect(r.jobs).toHaveLength(1);
+    expect(r.jobs[0].source).toBe('holding');
+    expect(r.jobs[0].parts.join(' ')).not.toContain('3 days');
+    await finish(r.jobs[0].id);
     const item = (await api('/api/urgent')).data.urgent.find((u: any) => u.conversation_id === r.conversation_id);
     expect(item.draft).toContain('3 days');
     const sent = await api(`/api/urgent/${item.id}/send-draft`, { body: {} });
@@ -202,7 +206,7 @@ describe('owner in the loop', () => {
     const hand = await inbound('whatsapp', t, [msg('m1', 'is the 2000w in stock'), msg('o1', reply, 'out'), msg('o2', 'bro call me on the shop phone', 'out')]);
     expect(hand.action).toBe('none');
     expect(hand.reason).toBe('human_takeover');
-    const paused = await inbound('whatsapp', t, [msg('m1', 'is the 2000w in stock'), msg('o1', reply, 'out'), msg('o2', 'bro call me on the shop phone', 'out'), msg('m2', 'ok will do')]);
+    const paused = await inbound('whatsapp', t, [msg('m1', 'is the 2000w in stock'), msg('o1', reply, 'out'), msg('o2', 'bro call me on the shop phone', 'out'), msg('m2', 'what time are you open')]);
     expect(paused.action).toBe('none');
     expect(paused.reason).toBe('paused');
     // Nothing is answered from the stored chat when the timer ends: a later reply by hand is never read.
@@ -218,9 +222,9 @@ describe('owner in the loop', () => {
       handback = (await sync(['whatsapp'])).data.jobs.find((j) => j.target.thread_external_id === t);
       if (!handback) await new Promise((res) => setTimeout(res, 250));
     }
-    expect(handback.parts[0]).toContain('ok will do');
+    expect(handback.parts[0]).toContain('what time are you open');
     await finish(handback.id);
-    const resumed = await inbound('whatsapp', t, [msg('m2', 'ok will do'), msg('m3', 'one more thing')]);
+    const resumed = await inbound('whatsapp', t, [msg('m2', 'what time are you open'), msg('m3', 'one more thing')]);
     expect(resumed.action).toBe('reply');
     await finish(resumed.jobs[0]!.id);
   });

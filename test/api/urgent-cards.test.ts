@@ -1,0 +1,41 @@
+// Urgent cards (src/pipeline/inbound.ts): a second question never wipes an open card, a refund demand on
+// an open card moves it to the top, a refund demand reaches the owner with the AI down, and a buyer who
+// says "scam" or "my bank" is not treated as a refund case.
+import { describe, expect, it } from 'vitest';
+import { finish, inbound, sql, unique } from '../helpers/client';
+
+const wa = () => `${unique('4478')}@c.us`;
+const msg = (body: string) => ({ external_id: unique('m'), direction: 'in' as const, body });
+const card = async (conv: string) => (await sql(`SELECT question, category, polished_answer, status FROM urgent WHERE conversation_id = ? ORDER BY created_at DESC LIMIT 1`, [conv])).data.results[0];
+
+describe('urgent cards', () => {
+  it('keeps the open question when a small one comes in, and answers the small one', async () => {
+    const t = wa();
+    const first = await inbound('whatsapp', t, [msg('unknown-question about my cracked frame')]);
+    expect(first.action).toBe('escalate');
+    for (const j of first.jobs) await finish(j.id);
+    const small = await inbound('whatsapp', t, [msg('small-gap what is the top speed')]);
+    expect(small.action).toBe('reply');
+    expect(small.jobs).toHaveLength(1);
+    for (const j of small.jobs) await finish(j.id);
+    expect((await card(first.conversation_id)).question).toContain('cracked frame');
+    // A refund demand in the same chat: the card becomes a refund card, with no reply and no suggested answer.
+    const refund = await inbound('whatsapp', t, [msg('forget it, I want a refund or I will do a chargeback')]);
+    expect(refund.action).toBe('escalate');
+    expect(refund.jobs).toEqual([]);
+    expect(await card(first.conversation_id)).toMatchObject({ category: 'refund_return', polished_answer: null, status: 'open' });
+  });
+
+  it('opens the refund card from the customer words when the AI fails', async () => {
+    const out = await inbound('whatsapp', wa(), [msg('mock-error this is a joke, give me my money back')]);
+    expect(out.action).toBe('escalate');
+    expect(out.jobs).toEqual([]);
+    expect(await card(out.conversation_id)).toMatchObject({ category: 'refund_return', status: 'open' });
+  });
+
+  it('answers a buyer who asks if the shop is a scam or wants to pay from their bank', async () => {
+    const out = await inbound('whatsapp', wa(), [msg('is this site legit or a scam? can I pay from my bank account')]);
+    expect(out.action).toBe('reply');
+    expect(await card(out.conversation_id)).toBeUndefined();
+  });
+});

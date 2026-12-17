@@ -48,7 +48,7 @@ export const hasWords = (m: HistoryMessage): boolean => /[\p{L}\p{N}]{2,}/u.test
 // Words that mean the customer is shopping: choosing, pricing or about to buy a kit, bundle, battery or extra.
 const SHOPPING = /\b(?:buy|buying|purchase|order(?:ing)? (?:one|it|a|the)|how much|price|prices|cost|costs|cheap|cheapest|budget|afford|recommend|which (?:kit|bundle|battery|one)|best (?:kit|bundle|battery|one)|what (?:kit|bundle|battery|should i)|kit|kits|bundle|bundles|battery|batteries|conversion|convert|motor|watt|watts|\d{3,4}\s?w|\d{2}\s?v|mph|fast|faster|speed|power|range|road legal|off ?road|wheel size|\d{2}(?:\.5)? ?(?:inch|in|")|mountain bike|mtb|link|in stock|klarna|finance|instalments?)\b|\u00a3\s?\d/i;
 // Someone with a problem is not shopping, even when they name a product.
-const SUPPORT = /\b(?:refund|return|broken|faulty|not working|stopped working|doesn'?t work|won'?t (?:turn on|charge|work)|where(?:'s| is) my|tracking|late|still (?:no|not|waiting)|complain|complaint|damaged|wrong item|error code)\b/i;
+const SUPPORT = /\b(?:refund|return|broken|broke|snapped|snap|cracked|crack|bent|repair|repairs|fix|fixed|fixing|faulty|not working|stopped working|doesn'?t work|won'?t (?:turn on|charge|work)|where(?:'s| is) my|tracking|late|still (?:no|not|waiting)|complain|complaint|damaged|wrong item|error code)\b/i;
 
 /** The customer is choosing or buying something (and is not reporting a problem). */
 export function isShopping(input: Pick<DecideInput, 'history' | 'subject'>): boolean {
@@ -63,7 +63,9 @@ export function isShopping(input: Pick<DecideInput, 'history' | 'subject'>): boo
  */
 export function knowledgeQuery(input: DecideInput): string {
   const recent = input.history.filter((m) => m.direction === 'in' && hasWords(m)).slice(-3).map((m) => wordsOf(m).slice(0, 600));
-  const base = [input.subject ?? '', ...recent].join('\n').trim();
+  // What the shop last said names the product that "it" and "that one" point at.
+  const lastOut = [...input.history].reverse().find((m) => m.direction === 'out' && hasWords(m));
+  const base = [input.subject ?? '', ...recent, lastOut ? wordsOf(lastOut).replace(/https?:\/\/\S+/g, ' ').slice(0, 300) : ''].filter(Boolean).join('\n').trim();
   return isShopping(input) ? `${base}\nbundle kit battery price` : base;
 }
 
@@ -419,5 +421,5 @@ export function withoutRefundPromise(text: string): string {
  * A refund demand, a chargeback, a bank or card dispute, or a legal threat (owner, 2026-12-07): the agent never
  * answers these. A question about the returns policy before buying does not match: the brain sorts that one.
  */
-const MONEY_BACK = /\b(charge\s?back|dispute|trading standards|small claims|ombudsman|solicitor|lawyer|legal action|take (?:you|this) to court|sue you|report(?:ing)? you|my bank|card (?:company|provider)|paypal (?:claim|case)|scam(?:med|mers?)?|fraud)\b|\b(?:want|need|give|get|send|process|issue|request|demand|expect|asking for|waiting (?:for|on))\b.{0,30}\b(?:refund|money back)\b|\b(?:refund|money back)\b.{0,12}\b(?:me|now|please|asap|today|immediately|or else|or i)\b|\bwhere(?:'?s| is) my (?:refund|money)\b|\brefund(?:ed)?\b.{0,25}\b(?:not|never|still|hasn'?t|havent|haven'?t)\b/i;
+const MONEY_BACK = /\b(charge\s?back|dispute|trading standards|small claims|ombudsman|solicitor|lawyer|legal action|take (?:you|this) to court|sue you|report(?:ing)? you|paypal (?:claim|case)|scammed|scammers?|fraudulent|fraudsters?|action fraud)\b|\b(?:go(?:ing)?|went|gone|speak(?:ing)?|spoke|talk(?:ing)?|contact(?:ing|ed)?|call(?:ing|ed)?|ring(?:ing)?|rang|tell(?:ing)?|told|claim(?:ing)?|report(?:ing|ed)?(?: (?:you|this|it))?|through|via)\s+(?:it\s+)?(?:to\s+|with\s+)?(?:my|the) (?:bank|card (?:company|provider))\b|\b(?:this is|that'?s|it'?s|you(?:'re| are)|been|what|such|total|absolute|complete|fucking|bloody)\s+(?:a\s+|an\s+)?(?:\w+\s+)?(?:scam|fraud)\b|\b(?:want|need|give|get|send|process|issue|request|demand|expect|asking for|waiting (?:for|on))\b.{0,30}\b(?:refund|money back)\b|\b(?:refund|money back)\b.{0,12}\b(?:me|now|please|asap|today|immediately|or else|or i)\b|\bwhere(?:'?s| is) my (?:refund|money)\b|\brefund(?:ed)?\b.{0,25}\b(?:not|never|still|hasn'?t|havent|haven'?t)\b/i;
 export const asksMoneyBack = (text: string): boolean => MONEY_BACK.test(text.replace(/[\u2019\u2018]/g, "'"));

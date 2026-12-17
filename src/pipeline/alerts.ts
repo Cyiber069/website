@@ -12,6 +12,8 @@ export interface OwnerAlert {
   path: string;
   /** The alert is about WhatsApp itself not working, so a WhatsApp ping could not be sent: push only. */
   whatsapp_down?: boolean;
+  /** A refund, chargeback or legal threat: its own push and its own WhatsApp slot, so an ordinary question never replaces or holds it back. */
+  first?: boolean;
 }
 
 /** Alerts that also go to the owner's own WhatsApp number: questions for them, and anything that stops customers being answered. */
@@ -63,14 +65,14 @@ export async function alertOwner(env: Env, settings: Settings, alert: OwnerAlert
     const gap = THROTTLE_MS[alert.kind];
     if (gap && !(await claimSlot(db, `alert_last:${alert.kind}`, now, gap))) return false;
     if (settings.alerts.push) {
-      await notifyOwner(env, { title: alert.title, body: alert.body, url: alert.path, tag: alert.kind });
+      await notifyOwner(env, { title: alert.title, body: alert.body, url: alert.path, tag: alert.first ? `${alert.kind}-first` : alert.kind });
     }
     const number = settings.alerts.whatsapp_number.trim();
     if (number && PING_KINDS.has(alert.kind) && !alert.whatsapp_down) {
       // One WhatsApp ping per ten minutes at most for questions, however many arrive. A problem that stops
       // customers being answered has its own slot, so it is never held back by a question just before it.
       const urgent = alert.kind === 'urgent';
-      if (await claimSlot(db, urgent ? 'alert_last:whatsapp' : 'alert_last:whatsapp_problem', now, urgent ? 10 * MIN : 5 * MIN)) {
+      if (await claimSlot(db, alert.first ? 'alert_last:whatsapp_first' : urgent ? 'alert_last:whatsapp' : 'alert_last:whatsapp_problem', now, alert.first ? MIN : urgent ? 10 * MIN : 5 * MIN)) {
         await enqueue(db, {
           channel: 'whatsapp', kind: 'new_chat', source: 'alert',
           target: emptyTarget({ phone: number, title: 'Owner alert' }),

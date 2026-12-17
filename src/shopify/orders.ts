@@ -5,6 +5,7 @@
 // writes to Shopify.
 import type { Env } from '../types';
 import { adminGraphQL } from './client';
+import { toE164 } from './phone';
 
 const DAY = 86_400_000;
 export const TRACK_PAGE = 'https://acxebikes.com/apps/parcelpanel';
@@ -22,7 +23,7 @@ export const asksAboutOrder = (text: string): boolean => ASKS.test(text.replace(
 interface OrderNode {
   name: string; createdAt: string; cancelledAt: string | null; email: string | null; phone: string | null;
   displayFulfillmentStatus: string;
-  shippingAddress?: { countryCodeV2: string | null; phone?: string | null } | null;
+  shippingAddress?: { countryCodeV2: string | null; phone?: string | null; firstName?: string | null } | null;
   shippingLine?: { title: string | null } | null;
   lineItems: { nodes: { title: string; variantTitle: string | null }[] };
   fulfillments: { createdAt: string; displayStatus: string | null; trackingInfo: { number: string | null; url: string | null; company: string | null }[] }[];
@@ -30,7 +31,7 @@ interface OrderNode {
 
 const QUERY = `query($q: String!) { orders(first: 3, sortKey: CREATED_AT, reverse: true, query: $q) { nodes {
   name createdAt cancelledAt email phone displayFulfillmentStatus
-  shippingAddress { countryCodeV2 phone }
+  shippingAddress { countryCodeV2 phone firstName }
   shippingLine { title }
   lineItems(first: 5) { nodes { title variantTitle } }
   fulfillments(first: 5) { createdAt displayStatus trackingInfo(first: 3) { number url company } }
@@ -111,4 +112,28 @@ export async function orderLookupNote(env: Env, opts: { text: string; phone: str
     return 'Order lookup: no order in Shopify matches this customer\'s order number, phone number or email. If they say they ordered, ask for the order number or the email they used at checkout, and if they already gave both, hand it to the team (category order_status): it may be an order from another store.';
   }
   return `Order lookup (Shopify, matched by ${by === 'order number' ? 'the order number they gave' : `this customer's own ${by}`}; share only the items, the status and the tracking, never a name, an address, a phone number or an email): ${nodes.slice(0, 2).map((o) => describeOrder(o, opts.now)).join(' ')} Follow these instructions exactly and never promise a date.`;
+}
+
+/** The order number in the owner's own words to Ask the agent: "customer 212838", "order #21023", "#21023". */
+export const ownerOrderIn = (text: string): string | null =>
+  /(?:\b(?:order|customer|buyer)\s*(?:number|num|no\.?|id)?\s*(?:is\s*)?[:#]?\s*|#)(\d{4,7})\b/i.exec(text)?.[1] ?? null;
+
+/** One order for the owner: who to write to and what it is. */
+export interface OwnerOrder { name: string; first_name: string | null; email: string | null; phone: string | null; facts: string }
+
+/** The order with exactly this number, or null. Throws when Shopify cannot be read. Read only. */
+export async function findOrder(env: Env, number: string): Promise<OwnerOrder | null> {
+  const res = await adminGraphQL<{ orders: { nodes: OrderNode[] } }>(env, QUERY, { q: `name:${number}` });
+  const o = (res.orders?.nodes ?? []).find((n) => digits(n.name) === number);
+  if (!o) return null;
+  const iso = o.shippingAddress?.countryCodeV2 ?? null;
+  const items = o.lineItems.nodes.map((l) => `${l.title}${l.variantTitle ? ` (${l.variantTitle})` : ''}`).join(', ');
+  const tracking = o.fulfillments.flatMap((f) => f.trackingInfo).filter((t) => t.number).map((t) => `${t.number}${t.company ? ` with ${t.company}` : ''}`).join(', ');
+  const status = o.cancelledAt ? 'cancelled' : tracking ? `shipped, tracking ${tracking}` : 'not shipped yet';
+  return {
+    name: o.name, first_name: (o.shippingAddress?.firstName ?? '').trim() || null,
+    email: (o.email ?? '').trim().toLowerCase() || null,
+    phone: toE164(o.phone, iso, 'GB') ?? toE164(o.shippingAddress?.phone, iso, 'GB'),
+    facts: `Order ${o.name}, placed ${o.createdAt.slice(0, 10)}${iso ? `, shipping to ${iso}` : ''}. Items: ${items || 'not shown'}. Status: ${status}.`,
+  };
 }
