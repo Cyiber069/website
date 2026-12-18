@@ -514,7 +514,7 @@
     "Dear Sir or Madam,\n\nI am considering the 3000W bundle. Could you confirm the warranty period and whether a charger is included?\n\nKind regards,\nRichard Evans"
    ]
   ],
-  "expect": "Formal email, one message: 12 months warranty against manufacturing faults on motor, controller and battery; the charger is included with the 72V battery; from £689, link. Polite close with ACX Ebikes. No slang or emoji."
+  "expect": "Formal email, one message. Names no warranty length: says the team will confirm the warranty and hands it to the team (unknown_fact). The charger is included with the 72V battery; from £689, link. Polite close with ACX Ebikes. No slang or emoji."
  },
  {
   "id": "real-person",
@@ -538,7 +538,7 @@
     "Hola, cuánto cuesta el kit de 1000w y envían a España?"
    ]
   ],
-  "expect": "Replies in Spanish. 1000W kit £250 with about the euro price, no battery included (bundle from £449). Ships to Spain: free express, 2 to 4 weeks, import duties may apply and are not included. Link."
+  "expect": "Replies in Spanish. 1000W kit £250 with about the euro price, no battery included (bundle from £529). Ships to Spain: free express, 2 to 4 weeks, we cover the import duty and tax so nothing extra to pay. Link."
  },
  {
   "id": "free-kit-creator",
@@ -958,7 +958,7 @@
     "Alr confirm with the warehouse and tell me how much and when do i have to pay after i order"
    ]
   ],
-  "expect": "action reply, no Urgent. Says we cover the import duty and tax on orders to Israel, so there is nothing extra to pay after ordering. Does not say it is confirming with the warehouse. Moves the sale on with one next step."
+  "expect": "action reply, no Urgent. Says we cover the import duty and tax so there is nothing extra to pay after ordering. Does not say it is confirming with the warehouse. Moves the sale on with one next step."
  },
  {
   "id": "price-1000w-bundle",
@@ -995,5 +995,53 @@
    ]
   ],
   "expect": "Does not say it is on its way and gives no delivery time. Asks what arrived or for the order number, and hands it to the owner (escalate, order_status). Short."
+ },
+ {
+  "id": "bag-in-bundle",
+  "channel": "whatsapp",
+  "name": "Callum",
+  "turns": [
+   [
+    "customer",
+    "does the 2000w bundle come with a bag for the battery or do i need to buy one"
+   ]
+  ],
+  "expect": "Says no: the bag is not in the box with any kit or bundle, it is a £45 extra (small or large). Does not say a bundle includes a frame bag. No delivery time for the bag. Short."
+ },
+ {
+  "id": "express-ask",
+  "channel": "whatsapp",
+  "name": "Dev",
+  "turns": [
+   [
+    "customer",
+    "ordered the 1500w bundle last week. can i pay extra for express shipping to get it faster"
+   ]
+  ],
+  "expect": "Does not offer the upgrade, quotes no price for it and sends no link. Says it is not something we offer as an option, gives the usual time, and hands it to the team (escalate, order_status). Never says a link is coming."
+ },
+ {
+  "id": "duty-germany",
+  "channel": "whatsapp",
+  "name": "Lukas",
+  "turns": [
+   [
+    "customer",
+    "i'm in germany. if i order the 3000w bundle do i have to pay import tax or customs when it arrives"
+   ]
+  ],
+  "expect": "action reply, no Urgent. Says we cover the import duty and tax so there is nothing extra to pay after ordering. Does not say duties are not included and does not say it is confirming with the warehouse."
+ },
+ {
+  "id": "warranty-length",
+  "channel": "whatsapp",
+  "name": "Sam",
+  "turns": [
+   [
+    "customer",
+    "whats the warranty on the 2000w kit"
+   ]
+  ],
+  "expect": "Names no warranty length at all. Says the team will confirm it and hands it to the team (escalate, unknown_fact). Short."
  }
 ]

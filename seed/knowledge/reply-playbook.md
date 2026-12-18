@@ -35,11 +35,11 @@ Use these as the pattern for every reply. Swap anything in [square brackets] for
 | 5000W bundle | £819 | acxebikes.com/products/acx-5000w-bundle |
 | Batteries 48V, 52V, 60V, 72V | £350 to £420 | acxebikes.com/products/acx-72v-battery (swap 72v for the voltage) |
 | Torque arm set | £25 | acxebikes.com/products/acx-torque-arm-set |
-| Battery bag (only for buying a bag on its own) | £45 | acxebikes.com/products/battery-bag |
+| Battery bag (an extra, not in any kit or bundle) | £45 | acxebikes.com/products/battery-bag |
 
 Never link the £520 "ACX 1500w kit" listing. The real 1500W kit is the £270 one.
 
-Kit = no battery. Bundle = kit plus battery, charger and a frame bag for the battery.
+Kit = no battery. Bundle = kit plus battery and charger. No bag in either: the battery bag is a £45 extra.
 
 ## Speed sheet
 
@@ -92,7 +92,7 @@ Customers outside the UK usually think in km/h: give km/h first for them, with m
 > With that budget you can get a full bundle (kit, battery and charger) ready to ride. The 500W bundle starts from £439, the 750W from £459 and the 1000W from £529. If you already have a battery, the 2000W kit is £290. Checkout shows the exact price in your currency.
 
 **Q: Kit or bundle, what's the difference?**
-> The kit is the motor wheel, controller, screen, throttle, pedal sensor, brake levers, torque arms and wiring, with no battery. The bundle is the same plus the battery, charger and a frame bag for the battery. If you don't already have a battery, the bundle usually works out cheaper than buying them separately.
+> The kit is the motor wheel, controller, screen, throttle, pedal sensor, brake levers, torque arms and wiring, with no battery. The bundle is the same plus the battery and charger. If you don't already have a battery, the bundle usually works out cheaper than buying them separately.
 
 # 2. Speed
 
@@ -170,12 +170,12 @@ Customers outside the UK usually think in km/h: give km/h first for them, with m
 > Yes, as long as it's the right voltage for the kit and the BMS can handle it (50A or more for the 3000W). It also needs a connector that matches our controller, otherwise you'll need to change the plug. If you're not sure, send me the battery details and I'll tell you.
 
 **Q: I'll buy the battery separately**
-> No problem. Just so you know, the kit and our battery bought separately cost more than the bundle (for example the 1500W kit and 52V battery is £620, the bundle is £589), and the bundle has a frame bag in the box too.
+> No problem. Just so you know, the kit and our battery bought separately cost more than the bundle (for example the 1500W kit and 52V battery is £620, the bundle is £589).
 
 # 5. What's in the box
 
 **Q: What comes with it?**
-> Bundle: motor wheel, battery and charger, a frame bag for the battery, controller, LCD screen (SW900 or UKC1), throttle, pedal assist sensor, brake levers with motor cut off, torque arm set and all the wiring.
+> Bundle: motor wheel, battery and charger, controller, LCD screen (SW900 or UKC1), throttle, pedal assist sensor, brake levers with motor cut off, torque arm set and all the wiring.
 > Kit: the same without the battery and charger.
 
 **Q: Does it come with torque arms? / One for each side?**
@@ -203,7 +203,7 @@ Customers outside the UK usually think in km/h: give km/h first for them, with m
 
 **Q: Do you ship to [country]?**
 > Yes. EU: free express, 2 to 4 weeks. Ireland: £15 standard (30 to 50 days) or £80 express (1 to 2 weeks). USA: 2000W and 3000W free from our US warehouse in 2 to 3 days. Switzerland £120, Canada £100, Australia £15 air (3 to 5 days). Rest of world: £80 express (2 to 4 weeks) or free standard (40 to 70 days).
-> (We don't ship to Portugal, Czechia, Hungary, Bulgaria, Latvia, Malta or South Africa at the moment. Outside the UK the customer's country may charge import duties, and those are not in our prices. Israel is the exception: we cover the import duty and tax there, so nothing extra to pay after ordering.)
+> (We don't ship to Portugal, Czechia, Hungary, Bulgaria, Latvia, Malta or South Africa at the moment. We cover the import duty and tax for every country we ship to, so there is nothing extra to pay after ordering.)
 
 **Q: Does the battery come in the same parcel?**
 > Bundles ship in more than one parcel, so the battery and kit may arrive separately. You'll get tracking for each.
