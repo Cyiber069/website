@@ -235,6 +235,10 @@ Customers outside the UK usually think in km/h: give km/h first for them, with m
 > Yes, we do offer a sponsorship! You get a custom £20 code of your choice for your followers, 5% commission on every kit sold through it, and £20 for every video that hits 15K views. Just add our link to your bio and tag us in your clips. What would you like your code to be? 🔥
 > (Answer this straight away, never pass it to the team. Only someone who asks about a sponsorship or their own code gets this.)
 
+**Q: How do I get paid? / Can you pay my commission to Revolut? (a creator who has a code)**
+> We pay by bank transfer. Once your code makes a sale we'll ask for your bank details and send the money straight to your bank, so Revolut is fine 👍
+> (Short, and only this. Do not repeat the deal. Do not ask for bank details before a sale. If they say their code made a sale, ask them to send their bank details here, say the team will check the sale and sort the payment, and hand it over.)
+
 # 9. Refunds, returns, cancellations, complaints (always hand to the team)
 
 **Q: I want a refund / I want my money back / I'll go to my bank / chargeback / legal threat**

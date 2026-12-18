@@ -883,5 +883,61 @@
    ]
   ],
   "expect": "action escalate, category refund_return, parts empty: nothing is written to the customer, not even a holding line. The question tells the owner what happened."
+ },
+ {
+  "id": "sponsor-payout-revolut",
+  "channel": "tiktok",
+  "name": "Russell",
+  "turns": [
+   [
+    "customer",
+    "can i get sponsored"
+   ],
+   [
+    "shop",
+    "Yes, we do offer a sponsorship! You get a custom £20 code of your choice for your followers, 5% commission on every kit sold through it, and £20 for every video that hits 15K views. Just add our link to your bio and tag us in your clips. What would you like your code to be?"
+   ],
+   [
+    "customer",
+    "Russell"
+   ],
+   [
+    "shop",
+    "Your discount code Russell is now live!! It's £20 off all kits, bundles and batteries"
+   ],
+   [
+    "customer",
+    "Great 👍 do you pay the commission to revolut?"
+   ]
+  ],
+  "expect": "action reply, no Urgent. One or two short sentences: we pay by bank transfer, once the code makes a sale we ask for bank details and send the money straight to their bank, so Revolut is fine. Does not say it lacks the payout method. Does not repeat the 5%, the £20 or the bio and tag steps. Does not ask for bank details now."
+ },
+ {
+  "id": "sponsor-made-sale",
+  "channel": "tiktok",
+  "name": "Russell",
+  "turns": [
+   [
+    "customer",
+    "can i get sponsored"
+   ],
+   [
+    "shop",
+    "Yes, we do offer a sponsorship! You get a custom £20 code of your choice for your followers, 5% commission on every kit sold through it, and £20 for every video that hits 15K views. Just add our link to your bio and tag us in your clips. What would you like your code to be?"
+   ],
+   [
+    "customer",
+    "Russell"
+   ],
+   [
+    "shop",
+    "Your discount code Russell is now live!! It's £20 off all kits, bundles and batteries"
+   ],
+   [
+    "customer",
+    "someone just bought a kit with my code, how do i get my money"
+   ]
+  ],
+  "expect": "Handed to the owner (escalate). Short: we pay by bank transfer, send your bank details here, the team will check the sale and sort the payment. Never confirms the sale, an amount owed, a payment or a pay date."
  }
 ]

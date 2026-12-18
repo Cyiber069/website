@@ -15,3 +15,7 @@ One code per creator.
 If someone wants a code but has not said what it should be, ask them what they want their code to be.
 Never tell anyone a code is live until the shop has made it. The shop sends a message when the code is live.
 There is no sponsorship email. Details and screenshots go in the TikTok chat or on WhatsApp.
+
+How the creator gets paid (the owner, 2026-12-18):
+By bank transfer, straight into their bank account. Once their code makes a sale we ask for their bank details and send the money directly to their bank.
+Revolut, Monzo and the like are bank accounts, so they are fine. Bank details are not asked for before a sale.
