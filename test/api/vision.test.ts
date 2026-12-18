@@ -350,6 +350,7 @@ describe('a video', () => {
     await sql('UPDATE vision_files SET created_at = ? WHERE id = ?', [Date.now() - 7 * 3600_000, ref]);
     await sql('UPDATE conversations SET needs_reply_since = NULL'); // the sweeper has nothing to answer this minute
     await cron();
+    await cron(); // in the evening the first run of a fresh database is the daily recovery run, which skips the tidy that minute
     expect(deletes()).toContain(`/v1beta/${file}`);
     expect(await gone(ref)).toBeGreaterThan(0);
   });

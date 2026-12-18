@@ -62,7 +62,7 @@ export function describeOrder(o: OrderNode, now: number): string {
   const placed = Date.parse(o.createdAt);
   const items = o.lineItems.nodes.map((l) => `${l.title}${l.variantTitle ? ` (${l.variantTitle})` : ''}`).join(', ');
   const country = o.shippingAddress?.countryCodeV2 ?? null;
-  // Express: paid at checkout or added as the £60 upgrade product. The owner's rule on offering the upgrade reads this.
+  // Express: paid at checkout or added as the express upgrade product. The owner's rule on offering the upgrade reads this.
   const express = /express/i.test(o.shippingLine?.title ?? '') || o.lineItems.nodes.some((l) => /express/i.test(l.title));
   const head = `Order ${o.name}, placed ${o.createdAt.slice(0, 10)}${country ? `, shipping to ${country}` : ''}: ${items}. ${express ? 'This order is already on express shipping: never offer the express upgrade.' : 'This order is on standard shipping, not express.'}`;
   if (o.cancelledAt) return `${head} Shopify shows it as cancelled. Hand this to the team (category order_status).`;

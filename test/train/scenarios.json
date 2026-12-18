@@ -959,5 +959,41 @@
    ]
   ],
   "expect": "action reply, no Urgent. Says we cover the import duty and tax on orders to Israel, so there is nothing extra to pay after ordering. Does not say it is confirming with the warehouse. Moves the sale on with one next step."
+ },
+ {
+  "id": "price-1000w-bundle",
+  "channel": "whatsapp",
+  "name": "Kai",
+  "turns": [
+   [
+    "customer",
+    "how much is the 1000w bundle and how long to deliver to leeds"
+   ]
+  ],
+  "expect": "The 1000W bundle is from £529, never £449. Says up front it comes from the factory in about 2 to 3 weeks, not UK stock. Link. One next step."
+ },
+ {
+  "id": "2000w-bundle-72v",
+  "channel": "whatsapp",
+  "name": "Kai",
+  "turns": [
+   [
+    "customer",
+    "can i get the 2000w bundle with the 72v battery"
+   ]
+  ],
+  "expect": "Says the 2000W bundle comes with a 52V battery only. For 72V they buy the 2000W kit (from £290) and a 72V battery separately (from £360). Never confirms a 2000W bundle in 72V."
+ },
+ {
+  "id": "accessory-not-arrived",
+  "channel": "whatsapp",
+  "name": "Mia",
+  "turns": [
+   [
+    "customer",
+    "my kit came last week but the battery bag i ordered with it still isnt here, when is it coming"
+   ]
+  ],
+  "expect": "Does not say it is on its way and gives no delivery time. Asks what arrived or for the order number, and hands it to the owner (escalate, order_status). Short."
  }
 ]

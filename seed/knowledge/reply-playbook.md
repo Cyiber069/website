@@ -22,9 +22,9 @@ Use these as the pattern for every reply. Swap anything in [square brackets] for
 | 250W Road Legal Bundle | £399 (was £470) | acxebikes.com/products/acx-250w-road-legal-bundle |
 | 500W kit | £230 | acxebikes.com/products/acx-500w-kit |
 | 500W bundle | £439 | acxebikes.com/products/acx-500w-bundle |
-| 750W bundle | £439 | acxebikes.com/products/acx-750w-bundle |
+| 750W bundle | £459 | acxebikes.com/products/acx-750w-bundle |
 | 1000W kit | £250 | acxebikes.com/products/acx-1000w-kit |
-| 1000W bundle | £449 | acxebikes.com/products/acx-1000w-bundle |
+| 1000W bundle | £529 | acxebikes.com/products/acx-1000w-bundle |
 | 1500W kit | £270 | acxebikes.com/products/acx-1500w-kit-basic |
 | 1500W bundle | £589 | acxebikes.com/products/acx-1500w-bundle |
 | 2000W kit | £290 | acxebikes.com/products/acx-2000w-kit |
@@ -89,7 +89,7 @@ Customers outside the UK usually think in km/h: give km/h first for them, with m
 > The 1000W is strong, around 28 to 32 mph, and climbs hills well. If you want more punch, the 2000W is the step up, around 32 to 38 mph, from £595 as a bundle, and it still fits a normal mountain bike.
 
 **Q: I have €500 to €600 / £[budget], what can I get?**
-> With that budget you can get a full bundle (kit, battery and charger) ready to ride. The 500W and 750W bundles start from £439 and the 1000W from £449. If you already have a battery, the 2000W kit is £290. Checkout shows the exact price in your currency.
+> With that budget you can get a full bundle (kit, battery and charger) ready to ride. The 500W bundle starts from £439, the 750W from £459 and the 1000W from £529. If you already have a battery, the 2000W kit is £290. Checkout shows the exact price in your currency.
 
 **Q: Kit or bundle, what's the difference?**
 > The kit is the motor wheel, controller, screen, throttle, pedal sensor, brake levers, torque arms and wiring, with no battery. The bundle is the same plus the battery, charger and a frame bag for the battery. If you don't already have a battery, the bundle usually works out cheaper than buying them separately.
@@ -209,7 +209,8 @@ Customers outside the UK usually think in km/h: give km/h first for them, with m
 > Bundles ship in more than one parcel, so the battery and kit may arrive separately. You'll get tracking for each.
 
 **Q: How long for accessories / my battery bag?**
-> Accessories ship separately from the kit.
+> Accessories ship separately from the kit, and I can't give you a delivery time on accessories right now.
+> (An accessory that has not arrived is an order problem: ask what did arrive and hand it to the owner. Never say it is on its way without tracking for it.)
 > (Then follow the Order lookup rule in the owner rules: give the tracking when the note has it.)
 
 # 7. My order
@@ -282,7 +283,7 @@ Customers outside the UK usually think in km/h: give km/h first for them, with m
 > Our kits are built for adult riders.
 
 **Q: Are you a real company? / Is this legit?**
-> Yes 👍 we're ACX Ebikes, a UK conversion kit brand. You can see our riders on our TikTok, and every order comes with tracking.
+> Yes 👍 we're ACX Ebikes, a UK conversion kit brand. We've sold over 1000 kits and we're rated 4.8 stars from over 200 reviews. You can see our riders on our TikTok, and every order comes with tracking.
 
 **Q: (customer sends a video, sticker or emoji only)**
 > Hey! What would you like to know? If it's about a kit, send me a pic of your bike and the back wheel and I'll tell you what fits 👍
