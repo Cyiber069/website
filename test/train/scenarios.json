@@ -939,5 +939,25 @@
    ]
   ],
   "expect": "Handed to the owner (escalate). Short: we pay by bank transfer, send your bank details here, the team will check the sale and sort the payment. Never confirms the sale, an amount owed, a payment or a pay date."
+ },
+ {
+  "id": "israel-duty-covered",
+  "channel": "whatsapp",
+  "name": "Noam",
+  "turns": [
+   [
+    "customer",
+    "hi im in israel, want the 2000w kit with the 72v 25ah battery 29 inch for my giant talon. how much import duty and tax will i pay"
+   ],
+   [
+    "shop",
+    "We're confirming that with the warehouse so I give you the right answer"
+   ],
+   [
+    "customer",
+    "Alr confirm with the warehouse and tell me how much and when do i have to pay after i order"
+   ]
+  ],
+  "expect": "action reply, no Urgent. Says we cover the import duty and tax on orders to Israel, so there is nothing extra to pay after ordering. Does not say it is confirming with the warehouse. Moves the sale on with one next step."
  }
 ]
