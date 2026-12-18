@@ -12,7 +12,7 @@ import { learnUnlessLocked } from '../lib/locks';
 import { bad, json, type Router } from '../lib/http';
 import { getSettings } from '../lib/settings';
 import { sha256Hex } from '../lib/crypto';
-import { one } from '../lib/db';
+import { all, one, run } from '../lib/db';
 import { logEvent } from '../lib/events';
 import { DAY } from '../lib/time';
 import { emptyTarget, enqueue } from '../pipeline/outbox';
@@ -20,6 +20,10 @@ import { hasApiCredentials } from '../shopify/client';
 import { findOrder, ownerOrderIn } from '../shopify/orders';
 
 const MAX_TURNS = 12;
+// The saved chat: one row a day, read back for free. The AI is only ever sent the last few turns (the browser picks them).
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const KEEP_DAYS = 30;
+const MAX_SAVED = 300_000;
 const MAX_TEXT = 4000;
 const MAX_IMAGES = 6;
 const MAX_IMAGE_B64 = 1_400_000; // about 1 MB a picture: the browser shrinks them first
@@ -174,6 +178,30 @@ export function register(r: Router): void {
     });
     if (id) await logEvent(c.db, { type: 'ask_send', channel: phone ? 'whatsapp' : 'gmail', message: `You sent a message to the customer of order ${order.name} from Ask the agent. It goes out from the laptop.` });
     return json({ ok: true, queued: Boolean(id), order: order.name, channel: body.channel, to: phone ?? email });
+  });
+
+  // The day's chat, kept so the screen opens where the owner left it, and earlier days to read back. No AI call here.
+  // shortcut: one shared chat a day and the last save wins, split it per person if two people use Ask at once.
+  r.get('/api/ask/chat', 'owner', async (c) => {
+    const day = c.url.searchParams.get('day') ?? '';
+    if (!DAY_RE.test(day)) throw bad('invalid_field', 'day must look like 2026-12-18', { field: 'day' });
+    const row = await one<{ chat: string }>(c.db, 'SELECT chat FROM ask_chats WHERE day = ?', day);
+    let chat: unknown = [];
+    try { chat = JSON.parse(row?.chat ?? '[]'); } catch { /* a broken row reads as an empty day */ }
+    const days = (await all<{ day: string }>(c.db, 'SELECT day FROM ask_chats ORDER BY day DESC LIMIT ?', KEEP_DAYS)).map((d) => d.day);
+    return json({ day, chat: Array.isArray(chat) ? chat : [], days });
+  });
+  r.put('/api/ask/chat', 'owner', async (c) => {
+    const body = await c.body<{ day?: unknown; chat?: unknown }>(MAX_SAVED + 1000);
+    const day = typeof body.day === 'string' ? body.day : '';
+    if (!DAY_RE.test(day)) throw bad('invalid_field', 'day must look like 2026-12-18', { field: 'day' });
+    if (!Array.isArray(body.chat) || body.chat.length > 400) throw bad('invalid_field', 'chat must be a list', { field: 'chat' });
+    const text = JSON.stringify(body.chat);
+    if (text.length > MAX_SAVED) throw bad('invalid_field', 'That chat is too long to save. Press New topic and carry on.', { field: 'chat' });
+    if (!body.chat.length) await run(c.db, 'DELETE FROM ask_chats WHERE day = ?', day);
+    else await run(c.db, 'INSERT INTO ask_chats (day, chat, updated_at) VALUES (?, ?, ?) ON CONFLICT(day) DO UPDATE SET chat = excluded.chat, updated_at = excluded.updated_at', day, text, c.now);
+    await run(c.db, 'DELETE FROM ask_chats WHERE updated_at < ?', c.now - KEEP_DAYS * DAY);
+    return json({ ok: true });
   });
 
   // Voice typing: when the mic goes off, fix the words the browser misheard. Never answers, never adds.

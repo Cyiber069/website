@@ -94,4 +94,17 @@ describe('order messages', () => {
     expect((await api('/api/ask/send', { body: { ...body, order: '#999999' } })).status).toBe(400);
     expect((await api('/api/ask', { body: { messages: [{ from: 'owner', text: 'email customer 999998 and tell them it shipped' }] } })).data.send).toBeNull();
   });
+  it('keeps the Ask chat by day and reads it back without an AI call', async () => {
+    const chat = [{ from: 'owner', text: 'how fast is the 2000W', at: 1 }, { from: 'agent', text: 'About 35 to 40mph.', at: 2 }, { mark: true, at: 3 }];
+    expect((await api('/api/ask/chat', { method: 'PUT', body: { day: '2026-12-17', chat } })).status).toBe(200);
+    await api('/api/ask/chat', { method: 'PUT', body: { day: '2026-12-18', chat: chat.slice(0, 1) } });
+    const before = (await sql(`SELECT COUNT(*) AS n FROM llm_usage`)).data.results[0].n;
+    const res = await api('/api/ask/chat?day=2026-12-17');
+    expect(res.data.chat).toEqual(chat);
+    expect(res.data.days.slice(0, 2)).toEqual(['2026-12-18', '2026-12-17']);
+    expect((await sql(`SELECT COUNT(*) AS n FROM llm_usage`)).data.results[0].n).toBe(before);
+    expect((await api('/api/ask/chat?day=2026-12-01')).data.chat).toEqual([]);
+    expect((await api('/api/ask/chat?day=today')).status).toBe(400);
+    expect((await api('/api/ask/chat', { method: 'PUT', body: { day: '2026-12-18', chat: 'x' } })).status).toBe(400);
+  });
 });

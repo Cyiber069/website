@@ -91,6 +91,7 @@ Merge A and B when both report, run all checks, push, send extension 0.4.0 zip. 
 * Creator payout (the owner): bank transfer, straight to their bank. Bank details are asked for once their code makes a sale. Revolut and Monzo count as banks (my reading, told to the owner). In `owner-rules.md`, the playbook and the creator note, seed flags bumped. A reported sale still goes to the owner, who checks it and pays.
 * Missing fact replies (`static-prompt.ts` case 2) no longer repeat what the chat already has and say "not on here" in one short sentence.
 * Ask the agent: the message for a customer now follows six fixed steps (`RULES` in `src/routes/ask.ts`). Checked with real Sonnet on two orders. The owner had judged it from a test screenshot made with the mock brain, which only echoes: never send the owner a mock screenshot as if it were the real thing.
+* Ask the agent keeps its chat by day (`ask_chats`, migration 0024, `GET` and `PUT /api/ask/chat`, 30 days). The screen loads today's chat and can show earlier days read only. To keep credits low the browser sends the AI only the turns under the last "New topic", at most 6 before the new one, or 2 after an hour away (`forAgent` in `public/js/screens/ask.js`). One shared chat a day, last save wins.
 * From 22:00 UTC the free Workers AI answers TikTok and Gmail with 8 matching excerpts only, so sponsor chats at night are weaker. Offered to the owner as a choice, not changed.
 
 ## 10 to 17 Dec 2026

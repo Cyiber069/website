@@ -2,10 +2,15 @@
 // video, get an answer and a reply to copy. "Email customer 21023 and tell them..." gets a full message
 // written for that order: it reaches the customer only when the owner presses Send (POST /api/ask/send).
 // "Make the code X" makes that discount code in Shopify (POST /api/ask, src/routes/ask.ts).
-import { post } from '../api.js';
+// The chat is saved by day (GET and PUT /api/ask/chat), so it is still there when the screen opens again, and
+// earlier days can be read back. Reading saved chat costs no AI credit: the agent is only sent the last few turns.
+import { get, post, put } from '../api.js';
 import { $, html, icon, raw, setHTML, toast, friendly } from '../ui.js';
 
 const MAX_PICS = 6;
+const HOUR = 3600_000;
+const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const dayName = (day) => new Date(`${day}T12:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 const TRY = ['What do I say to this customer? (add a screenshot)', 'Will a 2000W fit a Trek Marlin 7?', 'Make the code JAKE20 for £20 off', 'Email customer 21023 and tell them their kit ships on Monday'];
 
 /** A picture or one video frame, shrunk to a JPEG the server takes. */
@@ -43,15 +48,21 @@ async function fromVideo(file, room) {
 export default {
   title: 'Ask the agent',
   mount(view) {
-    const chat = [];   // { from: 'owner' | 'agent', text, pics?, customer_reply?, error? }
+    const chat = [];   // today: { from: 'owner' | 'agent', text, at, pics?, customer_reply?, send?, error? } or { mark: true } for a new topic
+    const day = localDay();
+    let days = [];     // days with a saved chat, newest first
+    let old = null;    // { day, chat } while an earlier day is being read
+    let loaded = false; // today's saved chat is in: until then nothing is saved over it
+    const shown = () => (old ? old.chat : chat);
     let pics = [];     // waiting to be sent with the next message
     let thinking = false;
     let rec = null;    // speech recognition while the microphone is on
     const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
 
     setHTML(view, html`<section class="card play" aria-labelledby="ask-h">
-      <div class="card__head"><div><h2 class="eyebrow" id="ask-h">Ask the agent</h2><p class="meta">Your own chat with the agent. Add a screenshot and ask what to reply, tell it to make a discount code, or tell it to message a customer by their order number. Nothing reaches a customer until you press Send.</p></div>
-        <button type="button" class="btn btn--ghost btn--sm" data-action="reset">Start again</button></div>
+      <div class="card__head"><div><h2 class="eyebrow" id="ask-h">Ask the agent</h2><p class="meta">Your own chat with the agent. Add a screenshot and ask what to reply, tell it to make a discount code, or tell it to message a customer by their order number. Nothing reaches a customer until you press Send. Today's chat is kept and the agent only reads your last few messages, so a long day costs no more.</p></div>
+        <div class="wrap"><label class="sr-only" for="ask-days">Which day to show</label><select class="input" id="ask-days" style="width:auto" hidden></select>
+        <button type="button" class="btn btn--ghost btn--sm" data-action="reset" title="Keeps the chat on screen. The agent stops reading what is above.">New topic</button></div></div>
       <div class="thread play__thread" id="ask-thread" role="log" aria-live="polite" aria-label="Chat with the agent"></div>
       <div class="wrap" id="ask-pics"></div>
       <form class="composer" id="ask-form" novalidate>
@@ -68,26 +79,34 @@ export default {
 
     function paint() {
       setHTML($('#ask-pics', view), html`${pics.map((p, i) => html`<button type="button" class="chip" data-drop="${i}" title="Remove"><img src="${p.preview}" alt="" width="28" height="28" style="object-fit:cover;border-radius:4px;vertical-align:middle"> Remove</button>`)}`);
-      if (!chat.length && !thinking) {
+      const list = shown();
+      const sel = $('#ask-days', view);
+      const other = days.filter((x) => x !== day);
+      sel.hidden = !other.length;
+      setHTML(sel, html`<option value="${day}">Today</option>${other.map((x) => html`<option value="${x}" ${old?.day === x ? raw('selected') : ''}>${dayName(x)}</option>`)}`);
+      $('#ask-form', view).hidden = Boolean(old);
+      if (!list.length && !thinking) {
         setHTML(threadEl, html`<div class="play__empty"><p class="voice muted">Ask it anything about the shop, or drop in a screenshot of a customer chat and ask what to reply.</p>
           <div class="wrap">${TRY.map((t) => html`<button type="button" class="chip" data-try="${t}">${t}</button>`)}</div></div>`);
         return;
       }
-      setHTML(threadEl, html`${chat.map((m, i) => m.from === 'owner'
+      setHTML(threadEl, html`${list.map((m, i) => m.mark ? html`<div class="msg msg--note"><div class="bubble">New topic. The agent reads from here.</div></div>`
+        : m.from === 'owner'
         ? html`<div class="msg msg--customer"><span class="msg__by">You</span><div class="bubble">${m.text || 'Sent pictures'}${m.pics ? html`<br><span class="meta">${m.pics === 1 ? '1 picture' : `${m.pics} pictures`} added</span>` : ''}</div></div>`
         : m.error ? html`<div class="msg msg--note"><div class="bubble">${m.error}</div></div>`
         : html`<div class="msg msg--agent"><span class="msg__by">Agent</span><div class="bubble" style="white-space:pre-wrap">${m.text}</div></div>
-          ${m.send ? sendCard(m.send, i) : ''}
+          ${m.send ? sendCard(m.send, i, Boolean(old)) : ''}
           ${m.customer_reply ? html`<div class="msg msg--agent"><span class="msg__by">Reply to copy</span><div class="bubble" style="white-space:pre-wrap">${m.customer_reply}</div><button type="button" class="btn btn--ghost btn--sm" data-copy="${i}">${icon('i-copy')}Copy</button></div>` : ''}`)}
         ${thinking ? html`<div class="msg msg--agent"><span class="msg__by">Agent</span><div class="bubble"><span class="typing" role="img" aria-label="Thinking"><i></i><i></i><i></i></span></div></div>` : ''}`);
       threadEl.scrollTop = threadEl.scrollHeight;
     }
 
     // A message the agent wrote for one order. The owner can change the words, then sends it or drops it.
-    function sendCard(d, i) {
+    function sendCard(d, i, readOnly) {
       const how = d.channel === 'whatsapp' ? 'WhatsApp' : 'Email';
       if (d.state === 'sent') return html`<div class="msg msg--note"><div class="bubble">Sent to the laptop. ${how} to ${d.to[d.channel]} for order ${d.order} goes out in a moment and then shows in the Inbox.</div></div>`;
       if (d.state === 'dropped') return html`<div class="msg msg--note"><div class="bubble">Not sent.</div></div>`;
+      if (readOnly) return html`<div class="msg msg--agent"><span class="msg__by">Message for order ${d.order} · not sent</span><div class="bubble" style="white-space:pre-wrap">${d.message}</div></div>`;
       return html`<div class="msg msg--agent"><span class="msg__by">Message for order ${d.order} · ${how} to ${d.to[d.channel]}</span>
         ${d.channel === 'email' ? html`<label class="sr-only" for="ask-sub-${i}">Subject</label><input class="input" id="ask-sub-${i}" data-send-subject="${i}" value="${d.subject}" maxlength="150">` : ''}
         <label class="sr-only" for="ask-msg-${i}">Message</label><textarea class="input" id="ask-msg-${i}" data-send-text="${i}" rows="9" maxlength="3000">${d.message}</textarea>
@@ -107,7 +126,7 @@ export default {
         if (err.name === 'AuthError') return;
         d.state = ''; toast(friendly(err, 'Not sent. Try again.'));
       }
-      paint();
+      paint(); save();
     }
 
     async function addFiles(files) {
@@ -123,24 +142,42 @@ export default {
       paint();
     }
 
-    const d = (m) => m.send;
+    // Saved after every change. A failed save only means this part is not there next time.
+    function save() {
+      if (!loaded) return;
+      const keep = chat.filter((m) => !m.error).map((m) => (m.send?.state === 'sending' ? { ...m, send: { ...m.send, state: '' } } : m));
+      put('/api/ask/chat', { day, chat: keep }).then(() => { if (keep.length && !days.includes(day)) days.unshift(day); }).catch(() => {});
+    }
+    // What the agent is sent, to keep each question cheap: only what is below the last "New topic", at most the
+    // 6 turns before the new one, or the last 2 after an hour away. The rest stays on screen and costs nothing.
+    function forAgent() {
+      const turns = chat.slice(chat.findLastIndex((m) => m.mark) + 1).filter((m) => !m.error);
+      const mine = turns.pop();
+      const away = turns.length && mine.at - (turns[turns.length - 1].at || 0) > HOUR;
+      const text = (m) => (m.from === 'agent' && m.send ? `${m.text}\n\nMessage drafted for order ${m.send.order} (${m.send.state === 'sent' ? 'sent' : 'not sent yet'}): ${m.send.message}` : m.from === 'agent' && m.customer_reply ? `${m.text}\n\nReply to copy: ${m.customer_reply}` : m.text);
+      return [...turns.slice(away ? -2 : -6), mine].map((m) => ({ from: m.from, text: text(m) }));
+    }
     async function send(text) {
-      if (thinking || (!text && !pics.length)) return;
+      if (thinking || old || (!text && !pics.length)) return;
       stopMic(true);
       const images = pics.map(({ preview, ...p }) => p);
-      chat.push({ from: 'owner', text, pics: pics.length });
+      chat.push({ from: 'owner', text, pics: pics.length, at: Date.now() });
       pics = []; thinking = true; paint();
       try {
-        const messages = chat.filter((m) => !m.error).map((m) => ({ from: m.from, text: m.from === 'agent' && m.send ? `${m.text}\n\nMessage drafted for order ${d(m).order} (${d(m).state === 'sent' ? 'sent' : 'not sent yet'}): ${d(m).message}` : m.from === 'agent' && m.customer_reply ? `${m.text}\n\nReply to copy: ${m.customer_reply}` : m.text }));
-        const res = await post('/api/ask', { messages, images });
-        chat.push({ from: 'agent', text: res.reply || '', customer_reply: res.customer_reply || '', send: res.send || null });
+        const res = await post('/api/ask', { messages: forAgent(), images });
+        chat.push({ from: 'agent', text: res.reply || '', customer_reply: res.customer_reply || '', send: res.send || null, at: Date.now() });
         if (res.learned) toast('Saved to Knowledge.');
         if (res.made?.ok) toast(`Code ${res.made.code} is live in Shopify.`);
       } catch (err) {
         if (err.name === 'AuthError') return;
         chat.push({ from: 'agent', error: friendly(err, 'The agent did not answer. Try again.') });
       }
-      thinking = false; paint();
+      thinking = false; paint(); save();
+    }
+    async function showDay(which) {
+      if (which === day) { old = null; return paint(); }
+      try { const res = await get(`/api/ask/chat?day=${which}`); old = { day: which, chat: res.chat || [] }; } catch (err) { if (err.name !== 'AuthError') toast(friendly(err, 'That day could not be opened.')); }
+      paint();
     }
 
     // Talk and it writes: the browser's own speech to text, shown in the box as you speak. Nothing is sent until you press Send.
@@ -187,22 +224,28 @@ export default {
       if (e.target === input) { if (e.isTrusted) edited(); input.style.height = 'auto'; input.style.height = Math.min(160, input.scrollHeight + 2) + 'px'; } });
     view.addEventListener('keydown', (e) => { if (e.target === input && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#ask-form', view).requestSubmit(); } });
     view.addEventListener('paste', (e) => { const files = [...(e.clipboardData?.files || [])]; if (files.length) { e.preventDefault(); addFiles(files); } });
-    view.addEventListener('change', (e) => { if (e.target.id === 'ask-file') { addFiles([...e.target.files]); e.target.value = ''; } });
+    view.addEventListener('change', (e) => {
+      if (e.target.id === 'ask-file') { addFiles([...e.target.files]); e.target.value = ''; }
+      else if (e.target.id === 'ask-days') showDay(e.target.value);
+      else if (e.target.dataset.sendText || e.target.dataset.sendSubject) save();
+    });
     view.addEventListener('submit', (e) => { e.preventDefault(); const t = input.value.trim(); stopMic(true); input.value = ''; input.style.height = 'auto'; send(t); });
     view.addEventListener('click', async (e) => {
       const b = e.target.closest('button');
       if (!b) return;
       if (b.dataset.action === 'attach') $('#ask-file', view).click();
       else if (b.dataset.action === 'mic') toggleMic();
-      else if (b.dataset.action === 'reset') { stopMic(true); input.value = ''; chat.length = 0; pics = []; paint(); }
+      else if (b.dataset.action === 'reset') { stopMic(true); pics = []; old = null; if (chat.length && !chat[chat.length - 1].mark) { chat.push({ mark: true, at: Date.now() }); save(); } paint(); input.focus(); }
       else if (b.dataset.try) { input.value = b.dataset.try.replace(/ \(add a screenshot\)$/, ''); input.focus(); }
       else if (b.dataset.drop) { pics.splice(Number(b.dataset.drop), 1); paint(); }
       else if (b.dataset.send) sendDraft(Number(b.dataset.send));
-      else if (b.dataset.sendDrop) { chat[Number(b.dataset.sendDrop)].send.state = 'dropped'; paint(); }
-      else if (b.dataset.sendSwap) { const x = chat[Number(b.dataset.sendSwap)].send; x.channel = x.channel === 'email' ? 'whatsapp' : 'email'; paint(); }
-      else if (b.dataset.copy) { try { await navigator.clipboard.writeText(chat[Number(b.dataset.copy)].customer_reply); toast('Copied.'); } catch { toast('Could not copy. Select the text and copy it by hand.'); } }
+      else if (b.dataset.sendDrop) { chat[Number(b.dataset.sendDrop)].send.state = 'dropped'; paint(); save(); }
+      else if (b.dataset.sendSwap) { const x = chat[Number(b.dataset.sendSwap)].send; x.channel = x.channel === 'email' ? 'whatsapp' : 'email'; paint(); save(); }
+      else if (b.dataset.copy) { try { await navigator.clipboard.writeText(shown()[Number(b.dataset.copy)].customer_reply); toast('Copied.'); } catch { toast('Could not copy. Select the text and copy it by hand.'); } }
     });
     paint();
+    // Today's chat as it was left, on any device. It goes above anything typed while it loaded.
+    get(`/api/ask/chat?day=${day}`).then((res) => { days = res.days || []; chat.unshift(...(res.chat || [])); loaded = true; paint(); }).catch(() => {});
     return { destroy: () => stopMic(true) };
   },
 };
