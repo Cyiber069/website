@@ -25,6 +25,8 @@ describe('your order has shipped', () => {
     expect(wa).toContain('Hi Sam, thank you so much for ordering with ACX Ebikes');
     expect(wa).toContain('Your order #1036 is confirmed');
     expect(wa).toContain('here on WhatsApp');
+    expect(wa).toContain("only if you're comfortable");
+    expect(wa).toMatch(/unboxing or review video, or even just a few pictures/);
     expect(thanksForEmail(wa)).toBe(thanksMessage(order(), 'gmail'));
     expect(thanksForEmail(wa)).not.toContain('WhatsApp');
   });
