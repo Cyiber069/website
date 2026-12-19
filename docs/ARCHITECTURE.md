@@ -561,6 +561,10 @@ The owner locks a settings box with a PIN so it cannot be changed, on every devi
    `pacing.human_takeover_minutes` and the agent's own unsent jobs in it (`auto`, `holding`, pending or review)
    are cancelled (`cancelAgentJobs`, leased ones too: the laptop drops them on its next sync). Pausing a chat from the
    dashboard does the same.
+   A customer message stored while the owner has the chat still sets `needs_reply_since`, so the sweeper answers it
+   when the pause ends (it was dropped for good before 2026-12-19). When one read shows the owner's reply and a newer
+   customer message after it, the pause is at most 10 minutes, so the laptop still holds its read of the chat and
+   refuses the reply (`owner_replied`) if the owner answered by hand meanwhile.
 2. `processConversation` gates: agent on, channel mode not `off`, contact not opted out, not paused,
    last message is from the customer, hourly reply cap, short lock.
    The brain's view of the chat (`buildTimeline`) holds every reply that is queued or out with the laptop but not sent yet,

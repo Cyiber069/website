@@ -209,8 +209,8 @@ describe('owner in the loop', () => {
     const paused = await inbound('whatsapp', t, [msg('m1', 'is the 2000w in stock'), msg('o1', reply, 'out'), msg('o2', 'bro call me on the shop phone', 'out'), msg('m2', 'what time are you open')]);
     expect(paused.action).toBe('none');
     expect(paused.reason).toBe('paused');
-    // Nothing is answered from the stored chat when the timer ends: a later reply by hand is never read.
-    expect((await sql('SELECT needs_reply_since FROM conversations WHERE id = ?', [r.conversation_id])).data.results[0].needs_reply_since).toBeNull();
+    // They wrote during the pause: marked as waiting, so they are answered when it ends and never dropped.
+    expect((await sql('SELECT needs_reply_since FROM conversations WHERE id = ?', [r.conversation_id])).data.results[0].needs_reply_since).not.toBeNull();
     const view = await api(`/api/conversations/${r.conversation_id}`);
     expect(view.data.conversation.paused_until).toBeGreaterThan(Date.now());
     expect(view.data.messages.find((m: any) => m.body.includes('shop phone')).author).toBe('owner');
@@ -227,6 +227,28 @@ describe('owner in the loop', () => {
     const resumed = await inbound('whatsapp', t, [msg('m2', 'what time are you open'), msg('m3', 'one more thing')]);
     expect(resumed.action).toBe('reply');
     await finish(resumed.jobs[0]!.id);
+  });
+
+  it('answers a customer who wrote back after the owner replied by hand, once the pause ends', async () => {
+    const t = wa();
+    const r = await inbound('whatsapp', t, [msg('m1', 'can i swap my 27.5 for a 29')]);
+    await finish(r.jobs[0]!.id, { status: 'sent', sent_external_ids: ['o1'] });
+    const reply = r.jobs[0]!.parts[0]!;
+    // One read shows the owner's own reply and the customer's next message after it.
+    const hand = await inbound('whatsapp', t, [msg('m1', 'can i swap my 27.5 for a 29'), msg('o1', reply, 'out'), msg('o2', 'yes sure we can change it', 'out'), msg('m2', 'thanks when is shipping expected')]);
+    expect(hand.reason).toBe('human_takeover');
+    const c = (await sql('SELECT needs_reply_since, paused_until FROM conversations WHERE id = ?', [r.conversation_id])).data.results[0];
+    expect(c.needs_reply_since).not.toBeNull();
+    expect(c.paused_until - Date.now()).toBeLessThanOrEqual(10 * 60_000);
+    // The pause is over and nobody answered: the sweeper does.
+    await sql('UPDATE conversations SET paused_until = ?, needs_reply_since = ? WHERE id = ?', [Date.now() - 1000, Date.now() - 3 * 60_000, r.conversation_id]);
+    let late: any = null;
+    for (let i = 0; i < 6 && !late; i++) {
+      await cron();
+      late = (await sync(['whatsapp'])).data.jobs.find((j) => j.target.thread_external_id === t);
+    }
+    expect(late.parts[0]).toContain('when is shipping expected');
+    await finish(late.id);
   });
 
   it('honours opt outs for good', async () => {

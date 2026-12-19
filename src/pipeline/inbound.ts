@@ -401,9 +401,10 @@ export async function storeInbound(env: Env, p: InboundPayload, settings: Settin
     await run(
       db,
       `UPDATE conversations SET last_preview = ?, last_direction = ?, last_inbound_at = COALESCE(?, last_inbound_at), updated_at = ?,
-         needs_reply_since = CASE WHEN ? > 0 AND NOT (COALESCE(paused_until, 0) > ? AND COALESCE(pause_reason, '') IN (${OWNER_PAUSES})) THEN COALESCE(needs_reply_since, ?) ELSE needs_reply_since END, report_key = ?
+         needs_reply_since = CASE WHEN ? > 0 THEN COALESCE(needs_reply_since, ?) ELSE needs_reply_since END, report_key = ?
        WHERE id = ?`,
-      preview, last.direction, lastInboundAt, newInbound > 0 || takeover ? now : conv.updated_at, newInbound, now, now, key, conv.id,
+      // Also while the owner has the chat: a customer who writes during that pause is answered when it ends (the sweeper), never dropped.
+      preview, last.direction, lastInboundAt, newInbound > 0 || takeover ? now : conv.updated_at, newInbound, now, key, conv.id,
     );
   }
   // The owner answered this customer by hand (in the app, without the dashboard): the Urgent items asked
@@ -416,15 +417,21 @@ export async function storeInbound(env: Env, p: InboundPayload, settings: Settin
     }
   }
   if (takeover) {
-    const until = now + settings.pacing.human_takeover_minutes * MIN;
-    // The chat is the owner's until the timer ends, and nothing is answered afterwards from the stored
-    // messages: a reply the owner writes by hand is never read (the chat list shows it as ours), so an
-    // answer at the end of the timer went out on top of it. The agent is back at the customer's next message.
-    await run(db, `UPDATE conversations SET paused_until = ?, pause_reason = 'You replied yourself', needs_reply_since = NULL WHERE id = ?`, until, conv.id);
+    // The customer wrote again after the owner's own reply (owner, 2026-12-19: "it skips some people"): the chat is
+    // the owner's for up to 10 minutes, then the agent answers that message if nobody has. 10, not the full timer,
+    // so the laptop still holds its read of the chat and refuses the reply when the owner answered by hand meanwhile.
+    const waiting = newInbound > 0 && last?.direction === 'in';
+    const minutes = waiting ? Math.min(settings.pacing.human_takeover_minutes, 10) : settings.pacing.human_takeover_minutes;
+    const until = now + minutes * MIN;
+    // Everything before the owner's reply is answered by it, so nothing older is answered from the stored messages.
+    await run(db, `UPDATE conversations SET paused_until = ?, pause_reason = 'You replied yourself', needs_reply_since = ? WHERE id = ?`, until, waiting ? now : null, conv.id);
     // A reply or draft the agent queued before you wrote no longer fits the chat (for example one
     // waiting to retry because the message box was busy while you typed).
     await cancelAgentJobs(db, conv.id, 'takeover: you replied yourself');
-    await logEvent(db, { type: 'takeover', channel: p.channel, conversation_id: conv.id, message: `You replied to ${contact.display_name || 'a customer'} yourself. Agent is staying out of that chat for ${settings.pacing.human_takeover_minutes} min.` });
+    const who = contact.display_name || 'a customer';
+    await logEvent(db, { type: 'takeover', channel: p.channel, conversation_id: conv.id, message: waiting
+      ? `You replied to ${who} yourself and they wrote back. The agent answers them in ${minutes} min unless you do first.`
+      : `You replied to ${who} yourself. Agent is staying out of that chat for ${minutes} min.` });
   }
   if (newInbound > 0 && last) {
     await logEvent(db, {
@@ -1082,9 +1089,6 @@ export async function sweepConversations(env: Env, limit = 2): Promise<number> {
   await run(env.DB, 'UPDATE conversations SET needs_reply_since = NULL WHERE needs_reply_since IS NOT NULL AND needs_reply_since <= ?', now - 6 * HOUR);
   return due.length;
 }
-
-/** pause_reason while the owner has the chat (a reply or a draft by hand): customer messages in it wait for the owner. */
-const OWNER_PAUSES = `'You replied yourself', 'You were typing in that chat'`;
 
 /** Stable id for a message when the platform gives none. Exposed for the extension contract tests. */
 export async function contentId(direction: string, body: string, occurrence: number): Promise<string> {

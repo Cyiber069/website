@@ -116,3 +116,14 @@ Merge A and B when both report, run all checks, push, send extension 0.4.0 zip. 
 * Credits: a lone "ok" or "thanks" after a shop message with no question costs no AI call (`closesChat`). The support report now has tokens per purpose. Not done, for the owner to choose: fewer chats to Sonnet (`src/brain/route.ts`), fewer excerpts, the product picker in the cached block.
 * Reply trainer: the owner's screenshot chats are in `test/train/scenarios.json` (`price-worry-close`, `wheelie-short`, `no-bike-yet`, `snapped-dropouts-not-ours`, `back-after-days`, `fit-after-pitch`, `refund-silent`). `TRAIN_ONLY=id,id` runs a few.
 * Still unknown: why thank you messages stopped on the live store (the live log cannot be read from a cloud session). After this deploy read the `order_messages` events or a Health support link.
+
+## 19 Dec 2026: "it opens messages and does not respond"
+
+Read from the store inbox with the Gmail connector (the live database is not reachable from a cloud session).
+
+* Cause 1, Gmail: the owner's old hourly Claude task "ACX Customer Email Handler" (made 30 Sep, before ACX Agent) saved a draft reply in customer emails every hour. ACX Agent reads any draft in an email as the owner typing (`draft_in_chat`), drops its own reply and pauses the chat. 19 such drafts in four days. The task is switched off (not deleted). Its old drafts are still in the inbox and still block those emails until the owner sends or deletes them.
+* Cause 2, every channel: after the owner replied by hand, a customer who wrote back inside the 15 minute pause was never answered. Fixed in `storeInbound`: the message is marked as waiting and the sweeper answers it when the pause ends (10 minutes when the same read shows the owner's reply and the customer's next message).
+* Not fixed, by the owner's own rule: refund, return and cancel demands get no reply, only an Urgent card, and the chat stays silent while that card is open.
+* Not built: Shopify contact form emails (from mailer@shopify.com, six in three days) are on the never answer list, so the agent never opens them. Answering them needs an extension change (a subject check) and the customer's address read from the form text. Offered to the owner.
+* Lesson: when the owner says a channel misbehaves and the database is out of reach, read the real inbox first. It showed the cause in minutes.
+
