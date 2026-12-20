@@ -1019,7 +1019,7 @@ export async function handleInbound(
   if (payload.channel === 'gmail' && payload.thread.contact.email === SHOPIFY_MAILER) {
     // Shopify's own emails (contact form notices, payout notices) are never a chat and never answered.
     // The numbers from the website popup are kept for the 8pm WhatsApp run (src/sales/popup.ts).
-    await savePopupLeads(env.DB, payload.messages.filter((m) => m.direction === 'in').map((m) => m.body), Date.now());
+    await savePopupLeads(env.DB, payload.messages.filter((m) => m.direction === 'in'), Date.now());
     return none(null, 'not_a_customer');
   }
   const settings = await getSettings(env.DB);

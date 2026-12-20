@@ -38,7 +38,8 @@ export const SKIP_REASONS = {
 export type SkipCode = keyof typeof SKIP_REASONS;
 
 export interface Skipped { row: CheckoutRow; code: SkipCode }
-export interface Evaluation { eligible: CheckoutRow[]; skipped: Skipped[] }
+/** alsoEmail: checkout id to email address, for a checkout that has a phone number and an email: it gets the reminder on both. */
+export interface Evaluation { eligible: CheckoutRow[]; skipped: Skipped[]; alsoEmail: Record<string, string> }
 
 export const EMAIL_SUBJECT = 'You left something in your basket';
 /** "ja***@gmail.com" for lists the owner sees. */
@@ -54,7 +55,7 @@ function londonDayStart(now: number): number {
 /** Reminders already queued or sent today, whatever started them. Counts against the daily cap. */
 async function usedToday(db: D1Database, now: number): Promise<number> {
   const row = await one<{ n: number }>(
-    db, `SELECT COUNT(*) AS n FROM outbox WHERE source = 'recovery' AND created_at >= ? AND status IN ('pending', 'leased', 'sent', 'review')`, londonDayStart(now),
+    db, `SELECT COUNT(DISTINCT ref_id) AS n FROM outbox WHERE source = 'recovery' AND created_at >= ? AND status IN ('pending', 'leased', 'sent', 'review')`, londonDayStart(now),
   );
   return row?.n ?? 0;
 }
@@ -77,11 +78,11 @@ export async function evaluateCheckouts(db: D1Database, settings: Settings, now:
   const cooldownStart = now - rs.cooldown_days * DAY;
   let slots = Math.max(0, rs.daily_cap - (await usedToday(db, now)));
   const seenPhones = new Set<string>();
-  const out: Evaluation = { eligible: [], skipped: [] };
+  const out: Evaluation = { eligible: [], skipped: [], alsoEmail: {} };
 
   // Read once for every row, not two queries per checkout: the free plan allows 50 per request.
   const [optedRows, recentRows] = await Promise.all([
-    all<{ phone: string | null; external_id: string }>(db, 'SELECT phone, external_id FROM contacts WHERE opted_out = 1'),
+    all<{ phone: string | null; external_id: string; email: string | null }>(db, 'SELECT phone, external_id, email FROM contacts WHERE opted_out = 1'),
     // One reminder per number per cooldown, across all their checkouts. A number WhatsApp
     // rejected counts too: trying it again on the next checkout would only fail again.
     all<{ id: string; phone_e164: string }>(
@@ -93,14 +94,14 @@ export async function evaluateCheckouts(db: D1Database, settings: Settings, now:
     ),
   ]);
   const optedOut = new Set<string>();
-  for (const c of optedRows) { if (c.phone) optedOut.add(c.phone); optedOut.add(c.external_id); }
+  for (const c of optedRows) { if (c.phone) optedOut.add(c.phone); if (c.email) optedOut.add(c.email.toLowerCase()); optedOut.add(c.external_id); }
   const recentBy = new Map<string, string[]>();
   for (const r of recentRows) recentBy.set(r.phone_e164, [...(recentBy.get(r.phone_e164) ?? []), r.id]);
 
   for (const row of rows) {
     const skip = (code: SkipCode) => { out.skipped.push({ row, code }); };
     if (row.completed_at) { skip('completed'); continue; }
-    // WhatsApp first. Email only when there is no usable phone number. Never both.
+    // Who it is counted by: the phone number, or the email when there is no usable number.
     const email = row.phone_e164 ? '' : (row.email ?? '').trim().toLowerCase();
     if (!row.phone_e164 && !email.includes('@')) { skip(row.phone_raw ? 'invalid_phone' : 'no_phone'); continue; }
     const who = row.phone_e164 ?? email;
@@ -121,6 +122,9 @@ export async function evaluateCheckouts(db: D1Database, settings: Settings, now:
     if (slots <= 0) { skip('daily_cap'); continue; }
     slots--;
     out.eligible.push(row);
+    // A phone number and an email: WhatsApp and email both (the owner, 2026-12-20), each under its own consent and opt out.
+    const second = row.phone_e164 ? (row.email ?? '').trim().toLowerCase() : '';
+    if (second.includes('@') && !optedOut.has(second) && (rs.consent_mode !== 'opted_in' || row.consent_email)) out.alsoEmail[row.id] = second;
   }
   return out;
 }
@@ -312,6 +316,12 @@ export async function runRecovery(env: Env, opts: { trigger: RunTrigger; now?: n
         db, `UPDATE checkouts SET status = 'queued', outbox_id = ?, run_id = ?, message_text = ?, skip_reason = NULL, updated_at = ? WHERE id = ? AND EXISTS (SELECT 1 FROM outbox WHERE id = ?)`,
         q.id, id, text, now, row.id, q.id,
       ));
+      // The same reminder by email as well. Put first, so the WhatsApp insert stays second from last (read below).
+      const second = evaluation.alsoEmail[row.id];
+      if (second) q.statements.unshift(...enqueueStatements(db, {
+        channel: 'gmail', kind: 'new_chat', source: 'recovery', ref_id: row.id, dedupe_key: `recovery-email:${row.id}`,
+        target: emptyTarget({ email: second, title: row.first_name || row.name || null, subject: EMAIL_SUBJECT }), parts: rendered.parts, not_before: notBefore, expires_at: expiresAt,
+      }).statements);
       entry.not_before = notBefore;
       queue.push({ row, entry, ...q });
       notBefore += Math.round(randomBetween(gapMin, gapMax) * 1000);

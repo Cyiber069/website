@@ -1,7 +1,7 @@
 # ACX Agent: architecture and contracts
 
 ACX Agent answers ACX Ebikes customers on WhatsApp, Gmail and TikTok by driving the owner's own
-logged-in Chrome tabs, asks the owner when it does not know something, and every day at 20:00
+logged-in Chrome tabs, asks the owner when it does not know something, and every day at 18:00
 Europe/London messages people who abandoned a checkout.
 
 This file is the contract between the parts. Keep it true when you change code.
@@ -442,7 +442,7 @@ Conversions: `recordOrder` (orders/create) and checkouts seen completed (webhook
 
 ### Website popup leads (`src/sales/popup.ts`, `migrations/0025_popup_leads.sql`)
 
-The site's "£30 unlock" popup posts Shopify's contact form, so each number reaches the store inbox as an email from mailer@shopify.com. The Gmail pack allows that sender (`classify.allowSenders`), the laptop reads the email like any other, and `handleInbound` stops there: `savePopupLeads` keeps the numbers in `popup_leads` and the thread gets `not_a_customer` (nothing stored, never answered). `popupTick` runs from cron at 18:00 UTC (8pm in South Africa), once a day: numbers that ticked the WhatsApp box, at most 20, spaced out, each one `new_chat` job with `ref_id` `lead:+number`. A number with a WhatsApp chat already is skipped. Australian and New Zealand numbers (+61, +64) go out four hours later so they do not land at 5am. `completeJob` writes the context note. The reply rules are in the owner rules ("Website popup leads" and the lower price rule), and a buyer's budget is escalated with category `budget`.
+The site's "£30 unlock" popup posts Shopify's contact form, so each number reaches the store inbox as an email from mailer@shopify.com. The Gmail pack allows that sender (`classify.allowSenders`), the laptop reads the email like any other, and `handleInbound` stops there: `savePopupLeads` keeps the numbers in `popup_leads` and the thread gets `not_a_customer` (nothing stored, never answered). `popupTick` runs from cron every minute: a number that ticked the WhatsApp box gets one `new_chat` job (`ref_id` `lead:+number`) 15 minutes after its email was sent, at most 20 a day. A number first seen more than an hour late (the laptop was off) waits for the evening run at 18:00 UTC (8pm in South Africa) so nobody is messaged in the night; there Australian and New Zealand numbers go out four hours later. A number with a WhatsApp chat already is skipped, and one row per number means nobody gets the opener twice. The evening run also sends ONE check up (`ref_id` `checkup:+number`, at most 5 a day) to a lead whose opener was sent 14 days ago and who never wrote back, then marks the lead `checked` for good. `completeJob` writes the context note. The reply rules are in the owner rules ("Website popup leads" and the lower price rule), and a buyer's budget is escalated with category `budget`.
 
 ### TikTok comments tab (`src/routes/comments.ts`, logic in `src/tiktok/comments.ts`, `migrations/0020_tiktok_comments.sql`)
 

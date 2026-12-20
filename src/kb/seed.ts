@@ -69,7 +69,7 @@ Only someone who asks about a sponsorship, working with us or their own code get
 const LATER_NOTES: (IngestInput & { id: string; flag: string; replace?: boolean })[] = [
   {
     // The owner's rules and the settled contradictions between the playbook and the store. Pinned, source note: wins over everything.
-    id: 'seed_owner_rules', flag: 'kb_seed_owner_rules_v35', replace: true, title: 'Owner rules and corrections',
+    id: 'seed_owner_rules', flag: 'kb_seed_owner_rules_v36', replace: true, title: 'Owner rules and corrections',
     content: ownerRulesMd.replace(/^# .*\n+/, '').trim(), category: 'faq', source: 'note', source_ref: 'https://acxebikes.com/', pinned: true,
   },
   {
@@ -78,7 +78,7 @@ const LATER_NOTES: (IngestInput & { id: string; flag: string; replace?: boolean 
     content: playbookMd.replace(/^# .*\n+/, '').trim(), category: 'faq', source: 'seed', source_ref: 'https://acxebikes.com/', pinned: true,
   },
   {
-    id: 'seed_creator_sponsorship', flag: 'kb_seed_creator_sponsorship_v7', replace: true, title: 'Creator sponsorship and discount codes',
+    id: 'seed_creator_sponsorship', flag: 'kb_seed_creator_sponsorship_v8', replace: true, title: 'Creator sponsorship and discount codes',
     content: CREATOR_NOTE, category: 'faq', source: 'note', source_ref: 'https://acxebikes.com/',
   },
   {

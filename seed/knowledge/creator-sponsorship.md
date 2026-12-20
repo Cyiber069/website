@@ -19,3 +19,5 @@ There is no sponsorship email. Details and screenshots go in the TikTok chat or 
 How the creator gets paid (the owner, 2026-12-18):
 By bank transfer, straight into their bank account. Once their code makes a sale we ask for their bank details and send the money directly to their bank.
 Revolut, Monzo and the like are bank accounts, so they are fine. Bank details are not asked for before a sale.
+
+Editing and clips (the owner, 2026-12-20): our own media team makes our edits. We do not need editors right now and we never send anyone clips to edit. We do ask sponsors to send us their riding clips, because we can use them in our edits.

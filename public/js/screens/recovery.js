@@ -100,7 +100,7 @@ export default {
         <section class="card stack" id="rec-settings" aria-labelledby="set-h" data-lock="recovery_settings">
           <h2 class="eyebrow" id="set-h">Settings</h2>
           <form class="stack form" id="set-form" novalidate>
-            ${switchRow({ name: 'enabled', checked: s.enabled, label: 'Send checkout reminders', hint: `Every day at ${String(s.send_hour_london ?? 18).padStart(2, '0')}:00 UK time` })}
+            ${switchRow({ name: 'enabled', checked: s.enabled, label: 'Send checkout reminders', hint: `Every day at ${String(s.send_hour_london ?? 18).padStart(2, '0')}:00 UK time, by WhatsApp and by email when they left both` })}
             <div class="grid grid--2">
               ${field({ label: 'Send time (UK hour)', name: 'send_hour', type: 'number', value: s.send_hour_london ?? 18, attrs: 'min="0" max="23" inputmode="numeric"', hint: '18 is 6 in the evening UK time, which is 8pm in South Africa while the UK is on winter time. WhatsApp first. Email only when they have no WhatsApp.' })}
               ${field({ label: 'Most messages per day', name: 'daily_cap', type: 'number', value: s.daily_cap, attrs: 'min="1" max="50" inputmode="numeric"', hint: 'Keep this small. New chats are what get numbers restricted.' })}

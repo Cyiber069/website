@@ -557,6 +557,26 @@ describe('the run', () => {
     expect((await overview()).stats).toMatchObject({ messaged_30d: 1, recovered_30d: 1 });
   });
 
+  it('sends the reminder by WhatsApp and by email when the checkout has both, and one failing does not undo the other', async () => {
+    const id = await seed({ first_name: 'Dee' });
+    await sql('UPDATE checkouts SET email = ? WHERE id = ?', ['dee@example.com', id]);
+    await goLive();
+    expect((await overview()).eligible.find((e: any) => e.id === id).phone_masked).toMatch(/ and email$/);
+    expect((await runNow()).queued).toBe(1);
+    const jobs = (await recoveryJobs()).filter((j: any) => j.ref_id === id);
+    expect(jobs.map((j: any) => j.channel).sort()).toEqual(['gmail', 'whatsapp']);
+    expect(jobs[0].parts).toBe(jobs[1].parts);
+    expect(JSON.parse(jobs.find((j: any) => j.channel === 'gmail').target)).toMatchObject({ email: 'dee@example.com', subject: 'You left something in your basket' });
+    // The number is not on WhatsApp, then the email lands: the checkout counts as messaged, and both together used one of the day's slots.
+    const wa = (await sync(['whatsapp'])).data.jobs.find((j: any) => j.ref_id === id || j.id === jobs.find((x: any) => x.channel === 'whatsapp').id)!;
+    await finish(wa.id, { status: 'failed', error_code: 'not_on_whatsapp', retryable: false });
+    expect(await checkout(id)).toMatchObject({ status: 'failed', skip_reason: 'not_on_whatsapp' });
+    const mail = (await sync(['gmail'])).data.jobs.find((j: any) => j.id === jobs.find((x: any) => x.channel === 'gmail').id)!;
+    expect((await finish(mail.id, { status: 'sent', sent_external_ids: [unique('gm')] })).data.status).toBe('sent');
+    expect(await checkout(id)).toMatchObject({ status: 'messaged', skip_reason: null });
+    expect((await sql(`SELECT COUNT(DISTINCT ref_id) AS n FROM outbox WHERE source = 'recovery' AND ref_id = ?`, [id])).data.results[0].n).toBe(1);
+  });
+
   it('can reword each reminder a little without losing the name, the link or the style', async () => {
     await setRecovery({ personalize: true, include_link: true });
     const ids = [await seed({ first_name: 'Ana', age_hours: 2 }), await seed({ first_name: 'Ben', age_hours: 3 }), await seed({ first_name: 'Cal', age_hours: 4 })];
