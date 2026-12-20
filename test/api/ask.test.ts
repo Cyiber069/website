@@ -88,6 +88,19 @@ describe('Ask the agent', () => {
     expect(codeAskedFor('JAKE20 asked about delivery', 'JAKE20')).toBeNull();
   });
 
+  it('says so plainly when only the text only AI can answer and a picture was added', async () => {
+    await api('/api/connections/brain', { method: 'PUT', body: { provider: 'workers_ai' } });
+    try {
+      const blind = await ask('', [{ media_type: 'image/png', data: PIXEL }]);
+      expect(blind.status).toBe(200);
+      expect(blind.data.reply).toMatch(/cannot look at pictures/);
+      // Words alone still get an answer.
+      expect((await ask('what is the warranty')).data.reply).toMatch(/Mock answer/);
+    } finally { await api('/api/connections/brain', { method: 'PUT', body: { provider: 'auto' } }); }
+    // Back on Claude: a picture with no words is answered.
+    expect((await ask('', [{ media_type: 'image/png', data: PIXEL }])).data.reply).toMatch(/1 pictures/);
+  });
+
   it('refuses a broken picture and an empty question', async () => {
     expect((await ask('hi', [{ media_type: 'image/gif', data: PIXEL }])).status).toBe(400);
     expect((await ask('   ')).status).toBe(400);

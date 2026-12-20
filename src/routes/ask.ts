@@ -4,7 +4,7 @@
 // an answer from the same knowledge the agent uses, with a reply to copy when they asked for one.
 // "Make the code X" makes the code in Shopify, but only when the owner's own words name the code: text
 // inside a screenshot can never make one.
-import { callJson, chooseProvider, isClaudeChoice, sonnetChoice, type PromptImage } from '../brain/llm';
+import { LlmError, callJson, chooseProvider, isClaudeChoice, isWorkersChoice, sonnetChoice, type PromptImage } from '../brain/llm';
 import { DEFAULT_APPLIES_TO, codeAskedFor, pounds, shopifyCreator } from '../discounts';
 import { addLearnedFact, buildKnowledgeContext } from '../kb';
 import { unsupportedNumbers } from '../brain/prompt';
@@ -32,6 +32,8 @@ const MAX_IMAGES = 12; // one video is up to 12 frames
 const MAX_SOUND_B64 = 5_400_000;
 const MAX_SOUND_SECONDS = 120;
 // The one tap questions of the screen and plain "is X working" checks: answered from the live facts alone.
+// Only Claude sees pictures. Said plainly, so a picture is never dropped without a word (owner, 2026-12-20: "why does this happen").
+const BLIND = 'I cannot look at pictures or video right now. Claude is not answering, and the stand in AI only reads text. Check the Claude key and its credit on Connections, then send it again. Or type what the picture shows and I will help from that.';
 const SHOP_STATE = /^(?:what needs me right now|how is today going|any new orders|is everything working)\??$|^(?:is|are)\s+(?:everything|shopify|cloudflare|claude|the (?:api )?key|the laptops?|whatsapp|gmail|tiktok)\b[^?]{0,60}\b(?:working|connected|online|on)\??$/i;
 const MAX_IMAGE_B64 = 1_400_000; // about 1 MB a picture: the browser shrinks them first
 const TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
@@ -111,6 +113,7 @@ export function register(r: Router): void {
     const settings = await getSettings(c.db);
     const first = await chooseProvider(c.env, settings, { images: images.length > 0, claudeOnly: true });
     const choice = isClaudeChoice(first) ? sonnetChoice(first) : first;
+    if (images.length && isWorkersChoice(choice)) return json({ reply: BLIND });
     const owned = turns.filter((t) => t.from === 'owner').map((t) => t.text);
     // The order the owner named, newest message first: looked up in Shopify so the agent knows who it is and what they bought.
     const orderNo = [...owned].reverse().map(ownerOrderIn).find(Boolean) ?? null;
@@ -145,14 +148,17 @@ export function register(r: Router): void {
       ...chats.map((x) => `# ${x.block}`),
       unsure ? 'Two customers match that first name. Ask the owner which one they mean before you draft anything.' : '',
     ].filter(Boolean).join('\n\n');
-    const talk = turns.map((t) => `${t.from === 'owner' ? 'Owner' : 'You'}: ${t.text}`).join('\n\n');
+    // A picture sent with no words is still a message: say so, or the model reads the turn as empty.
+    const wordless = `(no words. I added ${images.length === 1 ? 'a picture' : `${images.length} pictures`}: look at ${images.length === 1 ? 'it' : 'them'}, tell me what you see and what I should do)`;
+    const talk = turns.map((t) => `${t.from === 'owner' ? 'Owner' : 'You'}: ${t === last && !t.text.trim() && images.length ? wordless : t.text}`).join('\n\n');
     const res = await callJson<AskAnswer>(c.env, {
-      purpose: 'ask', choice, schema: SCHEMA, maxTokens: 2000, images,
+      purpose: 'ask', choice, schema: SCHEMA, maxTokens: 2000, images, ...(images.length ? { fallback: false } : {}),
       system: light ? [{ text: RULES }] : [{ text: `${RULES}\n\n# Knowledge\n${kb.stable}`, cache: true }, ...(kb.retrieved ? [{ text: kb.retrieved }] : [])],
       user: `${facts ? `${facts}\n\n# Your chat with the owner\n` : ''}${talk}\n\nAnswer the owner's last message.`,
       // Test mode: "make the code X" asks for the code, anything else is echoed.
       mock: () => { const m = /\bmake\s+([A-Za-z0-9._-]{3,30})\s+a\s+(?:discount\s+)?code/i.exec(last.text) || /\bcode\s+([A-Za-z0-9._-]{3,30})\b/i.exec(last.text); const lm = /^learn this:\s*(.+)$/i.exec(last.text.trim()); return { reply: m ? 'Making it now.' : `Mock answer to: ${last.text.slice(0, 80)}${images.length ? ` (${images.length} pictures)` : ''}`, customer_reply: '', code: m ? m[1] : '', amount: Number(/£\s?(\d+)/.exec(last.text)?.[1] ?? 0), learn_title: lm ? lm[1]!.slice(0, 60) : '', learn_content: lm ? lm[1]! : '', ...(!order && chats.length && /\b(reply|message|text|tell)\b/i.test(last.text) ? { send_channel: '', send_subject: '', send_message: `Mock message to ${chats[0]!.name}: ${last.text}` } : order && /\b(send|email|message|text|tell)\b/i.test(last.text) ? { send_channel: /whatsapp/i.test(last.text) ? 'whatsapp' : 'email', send_subject: `About your order ${order.name}`, send_message: `Hi ${order.first_name ?? 'there'}, about your order ${order.name}. ${last.text}` } : { send_channel: '', send_subject: '', send_message: '' }) }; },
-    });
+    }).catch((err) => { if (images.length && err instanceof LlmError && (err.code === 'billing' || err.code === 'auth')) return null; throw err; });
+    if (!res) return json({ reply: BLIND });
     const a = res.data;
     let reply = String(a.reply ?? '').slice(0, 4000);
     let made: { code: string; amount: number; ok: boolean } | null = null;

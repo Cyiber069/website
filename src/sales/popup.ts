@@ -63,7 +63,7 @@ export async function savePopupLeads(db: D1Database, mails: { body: string; ts: 
 
 const randomBetween = (a: number, b: number) => a + Math.random() * (b - a);
 
-/** Called every minute by cron. Once each evening: the one check up for the numbers the agent messaged 14 days ago that never wrote back. True when it ran. */
+/** Called every minute by cron. Once each evening: the one check up for the numbers the agent messaged 14 days ago that never wrote back. True when it queued something. */
 export async function popupTick(env: Env, now: number): Promise<boolean> {
   const db = env.DB;
   const hour = new Date(now).getUTCHours();
@@ -81,7 +81,7 @@ export async function popupTick(env: Env, now: number): Promise<boolean> {
      WHERE l.status = 'queued' AND l.queued_at < ? AND cv.last_inbound_at IS NULL AND cv.bought_at IS NULL AND ct.opted_out = 0 LIMIT ?`,
     now - CHECKUP_AFTER, CHECKUPS_PER_DAY,
   )).map((l) => l.phone);
-  if (!checkups.length) return true;
+  if (!checkups.length) return false; // nothing queued: the rest of this minute's cron work still runs
   // One batch for the whole run: the free plan allows 50 queries per cron run. The lead is marked so it can never get another.
   const statements: D1PreparedStatement[] = [];
   let notBefore = now;
