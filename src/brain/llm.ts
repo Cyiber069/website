@@ -40,9 +40,6 @@ export class LlmError extends Error {
   }
 }
 
-/** True for the error a call gets when the request it belongs to has no time left for it. */
-export const isDeadline = (err: unknown): boolean => err instanceof LlmError && err.code === 'timeout';
-
 /** Claude failed for credit, billing or key reasons: Workers AI takes over for a while (src/brain/route.ts). */
 export const isAccountError = (err: unknown): err is LlmError => err instanceof LlmError && (err.code === 'auth' || err.code === 'billing');
 

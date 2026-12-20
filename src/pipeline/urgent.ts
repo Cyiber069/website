@@ -19,7 +19,6 @@ async function loadContext(db: D1Database, urgentId: string) {
 }
 
 async function queueAnswer(db: D1Database, urgent: UrgentRow, conv: ConversationRow, contact: ContactRow, parts: string[], status: 'pending' | 'review' = 'pending'): Promise<string> {
-  const settings = await getSettings(db);
   const id = await enqueue(db, {
     channel: conv.channel, kind: 'reply', conversation_id: conv.id, source: 'urgent', ref_id: urgent.id, status,
     target: emptyTarget({

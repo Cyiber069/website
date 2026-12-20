@@ -473,7 +473,7 @@ function flattenLists(p: string): string {
   }
   flush();
   // inline steps on one line, only the unambiguous "1) ... 2) ..." shape
-  return out.map((line) => (/(?:^|\s)1\)\s/.test(line) && /\s2\)\s/.test(line) ? line.replace(/(?:^|\s)\(?\d{1,2}\)\s+/g, (m, off) => (off === 0 ? '' : '. ')) : line)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  return out.map((line) => (/(?:^|\s)1\)\s/.test(line) && /\s2\)\s/.test(line) ? line.replace(/(?:^|\s)\(?\d{1,2}\)\s+/g, (_m, off) => (off === 0 ? '' : '. ')) : line)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
 function fixCommas(p: string, mode: CommaMode): string {
@@ -555,10 +555,3 @@ export function numbersPreserved(before: string[], after: string[]): boolean {
     && money(after).every((m) => prices.includes(m));
 }
 
-// Guard G1 (research/voice.md section D.3): every number in the reply must appear in the text the model was given
-// (knowledge entries, conversation, notes). 1,299 and 1299 count as the same number. Run it on the model's parts before sanitizing.
-export function numbersGrounded(parts: string[], sourceText: string): boolean {
-  const norm = (s: string): string => String(s).replace(/,(?=\d{3}(?!\d))/g, '');
-  const have = new Set(norm(sourceText).match(/\d+(?:\.\d+)?/g) || []);
-  return (norm(parts.join(' ')).match(/\d+(?:\.\d+)?/g) || []).every((n) => have.has(n));
-}

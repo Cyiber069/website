@@ -3,7 +3,7 @@
 import { localise } from './currency';
 import type { DecideInput, HistoryMessage, Settings, ToneProfile } from '../types';
 import {
-  admitsAssistant, claimsHuman, languageName, looksLikeBotQuestion, saysWhatItIs, looksLikeOptOut, renderConversation, unsupportedNumbers, wordsOf, type RawDecision,
+  admitsAssistant, claimsHuman, languageName, looksLikeBotQuestion, saysWhatItIs, looksLikeOptOut, unsupportedNumbers, wordsOf, type RawDecision,
 } from './prompt';
 import { sanitizeDetailed, type StyleContext } from './style';
 import { isSeriousTopic } from './tone';

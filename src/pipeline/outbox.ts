@@ -7,7 +7,6 @@ import { DAY, MIN } from '../lib/time';
 import { isLegacyExtension } from '../lib/version';
 import { alertOwner } from './alerts';
 import { thanksForEmail } from '../shopify/shipped';
-import { popupNote } from '../sales/popup';
 
 export const MAX_ATTEMPTS = 3;
 const LEASE_MS = 3 * MIN;
@@ -367,6 +366,7 @@ async function ownerTookChat(env: Env, row: OutboxRow, target: JobTarget, why: '
   }
   await db.batch(statements);
   const who = whoOf(target);
+  if (why === 'replied' && row.conversation_id) await clearUrgentAnswered(db, row.conversation_id, now, row.channel, who);
   const place = row.channel === 'gmail' ? 'email' : 'chat';
   // A draft: the agent will not answer later on its own (the message was marked as dealt with), so
   // the words never promise that it will once the draft is gone or the pause ends.
@@ -423,6 +423,8 @@ export async function completeJob(env: Env, device: DeviceRow, id: string, resul
         `UPDATE conversations SET last_outbound_at = ?, last_preview = ?, last_direction = 'out', updated_at = ? WHERE id = ?`,
         now, clip(parts[parts.length - 1] ?? '', 140), now, convId,
       );
+      // The owner's own words, sent from Inbox or ACX Details: that is their answer, so the chat's Urgent items are done.
+      if (row.source === 'manual' && (!row.ref_id || row.ref_id.startsWith('ask:'))) await clearUrgentAnswered(db, convId, row.created_at, row.channel, whoOf(target));
       // A message about an order (thank you, shipped, or one the owner sent from Ask the agent): the contact keeps
       // the order number, and the agent knows which order this chat is about when they write back.
       const about = /^(thanks|shipped|ask):(#?\d+)/.exec(row.ref_id ?? '');
@@ -432,11 +434,6 @@ export async function completeJob(env: Env, device: DeviceRow, id: string, resul
         await run(db, `UPDATE contacts SET order_name = ? WHERE id = (SELECT contact_id FROM conversations WHERE id = ?)`, order, convId);
         const kept = parseJson<string[]>((await one<{ context_notes: string }>(db, 'SELECT context_notes FROM conversations WHERE id = ?', convId))?.context_notes ?? '[]', []);
         await run(db, 'UPDATE conversations SET context_notes = ? WHERE id = ?', JSON.stringify([...kept.filter((n) => !n.startsWith('We messaged this customer first about their order')), note]), convId);
-      }
-      if (row.ref_id?.startsWith('lead:')) {
-        // A number from the website popup: the agent knows why we wrote first when they answer.
-        const lead = await one<{ looking_at: string | null }>(db, 'SELECT looking_at FROM popup_leads WHERE phone = ?', row.ref_id.slice(5));
-        await run(db, 'UPDATE conversations SET context_notes = ? WHERE id = ?', JSON.stringify([popupNote(lead?.looking_at ?? null)]), convId);
       }
       if (row.source === 'recovery' && row.ref_id) {
         const co = await one<{ items: string; recovery_url: string | null }>(db, 'SELECT items, recovery_url FROM checkouts WHERE id = ?', row.ref_id);
@@ -694,6 +691,22 @@ export async function cancelAgentJobs(db: D1Database, conversationId: string, re
     `UPDATE outbox SET status = 'cancelled', last_error = ? WHERE conversation_id = ? AND status IN ('pending', 'leased', 'review') AND source IN ('auto', 'holding') AND id != ?`,
     reason, conversationId, exceptId ?? '',
   );
+}
+
+/**
+ * The owner answered this customer by hand: typed in the app, sent from Inbox or ACX Details, or found on top
+ * by the laptop when the agent wanted to reply. The Urgent items asked before that are done, so nobody answers
+ * the same thing twice, and what the agent had queued for the chat is dropped. `at` is when they wrote. A page
+ * only shows the minute, so an item opened up to two minutes after that time still counts.
+ */
+export async function clearUrgentAnswered(db: D1Database, conversationId: string, at: number, channel: Channel, who: string): Promise<number> {
+  const cleared = await run(db, `UPDATE urgent SET status = 'dismissed', answered_at = ?, owner_answer = COALESCE(owner_answer, 'You answered this in the chat yourself') WHERE conversation_id = ? AND status = 'open' AND created_at <= ?`,
+    Date.now(), conversationId, at + 2 * MIN);
+  if (!cleared) return 0;
+  await cancelAgentJobs(db, conversationId, 'you answered in the chat yourself');
+  await run(db, `UPDATE conversations SET status = 'open' WHERE id = ? AND status = 'waiting_owner'`, conversationId);
+  await logEvent(db, { type: 'urgent_cleared', channel, conversation_id: conversationId, message: `You answered ${who || 'a customer'} yourself, so ${cleared === 1 ? 'their Urgent item was' : `their ${cleared} Urgent items were`} cleared.` });
+  return cleared;
 }
 
 /**

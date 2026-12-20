@@ -72,7 +72,7 @@ export async function runCron(env: Env, opts: { now?: number } = {}): Promise<vo
   // about 20, so the sweeper answers one chat a minute, and none in the minute a daily job runs.
   let busy = false;
   if (level !== 'critical') await safely('recovery', async () => { busy = await recoveryTick(env); });
-  // Numbers from the website popup: one WhatsApp opener each 15 minutes after they came in, the evening catch up and the one check up.
+  // Numbers from the website popup: the one check up each evening. The owner sends the first message by hand.
   if (!busy && level !== 'critical') await safely('popup-leads', async () => { busy = await popupTick(env, now); });
   if (!busy && background) await safely('store-sync', async () => { busy = await dailyStoreSync(env); });
   if (!busy) await safely('conversations', async () => { busy = (await sweepConversations(env, 1)) > 0; });

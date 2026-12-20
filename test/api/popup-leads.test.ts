@@ -19,7 +19,7 @@ beforeAll(async () => {
 });
 
 describe('website popup leads', () => {
-  it('keeps the numbers from the popup emails, messages only the ticked ones 15 minutes later, and the agent answers when they write back', async () => {
+  it('keeps the numbers from the popup emails and sends them nothing: the owner messages them by hand', async () => {
     const ticked = `+4477${tail()}0`.slice(0, 13);
     const unticked = `+4477${tail()}1`.slice(0, 13);
     const chatting = `+4477${tail()}2`.slice(0, 13);
@@ -39,61 +39,27 @@ describe('website popup leads', () => {
     expect(leads.find((l: any) => l.phone === unticked).consent).toBe(0);
     expect((await sql(`SELECT COUNT(*) AS n FROM contacts WHERE email = 'mailer@shopify.com'`)).data.results[0].n).toBe(0);
 
-    // Nothing goes out in the first 15 minutes. Then the opener is queued, at any hour of the day.
+    // The owner messages them by hand now: no opener at 16 minutes, none in the evening run either.
     const t0 = Date.now();
-    await cronAt(t0 + 10 * 60_000);
-    expect(await jobsFor(ticked)).toHaveLength(0);
     await cronAt(t0 + 16 * 60_000);
-    const jobs = await jobsFor(ticked);
-    expect(jobs).toHaveLength(1);
-    expect(jobs[0].channel).toBe('whatsapp');
-    expect(jobs[0].parts).toContain('Good day, this is ACX Ebikes');
-    expect(jobs[0].parts).toContain('looking at our bundles');
-    expect(jobs[0].parts).toContain('ACX27');
-    // The popup says "We only message you if you tick the box", and an open chat is left alone.
-    expect(await jobsFor(unticked)).toHaveLength(0);
-    expect(await jobsFor(chatting)).toHaveLength(0);
-    expect((await sql('SELECT status, skip_reason FROM popup_leads WHERE phone = ?', [chatting])).data.results[0]).toMatchObject({ status: 'skipped', skip_reason: 'already_chatting' });
-    // Never twice: a later minute and the same number left on the popup again queue nothing more.
-    await mail(popupEmail(ticked, { looking: 'Bundles' }));
-    await cronAt(t0 + 40 * 60_000);
-    expect(await jobsFor(ticked)).toHaveLength(1);
-
-    // The laptop sends it, and the chat knows why we wrote first.
-    await sql('UPDATE outbox SET not_before = 0, expires_at = NULL WHERE id = ?', [jobs[0].id]);
-    const job = ((await sync(['whatsapp'])).data.jobs as { id: string; target: { phone: string } }[]).find((j) => j.id === jobs[0].id);
-    expect(job?.target.phone).toBe(ticked);
-    expect((await finish(job!.id, { status: 'sent', sent_external_ids: ['open-1'] })).status).toBe(200);
-    const conv = (await sql('SELECT id, context_notes FROM conversations WHERE id = (SELECT conversation_id FROM outbox WHERE id = ?)', [job!.id])).data.results[0];
-    expect(conv.context_notes).toContain('website');
-    expect(conv.context_notes).toContain('ACX27');
-    // The evening run does not message them again either.
-    await cronAt(at(18, 30));
-    expect(await jobsFor(ticked)).toHaveLength(1);
-    // They write back: the agent answers (our own opener is not taken for the owner replying by hand).
-    const reply = await inbound('whatsapp', `${ticked.slice(1)}@c.us`, [
-      { direction: 'out', body: JSON.parse(jobs[0].parts)[0], external_id: 'open-1' },
-      { direction: 'in', body: 'when is shipping expected', external_id: unique('w') },
-    ], { contact: { name: 'Lead', phone: ticked } });
-    expect(reply.conversation_id).toBe(conv.id);
-    expect(reply.reason).not.toBe('human_takeover');
-    expect(reply.jobs.length).toBeGreaterThan(0);
+    await cronAt(at(18, 30) > t0 ? at(18, 30) : at(18, 30) + 86_400_000);
+    for (const phone of [ticked, unticked, chatting]) expect(await jobsFor(phone)).toHaveLength(0);
+    expect((await sql('SELECT status FROM popup_leads WHERE phone = ?', [ticked])).data.results[0].status).toBe('new');
+    // ACX Details lists the ticked number for the owner.
+    expect((await api('/api/ask', { body: { messages: [{ from: 'owner', text: 'How is today going?' }], images: [] } })).status).toBe(200);
   });
 
-  it('holds a number it first sees hours late for the evening run, and checks in once after 14 days of silence', async () => {
+  it('checks in once after 14 days of silence with a number the agent messaged before', async () => {
     await sql(`DELETE FROM settings WHERE key = 'state:popup_run_date'`);
     const late = `+4477${tail()}3`.slice(0, 13);
-    // The laptop was off: the email is three hours old when it is read. No message in the night, it waits for 18:00 UTC.
     const day = at(18, 5) > Date.now() ? at(18, 5) : at(18, 5) + 86_400_000;
-    await mail(popupEmail(late), Date.now() - 3 * 3_600_000);
-    await cronAt(day - 2 * 3_600_000);
-    expect(await jobsFor(late)).toHaveLength(0);
-    await cronAt(day);
-    const jobs = await jobsFor(late);
-    expect(jobs).toHaveLength(1);
-    // It is sent and they never answer. 13 days later nothing, 14 days later one check up, and after that nothing ever.
-    await sql('UPDATE outbox SET not_before = 0, expires_at = NULL WHERE id = ?', [jobs[0].id]);
-    const job = ((await sync(['whatsapp'])).data.jobs as { id: string }[]).find((j) => j.id === jobs[0].id);
+    await mail(popupEmail(late));
+    // An opener from before the change, as the old run queued it. It is sent and they never answer.
+    const opener = unique('o');
+    await sql(`INSERT INTO outbox (id, channel, kind, target, parts, source, ref_id, created_at) VALUES (?, 'whatsapp', 'new_chat', ?, ?, 'manual', ?, ?)`,
+      [opener, JSON.stringify({ thread_external_id: null, title: null, phone: late, email: null, handle: null, subject: null }), JSON.stringify(['Good day, this is ACX Ebikes']), `lead:${late}`, Date.now()]);
+    await sql(`UPDATE popup_leads SET status = 'queued', queued_at = ? WHERE phone = ?`, [Date.now(), late]);
+    const job = ((await sync(['whatsapp'])).data.jobs as { id: string }[]).find((j) => j.id === opener);
     expect((await finish(job!.id, { status: 'sent', sent_external_ids: [unique('open')] })).status).toBe(200);
     const checkups = async () => (await sql('SELECT parts FROM outbox WHERE ref_id = ?', [`checkup:${late}`])).data.results;
     const eveningAgain = async (daysAgo: number) => {

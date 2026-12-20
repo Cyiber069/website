@@ -4,9 +4,6 @@
 import type { Env } from '../types';
 import { ShopifyError, adminGraphQL, shopifyAuth, type ShopifySession } from './client';
 
-/** The store collections a creator code applies to, matched by title (case does not matter). */
-export const DISCOUNT_COLLECTIONS = ['Kits', 'Bundles', 'Batteries'] as const;
-
 const FIND_COLLECTIONS = `
 query AcxDiscountCollections($kits: String!, $bundles: String!, $batteries: String!) {
   kits: collections(first: 10, query: $kits) { nodes { id title } }

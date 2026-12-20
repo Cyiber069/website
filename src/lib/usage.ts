@@ -7,7 +7,6 @@
 // The counter is flushed into the settings row state:d1_usage at most once every 5 minutes per
 // isolate, as one atomic UPDATE, so several isolates add up instead of overwriting each other.
 // Counts held by an isolate that Cloudflare stops before it flushes are lost: it is an estimate.
-import { getState } from './settings';
 
 export const READ_LIMIT = 5_000_000;
 export const WRITE_LIMIT = 100_000;
@@ -108,5 +107,3 @@ export function usageToday(stored: D1Usage | null, now = Date.now()) {
     updated_at: base.updated_at, estimate: true,
   };
 }
-
-export const getUsage = (db: D1Database) => getState<D1Usage | null>(db, 'd1_usage', null);

@@ -3,7 +3,7 @@
 // of rows read per run and a write only when something changed.
 import type { Channel, Env, Settings } from '../types';
 import { CHANNELS } from '../types';
-import { all, parseJson, run } from '../lib/db';
+import { all, parseJson } from '../lib/db';
 import { logEvent } from '../lib/events';
 import { getSettings, setState } from '../lib/settings';
 import { HOUR, MIN } from '../lib/time';

@@ -1,10 +1,12 @@
 // What Ask the agent is shown besides the knowledge: the shop right now and the customer chat the owner means.
 // Read only, a handful of small queries, no AI call. Everything a customer wrote is labelled as their words.
-import { all, one } from '../lib/db';
-import { getSettings } from '../lib/settings';
+import type { Env } from '../types';
+import { all, one, parseJson } from '../lib/db';
+import { getSettings, getState, secretHints } from '../lib/settings';
 import { DAY, HOUR, MIN, londonTime } from '../lib/time';
 import { todayStats } from '../pipeline/today';
 import { liveBlocker } from '../recovery';
+import { hasApiCredentials } from '../shopify/client';
 
 const ago = (ms: number): string => (ms < HOUR ? `${Math.max(1, Math.round(ms / MIN))} min` : ms < 2 * DAY ? `${Math.round(ms / HOUR)} h` : `${Math.round(ms / DAY)} days`);
 const clip = (s: string | null | undefined, n: number): string => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n)}…` : t; };
@@ -12,10 +14,11 @@ const CHANNEL: Record<string, string> = { whatsapp: 'WhatsApp', gmail: 'email', 
 const startOfLondonDay = (now: number): number => { const lt = londonTime(now); return now - (lt.hour * HOUR + lt.minute * MIN) - (now % MIN); };
 
 /** The dashboard's own numbers as a few plain lines: what is on, today's counts, what waits for the owner, what went wrong. */
-export async function shopNow(db: D1Database, now: number): Promise<string> {
+export async function shopNow(env: Env, now: number): Promise<string> {
+  const db = env.DB;
   const settings = await getSettings(db);
   const day = startOfLondonDay(now);
-  const [today, urgentCount, urgent, waiting, review, leads, problems] = await Promise.all([
+  const [today, urgentCount, urgent, waiting, review, leads, problems, hints, shopify, shopifyOk, laptops, ai, thanks] = await Promise.all([
     todayStats(db, day, now),
     one<{ n: number }>(db, `SELECT COUNT(*) AS n FROM urgent WHERE status = 'open'`),
     all<{ question: string; category: string; channel: string; created_at: number; title: string; display_name: string }>(db,
@@ -25,8 +28,16 @@ export async function shopNow(db: D1Database, now: number): Promise<string> {
       `SELECT c.title, ct.display_name, c.channel, c.needs_reply_since FROM conversations c JOIN contacts ct ON ct.id = c.contact_id
        WHERE c.needs_reply_since IS NOT NULL AND c.needs_reply_since < ? ORDER BY c.needs_reply_since ASC LIMIT 5`, now - 10 * MIN),
     one<{ n: number }>(db, `SELECT COUNT(*) AS n FROM outbox WHERE status = 'review'`),
-    all<{ status: string; consent: number; n: number }>(db, 'SELECT status, consent, COUNT(*) AS n FROM popup_leads WHERE received_at >= ? GROUP BY status, consent', day),
+    // The owner messages these by hand: the ticked numbers of the last two days, newest first.
+    all<{ phone: string; looking_at: string | null; consent: number; received_at: number }>(db, 'SELECT phone, looking_at, consent, received_at FROM popup_leads WHERE received_at >= ? ORDER BY received_at DESC LIMIT 40', now - 2 * DAY),
     all<{ ts: number; message: string }>(db, `SELECT ts, message FROM events WHERE ts >= ? AND level IN ('warn', 'error') ORDER BY ts DESC LIMIT 6`, now - DAY),
+    // What is connected: the Claude key, Shopify, the laptops, and proof from the last day that each one did its job.
+    secretHints(db), hasApiCredentials(db), getState<number>(db, 'shipped_ok', 0),
+    all<{ name: string; last_seen_at: number | null; status: string }>(db, 'SELECT name, last_seen_at, status FROM devices WHERE revoked_at IS NULL ORDER BY last_seen_at DESC LIMIT 4'),
+    all<{ model: string; n: number; bad: number; last: number; inp: number; out: number; cr: number; cw: number }>(db,
+      `SELECT model, COUNT(*) AS n, SUM(ok = 0) AS bad, MAX(ts) AS last, SUM(input_tokens) AS inp, SUM(output_tokens) AS out, SUM(cache_read_tokens) AS cr, SUM(cache_write_tokens) AS cw
+       FROM llm_usage WHERE ts >= ? GROUP BY model ORDER BY n DESC LIMIT 5`, now - DAY),
+    all<{ ref_id: string; status: string; channel: string; created_at: number }>(db, `SELECT ref_id, status, channel, created_at FROM outbox WHERE created_at >= ? AND source = 'manual' AND ref_id LIKE 'thanks:%' ORDER BY created_at DESC LIMIT 5`, now - 7 * DAY),
   ]);
   const lt = londonTime(now);
   const lines = [
@@ -37,8 +48,18 @@ export async function shopNow(db: D1Database, now: number): Promise<string> {
     `Replies waiting for your approval: ${review?.n ?? 0}.`,
     waiting.length ? `Chats with a customer message and no answer for over 10 minutes:\n${waiting.map((w) => `  - ${w.title || w.display_name || 'A customer'} on ${CHANNEL[w.channel] ?? w.channel}, waiting ${ago(now - w.needs_reply_since)}`).join('\n')}` : 'No chat has been waiting over 10 minutes for an answer.',
   ];
-  const lead = (f: (l: { status: string; consent: number }) => boolean) => leads.filter(f).reduce((n, l) => n + l.n, 0);
-  if (leads.length) lines.push(`Website popup numbers today: ${lead(() => true)}. Ticked the box: ${lead((l) => l.consent === 1)}. Messaged: ${lead((l) => l.status === 'queued' || l.status === 'checked')}. Did not tick the box, so not messaged: ${lead((l) => l.consent !== 1)}.`);
+  const ticked = leads.filter((l) => l.consent === 1);
+  if (leads.length) lines.push(`Website popup numbers in the last two days: ${leads.length}. ${ticked.length} ticked the box for WhatsApp offers. You message those by hand, the agent sends them nothing first.${ticked.length ? `\n${ticked.slice(0, 15).map((l) => `  - ${l.phone}, ${ago(now - l.received_at)} ago${l.looking_at ? `, looking at ${clip(l.looking_at, 40)}` : ''}`).join('\n')}` : ''}`);
+  const k = (n: number) => (n >= 1000 ? `${Math.round(n / 1000)}k` : String(n));
+  lines.push(
+    `Claude API key: ${hints.anthropic_api_key || env.ANTHROPIC_API_KEY ? 'saved' : 'NOT saved, the agent cannot answer with Claude'}.${ai.length
+      ? ` AI calls in the last 24 hours:\n${ai.map((a) => `  - ${a.model}: ${a.n} calls, ${a.bad} failed, last one ${ago(now - a.last)} ago. Tokens: ${k(a.inp)} new input, ${k(a.cw)} written to cache, ${k(a.cr)} read from cache, ${k(a.out)} output`).join('\n')}`
+      : ' No AI call in the last 24 hours.'}`,
+    `Shopify: ${shopify ? `connected${shopifyOk ? `, last answered ${ago(now - shopifyOk)} ago` : ''}` : 'NOT connected, so no order lookups, thank you or shipped messages'}.`,
+    `Order thank you messages in the last 7 days: ${thanks.length ? thanks.map((t) => `${t.ref_id.slice(7)} ${t.status} on ${CHANNEL[t.channel] ?? t.channel} (${ago(now - t.created_at)} ago)`).join(', ') : 'none queued'}.`,
+    `Laptops: ${laptops.length ? laptops.map((l) => { const on = l.last_seen_at && now - l.last_seen_at < 3 * MIN; const ch = parseJson<{ channels?: Record<string, { state?: string }> }>(l.status, {}).channels ?? {};
+      return `${l.name} ${on ? `online (${Object.entries(ch).map(([c, v]) => `${CHANNEL[c] ?? c} ${v.state ?? 'unknown'}`).join(', ') || 'no channel reported'})` : `OFFLINE, last seen ${l.last_seen_at ? `${ago(now - l.last_seen_at)} ago` : 'never'}`}`; }).join('. ') : 'none paired'}.`,
+  );
   const blocker = liveBlocker(settings);
   lines.push(`Checkout reminders: ${blocker ? `not sending for real because ${blocker}` : `live, every day at ${settings.recovery.send_hour_london}:00 UK time`}.`);
   if (problems.length) lines.push(`Warnings in the last day, newest first:\n${problems.map((p) => `  - ${ago(now - p.ts)} ago: ${clip(p.message, 180)}`).join('\n')}`);
@@ -86,7 +107,7 @@ export async function findChats(db: D1Database, text: string, now: number): Prom
   for (const { row, how } of [...found.values()].slice(0, 2)) {
     const [msgs, card, jobs, seen] = await Promise.all([
       all<{ id: string; direction: string; author: string; body: string; kind: string; ts: number }>(db, 'SELECT id, direction, author, body, kind, ts FROM messages WHERE conversation_id = ? ORDER BY ts DESC, created_at DESC LIMIT 24', row.id),
-      one<{ question: string; category: string; created_at: number }>(db, `SELECT question, category, created_at FROM urgent WHERE conversation_id = ? AND status = 'open' LIMIT 1`, row.id),
+      one<{ question: string; category: string; reason: string | null; created_at: number }>(db, `SELECT question, category, reason, created_at FROM urgent WHERE conversation_id = ? AND status = 'open' LIMIT 1`, row.id),
       all<{ status: string; last_error: string | null; source: string }>(db, 'SELECT status, last_error, source FROM outbox WHERE conversation_id = ? ORDER BY created_at DESC LIMIT 3', row.id),      // What the agent saw or heard in their photos, videos and voice notes (saved when it looked, no new AI call).
       all<{ message_id: string; kind: string; description: string }>(db, `SELECT message_id, kind, description FROM media WHERE conversation_id = ? AND description IS NOT NULL AND description != '' ORDER BY created_at DESC LIMIT 12`, row.id),
     ]);
@@ -95,7 +116,7 @@ export async function findChats(db: D1Database, text: string, now: number): Prom
     const state = [
       row.opted_out ? 'marked Do not contact, so the agent never messages them' : '',
       row.paused_until && row.paused_until > now ? `agent paused in this chat for ${ago(row.paused_until - now)} more (${row.pause_reason || 'no reason saved'})` : '',
-      card ? `an Urgent card is open for you (${card.category.replace(/_/g, ' ')}, ${ago(now - card.created_at)} old): ${clip(card.question, 200)}` : '',
+      card ? `an Urgent card is open for you (${card.category.replace(/_/g, ' ')}, ${ago(now - card.created_at)} old): ${clip(card.question, 200)}${card.reason ? `. Why the agent passed it on: ${clip(card.reason, 160)}` : ''}` : '',
       row.needs_reply_since ? `their last message has no answer yet, waiting ${ago(now - row.needs_reply_since)}` : '',
       row.order_name ? `we messaged them about order ${row.order_name}` : '',
       ...jobs.filter((j) => j.status === 'failed' || j.status === 'cancelled').slice(0, 1).map((j) => `the last message to them was ${j.status}${j.last_error ? ` (${clip(j.last_error, 80)})` : ''}`),

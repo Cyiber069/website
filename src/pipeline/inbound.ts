@@ -16,7 +16,7 @@ import { promisesLiveCode } from '../discounts/rules';
 import { alertOwner } from './alerts';
 import { closesChat, noReplyNeeded, signOffReply } from './noreply';
 export { noReplyNeeded };
-import { cancelAgentJobs, cancelForOptOut, emptyTarget, enqueue, leaseById, reofferOwn } from './outbox';
+import { cancelAgentJobs, cancelForOptOut, clearUrgentAnswered, emptyTarget, enqueue, leaseById, reofferOwn } from './outbox';
 import { isLegacyExtension } from '../lib/version';
 import { recordSalesRead } from '../sales/leads'; // SALES: lead stage tracking
 import { applyMeta, describeForBrain, parseMeta, type BrainMedia, type MediaExtra } from '../vision';
@@ -410,13 +410,7 @@ export async function storeInbound(env: Env, p: InboundPayload, settings: Settin
   }
   // The owner answered this customer by hand (in the app, without the dashboard): the Urgent items asked
   // before that answer are done, so nobody answers the same thing twice. Their drafts go too.
-  if (ownerWroteAt) {
-    const cleared = await run(db, `UPDATE urgent SET status = 'dismissed', answered_at = ?, owner_answer = COALESCE(owner_answer, 'You answered this in the chat yourself') WHERE conversation_id = ? AND status = 'open' AND created_at <= ?`, now, conv.id, ownerWroteAt);
-    if (cleared) {
-      await cancelAgentJobs(db, conv.id, 'you answered in the chat yourself');
-      await logEvent(db, { type: 'urgent_cleared', channel: p.channel, conversation_id: conv.id, message: `You answered ${contact.display_name || 'a customer'} yourself, so ${cleared === 1 ? 'their Urgent item was' : `their ${cleared} Urgent items were`} cleared.` });
-    }
-  }
+  if (ownerWroteAt) await clearUrgentAnswered(db, conv.id, ownerWroteAt, p.channel, contact.display_name);
   if (takeover) {
     // The customer wrote again after the owner's own reply (owner, 2026-12-19: "it skips some people"): the chat is
     // the owner's for up to 10 minutes, then the agent answers that message if nobody has. 10, not the full timer,
@@ -1031,7 +1025,7 @@ export async function handleInbound(
   if (payload.thread.is_group) return none(null, 'group_chat');
   if (payload.channel === 'gmail' && payload.thread.contact.email === SHOPIFY_MAILER) {
     // Shopify's own emails (contact form notices, payout notices) are never a chat and never answered.
-    // The numbers from the website popup are kept for the 8pm WhatsApp run (src/sales/popup.ts).
+    // The numbers from the website popup are kept for the owner, who messages them by hand (src/sales/popup.ts).
     await savePopupLeads(env.DB, payload.messages.filter((m) => m.direction === 'in'), Date.now());
     return none(null, 'not_a_customer');
   }
@@ -1108,11 +1102,6 @@ export async function sweepConversations(env: Env, limit = 2): Promise<number> {
   // Give up on very old ones so they do not sit in the queue forever.
   await run(env.DB, 'UPDATE conversations SET needs_reply_since = NULL WHERE needs_reply_since IS NOT NULL AND needs_reply_since <= ?', now - 6 * HOUR);
   return due.length;
-}
-
-/** Stable id for a message when the platform gives none. Exposed for the extension contract tests. */
-export async function contentId(direction: string, body: string, occurrence: number): Promise<string> {
-  return `x:${direction}:${(await sha256Hex(normBody(body))).slice(0, 16)}:${occurrence}`;
 }
 
 /** True when the email address matches an address or domain on the owner's never-answer list. */

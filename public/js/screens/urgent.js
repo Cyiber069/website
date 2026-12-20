@@ -16,6 +16,9 @@ const photoRow = (u) => { const p = photosOf(u); return p.length ? html`<div cla
 const voicesOf = (u) => (u.recent || []).filter((m) => m.direction === 'in' && m.voice && m.voice.transcript).slice(-3);
 const voiceRow = (u) => voicesOf(u).map((m) => voiceNote(m.voice));
 
+// The agent's own line after the customer's question (a holding line, or the part it knew): shown so a card is not mistaken for a chat the agent already dealt with.
+const told = (u) => { const m = u.recent?.[u.recent.length - 1]; return m && m.direction === 'out' && m.author !== 'owner' && m.body ? (m.body.length > 200 ? `${m.body.slice(0, 200)}…` : m.body) : ''; };
+
 function urgentCard(u) {
   if (u._sent) {
     return html`<article class="ucard is-sent" aria-label="Reply queued for ${u.customer}">
@@ -36,6 +39,7 @@ function urgentCard(u) {
     <p class="ucard__q" id="q-${id}">${u.question || quote(u.customer_message)}</p>
     <p class="ucard__why"><b>Why:</b> ${WHY[u.reason] || u.reason || WHY.unknown}</p>
     ${showQuestion ? html`<p class="ucard__why"><b>Their last message:</b> ${quote(latest(u.customer_message))}</p>` : ''}
+    ${told(u) ? html`<p class="ucard__why"><b>The agent only told them this so far:</b> ${quote(told(u))} They still need your answer.</p>` : ''}
     ${photoRow(u)}${voiceRow(u)}
     ${u.recent?.length ? html`<details class="ucard__ctx"><summary>Recent chat (${u.recent.length})</summary><div class="thread thread--mini">${bubbles(u.recent)}</div></details>` : ''}
     ${u.category === 'discount_code' ? codeBlock(u) : ''}

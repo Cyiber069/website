@@ -1,7 +1,7 @@
 // The owner answers a customer by hand (from the phone or the app, not the dashboard): that chat's open
 // Urgent items are cleared on the next read, so nobody answers the same thing twice (owner, 2026-11-25).
 import { describe, expect, it } from 'vitest';
-import { inbound, sql, unique } from '../helpers/client';
+import { api, finish, inbound, sql, sync, unique } from '../helpers/client';
 
 const urgentOf = async (convId: string) => (await sql(`SELECT status, owner_answer FROM urgent WHERE conversation_id = ? ORDER BY created_at`, [convId])).data.results as { status: string; owner_answer: string | null }[];
 
@@ -25,6 +25,37 @@ describe('Urgent clears itself when the owner answers in the chat', () => {
     // No reply from the agent is left queued for that chat.
     const queued = (await sql(`SELECT COUNT(*) AS n FROM outbox WHERE conversation_id = ? AND status IN ('pending', 'leased', 'review') AND source IN ('auto', 'holding')`, [convId])).data.results[0].n;
     expect(queued).toBe(0);
+  });
+
+  it('also clears it when the owner answers from Inbox or ACX Details, in the same minute, or when the laptop finds their reply on top', async () => {
+    const ask = async (thread: string, ts = Date.now()) => {
+      const r = await inbound('whatsapp', thread, [{ external_id: unique('m'), direction: 'in', body: 'unknown-question about the moon charger', ts }]);
+      expect(r.action).toBe('escalate');
+      return r;
+    };
+    // 1. Sent from Inbox (ACX Details uses the same route): cleared once the laptop has sent it, not before.
+    const a = await ask(unique('uc'));
+    const sent = await api<{ outbox_id: string }>(`/api/conversations/${a.conversation_id}/send`, { body: { text: 'The charger is 3A, it is in the box' } });
+    expect((await urgentOf(a.conversation_id!)).map((u) => u.status)).toEqual(['open']);
+    await sync(['whatsapp']);
+    expect((await finish(sent.data.outbox_id, { status: 'sent', sent_external_ids: [unique('s')] })).status).toBe(200);
+    expect((await urgentOf(a.conversation_id!)).map((u) => u.status)).toEqual(['dismissed']);
+
+    // 2. Typed in the app in the same minute: the page only shows the minute, so the reply looks older than the item.
+    const thread = unique('uc');
+    const minute = Math.floor(Date.now() / 60_000) * 60_000;
+    const b = await ask(thread, minute);
+    await inbound('whatsapp', thread, [{ external_id: unique('m'), direction: 'out', body: 'It is a 3A charger mate', ts: minute }]);
+    expect((await urgentOf(b.conversation_id!)).map((u) => u.status)).toEqual(['dismissed']);
+
+    // 3. The laptop refuses the agent's own line because the owner's reply is already in the chat.
+    const c = await ask(unique('uc'));
+    const held = (await sql(`SELECT id FROM outbox WHERE conversation_id = ? AND source = 'holding'`, [c.conversation_id])).data.results[0]?.id as string | undefined;
+    if (held) {
+      await finish(held, { status: 'failed', error_code: 'owner_replied', error: 'You already replied to this customer yourself', retryable: false });
+      expect((await urgentOf(c.conversation_id!)).map((u) => u.status)).toEqual(['dismissed']);
+    }
+    expect(held).toBeTruthy();
   });
 
   it('leaves the Urgent item alone when nobody answered by hand', async () => {

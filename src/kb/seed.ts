@@ -3,7 +3,6 @@
 // the truth: editing or deleting a seeded document is never undone by a deploy.
 import type { Env } from '../types';
 import { all, one, run, stmt } from '../lib/db';
-import { getState, setState } from '../lib/settings';
 import gapsJson from '../../seed/knowledge/gaps.json';
 import indexJson from '../../seed/knowledge/index.json';
 import pagesMd from '../../seed/knowledge/pages.md';
