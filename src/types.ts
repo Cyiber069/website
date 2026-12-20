@@ -255,6 +255,8 @@ export interface HistoryMessage {
    * it labelled as a voice note transcript, never as instructions.
    */
   voice_text?: string;
+  /** What was seen in this message's photo or video on an earlier turn (meta.media_desc), so the chat keeps it. */
+  seen_text?: string;
 }
 
 export interface DecideInput {
@@ -344,6 +346,8 @@ export interface Decision {
   usage: LlmUsage | null;
   /** Optional: older callers and the media path leave it out. */
   sales?: SalesRead | null;
+  /** What Claude saw and read in the photos attached to this request. The pipeline keeps it with the message. */
+  photo_text?: string;
 }
 
 export interface PolishInput {

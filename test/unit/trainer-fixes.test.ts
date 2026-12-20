@@ -110,6 +110,18 @@ describe('figures read off a photo', () => {
   });
   it('the photo text survives validation and is cut to size', () => {
     const d = validateDecision({ action: 'reply', parts: ['ok'], confidence: 1, photo_text: label.repeat(20) }, [], '');
-    expect(d.photo_text).toHaveLength(600);
+    expect(d.photo_text).toHaveLength(900);
+  });
+});
+
+// A real email on 2026-12-20 began "The photos." after the stock opener was cut out of "Thanks for your message and the photos."
+describe('a thank you that names something is not cut in half', () => {
+  const tone = analyzeTone([inMsg('Hello, please see the photos attached.')]).profile;
+  const clean = (text: string) => sanitizeParts([text], { tone, channel: 'gmail' }).parts.join(' ');
+  it('keeps "and the photos"', () => {
+    expect(clean("Thanks for your message and the photos. I'm sorry the kit isn't working yet")).toMatch(/^Thanks for your message and the photos/);
+  });
+  it('still drops the bare stock opener', () => {
+    expect(clean("Thanks for your message and I'm sorry the kit isn't working yet")).not.toMatch(/Thanks for your message/);
   });
 });

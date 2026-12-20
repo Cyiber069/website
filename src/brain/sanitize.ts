@@ -129,7 +129,8 @@ const STOCK_SENT_CHAT = [/^(?:kind |best |warm |many )?(?:regards|wishes)(?:,?\s
 const STOCK_LEAD = [
   /^(?:that(?:'s| is) )?(?:a )?(?:really |very )?(?:great|good|excellent|fantastic) question[!,.:]?\s+/i,
   /^(?:certainly|absolutely|of course|sure thing)[!,.]\s+/i,
-  new RegExp(`^${THANKS_FOR}[!,.]?\\s+(?:and\\s+)?`, 'i'),
+  // Not when the thanks goes on to name something: "Thanks for your message and the photos." was cut down to "The photos."
+  new RegExp(`^${THANKS_FOR}(?!\\s+and\\s+(?:for\\s+)?(?:the|your|those|these|all|sending)\\b)[!,.]?\\s+(?:and\\s+)?`, 'i'),
   /^i(?:'d| would) be (?:more than )?(?:happy|glad|delighted) to (?:help|assist)(?: you)?(?: with (?:that|this))?[!,.]\s+/i,
   /^i (?:completely |totally |fully )?understand(?: (?:your|the) (?:frustration|concerns?|confusion))?(?:,\s*(?:and\s+|but\s+)?|\s+and\s+|\s+but\s+)/i,
   /^dear (?:valued )?customer,?\s*/i,

@@ -44,7 +44,7 @@ export function mockDecide(input: DecideInput, tone: ToneProfile, opts: { seesIm
       };
     }
     const described = media.filter((p) => p.description).length;
-    return { ...base, parts: [`M${saw.slice(1)}${described ? `, ${described} described` : ''}`], note: saw };
+    return { ...base, parts: [`M${saw.slice(1)}${described ? `, ${described} described` : ''}`], note: saw, photo_text: `${saw}: label 36V 8.7Ah` };
   }
   // The owner explained the situation on an Urgent card (src/brain/note.ts). Every later reply in the chat follows it too.
   const guided = input.context_notes.some((n) => n.startsWith('Owner guidance'));
@@ -102,6 +102,7 @@ export function mockDecide(input: DecideInput, tone: ToneProfile, opts: { seesIm
     return { ...base, parts: [`Mock heard ${heard.length} voice note${heard.length === 1 ? '' : 's'}: ${heard.join(' + ').slice(0, 120) || 'none'}`] };
   }
   // What the brain is told about an open Urgent question: is the quoted customer content labelled as such?
+  if (text.includes('show-seen')) return { ...base, parts: [`Mock remembers: ${input.history.map((m) => m.seen_text).filter(Boolean).join(' | ') || 'nothing'}`] };
   if (text.includes('show-earlier-thread')) {
     const note = input.context_notes.find((n) => n.startsWith('This customer emailed before')) ?? '';
     return { ...base, parts: [`Mock earlier thread: ${note.split('\n').slice(1).join(' | ') || 'none'}`] };

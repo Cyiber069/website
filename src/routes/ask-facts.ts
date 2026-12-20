@@ -55,6 +55,7 @@ export async function shopNow(env: Env, now: number): Promise<string> {
     `Claude API key: ${hints.anthropic_api_key || env.ANTHROPIC_API_KEY ? 'saved' : 'NOT saved, the agent cannot answer with Claude'}.${ai.length
       ? ` AI calls in the last 24 hours:\n${ai.map((a) => `  - ${a.model}: ${a.n} calls, ${a.bad} failed, last one ${ago(now - a.last)} ago. Tokens: ${k(a.inp)} new input, ${k(a.cw)} written to cache, ${k(a.cr)} read from cache, ${k(a.out)} output`).join('\n')}`
       : ' No AI call in the last 24 hours.'}`,
+    `Photos and videos from customers: Claude looks at photos itself. Google reader: ${hints.gemini_api_key ? (settings.vision.enabled ? 'key saved and on, so whole videos are watched with their sound' : 'key saved but switched OFF on Connections') : 'no key saved, so of a video the agent only sees one still picture and hears nothing. A free Google AI Studio key on Connections fixes that'}.`,
     `Shopify: ${shopify ? `connected${shopifyOk ? `, last answered ${ago(now - shopifyOk)} ago` : ''}` : 'NOT connected, so no order lookups, thank you or shipped messages'}.`,
     `Order thank you messages in the last 7 days: ${thanks.length ? thanks.map((t) => `${t.ref_id.slice(7)} ${t.status} on ${CHANNEL[t.channel] ?? t.channel} (${ago(now - t.created_at)} ago)`).join(', ') : 'none queued'}.`,
     `Laptops: ${laptops.length ? laptops.map((l) => { const on = l.last_seen_at && now - l.last_seen_at < 3 * MIN; const ch = parseJson<{ channels?: Record<string, { state?: string }> }>(l.status, {}).channels ?? {};

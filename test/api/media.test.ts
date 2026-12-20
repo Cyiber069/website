@@ -21,7 +21,7 @@ describe('a photo from a customer', () => {
     expect(rows[0]).toMatchObject({ kind: 'image', mime: 'image/jpeg', bytes: jpegBytes.length, chars: JPEG_B64.length });
     const msg = (await sql('SELECT id, kind, body, meta FROM messages WHERE conversation_id = ?', [r.conversation_id])).data.results[0];
     expect(rows[0].message_id).toBe(msg.id);
-    expect(JSON.parse(msg.meta)).toEqual({ media: rows[0].id, media_kind: 'image' });
+    expect(JSON.parse(msg.meta)).toEqual({ media: rows[0].id, media_kind: 'image', media_desc: 'mock saw 1 photo: label 36V 8.7Ah' });
     expect((await api('/api/urgent')).data.urgent.some((u: any) => u.conversation_id === r.conversation_id)).toBe(false);
 
     // The same thread reported again: nothing is stored twice.
@@ -150,5 +150,21 @@ describe('cleanup', () => {
     // A message older than 14 days no longer points at its deleted picture.
     await sql('UPDATE messages SET created_at = ? WHERE conversation_id = ?', [now - 15 * DAY, r.conversation_id]);
     expect((await api(`/api/conversations/${r.conversation_id}`)).data.messages[0].media).toBeNull();
+  });
+});
+
+// Owner, 2026-12-20: "improve its ability to analyse photos". The agent used to forget a photo after one reply.
+describe('what the agent saw in a photo stays with the chat', () => {
+  it('is saved with the message and shown to the brain on the next turn, when the picture is no longer attached', async () => {
+    const t = wa();
+    const first = await inbound('whatsapp', t, [photoMsg('s1', 'here is the battery label')]);
+    expect(first.jobs[0]!.parts).toEqual(['Mock saw 1 photo']);
+    const meta = (await sql(`SELECT meta FROM messages WHERE conversation_id = ? AND direction = 'in'`, [first.conversation_id])).data.results[0].meta as string;
+    expect(JSON.parse(meta).media_desc).toBe('mock saw 1 photo: label 36V 8.7Ah');
+    await sql(`UPDATE outbox SET status = 'sent' WHERE conversation_id = ?`, [first.conversation_id]);
+    await sql(`INSERT INTO messages (id, conversation_id, direction, author, body, kind, status, ts, created_at) VALUES (?, ?, 'out', 'agent', 'Mock saw 1 photo', 'text', 'sent', ?, ?)`,
+      [unique('m'), first.conversation_id, Date.now(), Date.now()]);
+    const second = await inbound('whatsapp', t, [photoMsg('s1', 'here is the battery label'), { external_id: 's2', direction: 'in' as const, body: 'show-seen so will it work' }]);
+    expect(second.jobs[0]!.parts.join(' ')).toContain('Mock remembers: mock saw 1 photo: label 36V 8.7Ah');
   });
 });

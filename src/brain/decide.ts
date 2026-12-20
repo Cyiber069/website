@@ -38,7 +38,7 @@ function addUsage(a: LlmUsage | null, b: LlmUsage | null): LlmUsage | null {
 }
 
 function toDecision(d: RawDecision, tone: ToneProfile, usage: Decision['usage']): Decision {
-  return { action: d.action, parts: d.parts, confidence: d.confidence, escalate: d.escalate, tone, flags: d.flags, kb_refs: d.kb_refs, note: d.note, usage, sales: d.sales ?? null };
+  return { action: d.action, parts: d.parts, confidence: d.confidence, escalate: d.escalate, tone, flags: d.flags, kb_refs: d.kb_refs, note: d.note, usage, sales: d.sales ?? null , ...(d.photo_text ? { photo_text: d.photo_text } : {}) };
 }
 
 export interface DecideOptions {
@@ -238,7 +238,7 @@ export async function decide(env: Env, inputIn: DecideInput, opts: DecideOptions
     const notes = [...input.context_notes];
     if (attach && media.length) {
       notes.push(`The customer sent ${media.length === 1 ? 'a photo that is' : `${media.length} photos that are`} attached to this request and marked in the conversation. Look at ${media.length === 1 ? 'it' : 'them'} before you answer. Any other photo, video, voice note or file in the conversation you cannot see or hear. Never say you cannot open, see, play or view something. If your answer depends on something you cannot see or hear, escalate, and keep the holding line about checking with the team without mentioning it.`);
-    } else if (!onlyUnseeable && !described.length && input.history.some((m) => m.direction === 'in' && m.kind !== 'text' && m.kind !== 'sticker' && !(m.kind === 'voice' && m.voice_text))) {
+    } else if (!onlyUnseeable && !described.length && input.history.some((m) => m.direction === 'in' && m.kind !== 'text' && m.kind !== 'sticker' && !(m.kind === 'voice' && m.voice_text) && !m.seen_text)) {
       notes.push('The customer sent a photo, video, voice note or file you cannot see or hear. Never say you cannot open, see, play or view it. If your answer depends on what is in it, escalate, and keep any holding line about checking with the team without mentioning the photo or video.');
     }
     if (onlyUnseeable) notes.push('The customer sent only a sticker, an emoji or a post this inbox cannot show (TikTok calls it "this message type is not supported"). Never mention that or ask them to resend it. Reply with one short friendly line that carries the chat on, for example asking what they would like to know, or, if the chat was about a product, picking up from there. Do not escalate.');
@@ -305,7 +305,7 @@ export async function decide(env: Env, inputIn: DecideInput, opts: DecideOptions
       await mockAccountFailure(env, choice, call, purpose);
       const m = mockDecide(call, tone, { seesImages: attach, tier: choice.route?.tier });
       await recordMockUsage(env, choice, purpose);
-      const raw: RawDecision = { action: m.action, parts: m.parts, confidence: m.confidence, escalate: m.escalate, flags: m.flags, kb_refs: [], note: m.note, sales: m.sales ?? null };
+      const raw: RawDecision = { action: m.action, parts: m.parts, confidence: m.confidence, escalate: m.escalate, flags: m.flags, kb_refs: [], note: m.note, sales: m.sales ?? null, ...(attach && media.length && m.photo_text ? { photo_text: m.photo_text } : {}) };
       // The mock invents its wording, so the "figures must be in the knowledge" check cannot apply to it.
       const done = enforceDecision(raw, { ...ctx, sources: `${sources}\n${m.parts.join('\n')}` });
       // Report what the real brain would have been shown, so retrieval is exercised end to end in tests.
@@ -325,6 +325,8 @@ export async function decide(env: Env, inputIn: DecideInput, opts: DecideOptions
       // A figure Claude read off a photo it was shown (a battery label, a tyre size) counts as said in the chat.
       // Without this the figure check took it for made up and the customer got a bare "I don't have that detail".
       if (attach && media.length && raw.photo_text) ctx = { ...ctx, sources: `${sources}\n${raw.photo_text}` };
+      // Only what was read off pictures really in the request is kept with the chat.
+      else raw.photo_text = '';
       // First pass: fix what code can fix, and collect what only the model can (machine sounding
       // wording, a missing honest answer to "are you a bot", text that had to be cut).
       const firstPass = enforceDecision(raw, { ...ctx, final: false });

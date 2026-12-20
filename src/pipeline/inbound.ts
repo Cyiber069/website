@@ -508,9 +508,12 @@ interface Line { msg: MessageRow | null; job: ChatJob | null; history: HistoryMe
  */
 export function heardMessage(m: MessageRow): HistoryMessage {
   const h: HistoryMessage = { direction: m.direction, author: m.author, body: m.body, kind: m.kind, ts: m.ts };
-  if (m.direction !== 'in' || !m.meta || !m.meta.includes('voice_text')) return h;
-  const heard = parseJson<MediaRef>(m.meta, {}).voice_text;
-  const text = typeof heard === 'string' ? heard.replace(/\s+/g, ' ').trim() : '';
+  if (m.direction !== 'in' || !m.meta || !/voice_text|media_desc/.test(m.meta)) return h;
+  const ref = parseJson<MediaRef>(m.meta, {});
+  // What was seen in its photo or video on an earlier turn stays with the chat the same way (owner, 2026-12-20).
+  const seen = typeof ref.media_desc === 'string' ? ref.media_desc.replace(/\s+/g, ' ').trim() : '';
+  if (seen) h.seen_text = seen;
+  const text = typeof ref.voice_text === 'string' ? ref.voice_text.replace(/\s+/g, ' ').trim() : '';
   if (!text) return h;
   return m.kind === 'voice' ? { ...h, body: text, voice_text: text } : { ...h, voice_text: text };
 }
@@ -772,6 +775,12 @@ export async function processConversation(env: Env, convId: string, device: Devi
         voice: loaded.voice.filter((v) => v.transcript).map((v) => ({ index: v.index, transcript: v.transcript!, seconds: v.meta.seconds ?? null })),
         sales_stage: conv!.sales_stage ?? null,
       }, { deadlineAt });
+      // What Claude saw in the photos itself is kept with the newest of them, so the next replies still know it.
+      const shown = media.filter((p) => !p.description).pop();
+      if (decision.photo_text && shown) {
+        await run(db, `UPDATE messages SET meta = json_set(CASE WHEN json_valid(meta) THEN meta ELSE '{}' END, '$.media_desc', ?) WHERE id = ? AND json_extract(meta, '$.media_desc') IS NULL`,
+          clip(decision.photo_text, 600), shown.message_id).catch((err) => console.error('photo note not saved', err));
+      }
     } catch (err) {
       // A refund demand or a chargeback must reach the owner even with the AI down (no credit, a refused key, a timeout).
       // It needs no model: the card is opened from the customer's own words. Anything else waits for the model.
