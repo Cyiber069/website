@@ -11,7 +11,12 @@ const MAX_PICS = 6;
 const HOUR = 3600_000;
 const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const dayName = (day) => new Date(`${day}T12:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
-const TRY = ['What do I say to this customer? (add a screenshot)', 'Will a 2000W fit a Trek Marlin 7?', 'Make the code JAKE20 for £20 off', 'Email customer 21023 and tell them their kit ships on Monday'];
+const TRY = ['What do I say to this customer? (add a screenshot)', 'What did Jake ask and what should I tell him?', 'Will a 2000W fit a Trek Marlin 7?', 'Make the code JAKE20 for £20 off', 'Email customer 21023 and tell them their kit ships on Monday'];
+// One tap questions, answered from the live dashboard numbers.
+const QUICK = ['What needs me right now?', 'How is today going?', 'Any new orders?', 'Is everything working?'];
+const CHANNEL = { whatsapp: 'WhatsApp', gmail: 'email', email: 'email', tiktok: 'TikTok' };
+/** What the agent looked at for an answer, in one short line. */
+const looked = (u) => (u ? [u.order ? `order ${u.order}` : '', ...(u.chats || []).map((c) => `the chat with ${c.name} (${CHANNEL[c.channel] || c.channel})`), u.orders ? `the latest ${u.orders} orders` : '', u.shop ? 'the shop right now' : ''].filter(Boolean).join(', ') : '');
 
 /** A picture or one video frame, shrunk to a JPEG the server takes. */
 function toJpeg(source, w, h, max = 1280) {
@@ -46,7 +51,7 @@ async function fromVideo(file, room) {
 }
 
 export default {
-  title: 'Ask the agent',
+  title: 'ACX Details',
   mount(view) {
     const chat = [];   // today: { from: 'owner' | 'agent', text, at, pics?, customer_reply?, send?, error? } or { mark: true } for a new topic
     const day = localDay();
@@ -60,10 +65,11 @@ export default {
     const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
 
     setHTML(view, html`<section class="card play" aria-labelledby="ask-h">
-      <div class="card__head"><div><h2 class="eyebrow" id="ask-h">Ask the agent</h2><p class="meta">Your own chat with the agent. Add a screenshot and ask what to reply, tell it to make a discount code, or tell it to message a customer by their order number. Nothing reaches a customer until you press Send. Today's chat is kept and the agent only reads your last few messages, so a long day costs no more.</p></div>
+      <div class="card__head"><div><h2 class="eyebrow" id="ask-h">ACX Details</h2><p class="meta">Your own chat with the agent. It sees the shop right now, your customer chats and your latest orders. Nothing reaches a customer until you press Send. Today's chat is kept.</p></div>
         <div class="wrap"><label class="sr-only" for="ask-days">Which day to show</label><select class="input" id="ask-days" style="width:auto" hidden></select>
         <button type="button" class="btn btn--ghost btn--sm" data-action="reset" title="Keeps the chat on screen. The agent stops reading what is above.">New topic</button></div></div>
       <div class="thread play__thread" id="ask-thread" role="log" aria-live="polite" aria-label="Chat with the agent"></div>
+      <div class="wrap" id="ask-quick">${QUICK.map((t) => html`<button type="button" class="chip" data-ask="${t}">${t}</button>`)}</div>
       <div class="wrap" id="ask-pics"></div>
       <form class="composer" id="ask-form" novalidate>
         <input type="file" id="ask-file" accept="image/*,video/*" multiple hidden>
@@ -85,8 +91,9 @@ export default {
       sel.hidden = !other.length;
       setHTML(sel, html`<option value="${day}">Today</option>${other.map((x) => html`<option value="${x}" ${old?.day === x ? raw('selected') : ''}>${dayName(x)}</option>`)}`);
       $('#ask-form', view).hidden = Boolean(old);
+      $('#ask-quick', view).hidden = Boolean(old);
       if (!list.length && !thinking) {
-        setHTML(threadEl, html`<div class="play__empty"><p class="voice muted">Ask it anything about the shop, or drop in a screenshot of a customer chat and ask what to reply.</p>
+        setHTML(threadEl, html`<div class="play__empty"><p class="voice muted">Ask it anything about the shop, a customer or an order. Or drop in a screenshot of a customer chat and ask what to reply.</p>
           <div class="wrap">${TRY.map((t) => html`<button type="button" class="chip" data-try="${t}">${t}</button>`)}</div></div>`);
         return;
       }
@@ -94,7 +101,7 @@ export default {
         : m.from === 'owner'
         ? html`<div class="msg msg--customer"><span class="msg__by">You</span><div class="bubble">${m.text || 'Sent pictures'}${m.pics ? html`<br><span class="meta">${m.pics === 1 ? '1 picture' : `${m.pics} pictures`} added</span>` : ''}</div></div>`
         : m.error ? html`<div class="msg msg--note"><div class="bubble">${m.error}</div></div>`
-        : html`<div class="msg msg--agent"><span class="msg__by">Agent</span><div class="bubble" style="white-space:pre-wrap">${m.text}</div></div>
+        : html`<div class="msg msg--agent"><span class="msg__by">Agent</span><div class="bubble" style="white-space:pre-wrap">${m.text}</div>${looked(m.used) ? html`<span class="meta">Looked at: ${looked(m.used)}</span>` : ''}</div>
           ${m.send ? sendCard(m.send, i, Boolean(old)) : ''}
           ${m.customer_reply ? html`<div class="msg msg--agent"><span class="msg__by">Reply to copy</span><div class="bubble" style="white-space:pre-wrap">${m.customer_reply}</div><button type="button" class="btn btn--ghost btn--sm" data-copy="${i}">${icon('i-copy')}Copy</button></div>` : ''}`)}
         ${thinking ? html`<div class="msg msg--agent"><span class="msg__by">Agent</span><div class="bubble"><span class="typing" role="img" aria-label="Thinking"><i></i><i></i><i></i></span></div></div>` : ''}`);
@@ -103,15 +110,17 @@ export default {
 
     // A message the agent wrote for one order. The owner can change the words, then sends it or drops it.
     function sendCard(d, i, readOnly) {
-      const how = d.channel === 'whatsapp' ? 'WhatsApp' : 'Email';
-      if (d.state === 'sent') return html`<div class="msg msg--note"><div class="bubble">Sent to the laptop. ${how} to ${d.to[d.channel]} for order ${d.order} goes out in a moment and then shows in the Inbox.</div></div>`;
+      const inChat = Boolean(d.conversation);   // a reply into a customer's chat, not a message about an order
+      const how = inChat ? (CHANNEL[d.channel] || d.channel) : d.channel === 'whatsapp' ? 'WhatsApp' : 'Email';
+      const what = inChat ? `Reply to ${d.name}` : `Message for order ${d.order}`;
+      if (d.state === 'sent') return html`<div class="msg msg--note"><div class="bubble">Sent to the laptop. ${inChat ? `The reply to ${d.name} on ${how}` : `${how} to ${d.to[d.channel]} for order ${d.order}`} goes out in a moment and then shows in the Inbox.</div></div>`;
       if (d.state === 'dropped') return html`<div class="msg msg--note"><div class="bubble">Not sent.</div></div>`;
-      if (readOnly) return html`<div class="msg msg--agent"><span class="msg__by">Message for order ${d.order} · not sent</span><div class="bubble" style="white-space:pre-wrap">${d.message}</div></div>`;
-      return html`<div class="msg msg--agent"><span class="msg__by">Message for order ${d.order} · ${how} to ${d.to[d.channel]}</span>
+      if (readOnly) return html`<div class="msg msg--agent"><span class="msg__by">${what} · not sent</span><div class="bubble" style="white-space:pre-wrap">${d.message}</div></div>`;
+      return html`<div class="msg msg--agent"><span class="msg__by">${what} · ${inChat ? `in their ${how} chat` : `${how} to ${d.to[d.channel]}`}</span>
         ${d.channel === 'email' ? html`<label class="sr-only" for="ask-sub-${i}">Subject</label><input class="input" id="ask-sub-${i}" data-send-subject="${i}" value="${d.subject}" maxlength="150">` : ''}
         <label class="sr-only" for="ask-msg-${i}">Message</label><textarea class="input" id="ask-msg-${i}" data-send-text="${i}" rows="9" maxlength="3000">${d.message}</textarea>
         <div class="wrap"><button type="button" class="btn btn--primary btn--sm" data-send="${i}" ${d.state === 'sending' ? raw('disabled') : ''}>${icon('i-send')}Send to customer</button>
-        ${d.to.email && d.to.whatsapp ? html`<button type="button" class="btn btn--ghost btn--sm" data-send-swap="${i}">Use ${d.channel === 'email' ? 'WhatsApp' : 'email'}</button>` : ''}
+        ${!inChat && d.to.email && d.to.whatsapp ? html`<button type="button" class="btn btn--ghost btn--sm" data-send-swap="${i}">Use ${d.channel === 'email' ? 'WhatsApp' : 'email'}</button>` : ''}
         <button type="button" class="btn btn--ghost btn--sm" data-send-drop="${i}">Do not send</button></div></div>`;
     }
     async function sendDraft(i) {
@@ -119,9 +128,9 @@ export default {
       if (!d || d.state || !d.message.trim()) return;
       d.state = 'sending'; paint();
       try {
-        const res = await post('/api/ask/send', { order: d.order, channel: d.channel, subject: d.subject, message: d.message });
+        const res = d.conversation ? await post(`/api/conversations/${d.conversation}/send`, { text: d.message }) : await post('/api/ask/send', { order: d.order, channel: d.channel, subject: d.subject, message: d.message });
         d.state = 'sent';
-        toast(res.queued ? 'On its way to the customer.' : 'That message was already sent.');
+        toast(res.queued || res.outbox_id ? 'On its way to the customer.' : 'That message was already sent.');
       } catch (err) {
         if (err.name === 'AuthError') return;
         d.state = ''; toast(friendly(err, 'Not sent. Try again.'));
@@ -154,7 +163,7 @@ export default {
       const turns = chat.slice(chat.findLastIndex((m) => m.mark) + 1).filter((m) => !m.error);
       const mine = turns.pop();
       const away = turns.length && mine.at - (turns[turns.length - 1].at || 0) > HOUR;
-      const text = (m) => (m.from === 'agent' && m.send ? `${m.text}\n\nMessage drafted for order ${m.send.order} (${m.send.state === 'sent' ? 'sent' : 'not sent yet'}): ${m.send.message}` : m.from === 'agent' && m.customer_reply ? `${m.text}\n\nReply to copy: ${m.customer_reply}` : m.text);
+      const text = (m) => (m.from === 'agent' && m.send ? `${m.text}\n\nMessage drafted for ${m.send.conversation ? m.send.name : `order ${m.send.order}`} (${m.send.state === 'sent' ? 'sent' : 'not sent yet'}): ${m.send.message}` : m.from === 'agent' && m.customer_reply ? `${m.text}\n\nReply to copy: ${m.customer_reply}` : m.text);
       return [...turns.slice(away ? -2 : -6), mine].map((m) => ({ from: m.from, text: text(m) }));
     }
     async function send(text) {
@@ -165,7 +174,7 @@ export default {
       pics = []; thinking = true; paint();
       try {
         const res = await post('/api/ask', { messages: forAgent(), images });
-        chat.push({ from: 'agent', text: res.reply || '', customer_reply: res.customer_reply || '', send: res.send || null, at: Date.now() });
+        chat.push({ from: 'agent', text: res.reply || '', customer_reply: res.customer_reply || '', send: res.send || null, used: res.used || null, at: Date.now() });
         if (res.learned) toast('Saved to Knowledge.');
         if (res.made?.ok) toast(`Code ${res.made.code} is live in Shopify.`);
       } catch (err) {
@@ -236,6 +245,7 @@ export default {
       if (b.dataset.action === 'attach') $('#ask-file', view).click();
       else if (b.dataset.action === 'mic') toggleMic();
       else if (b.dataset.action === 'reset') { stopMic(true); pics = []; old = null; if (chat.length && !chat[chat.length - 1].mark) { chat.push({ mark: true, at: Date.now() }); save(); } paint(); input.focus(); }
+      else if (b.dataset.ask) send(b.dataset.ask);
       else if (b.dataset.try) { input.value = b.dataset.try.replace(/ \(add a screenshot\)$/, ''); input.focus(); }
       else if (b.dataset.drop) { pics.splice(Number(b.dataset.drop), 1); paint(); }
       else if (b.dataset.send) sendDraft(Number(b.dataset.send));

@@ -26,8 +26,8 @@ function story(r, b) {
     : `The agent needed you a lot: only ${r.alone_pct}% of ${r.chats} chats went through alone.`;
   const todo = [];
   const top = r.urgent_by[0];
-  if (top && top.n >= 2) todo.push(`${CATS[top.category] || top.category} sent ${top.n} chats to Urgent. Teach the agent the answer in Ask the agent and that pile shrinks.`);
-  if (r.top_questions.length) todo.push('Answer the questions listed below once in Ask the agent with "learn this".');
+  if (top && top.n >= 2) todo.push(`${CATS[top.category] || top.category} sent ${top.n} chats to Urgent. Teach the agent the answer in ACX Details and that pile shrinks.`);
+  if (r.top_questions.length) todo.push('Answer the questions listed below once in ACX Details with "learn this".');
   if (r.reminders === 0) todo.push('No checkout reminders went out. Check the Recovery screen is on and the message is approved.');
   if (r.orders === 0 && r.chats >= 10) todo.push('No orders came from chats. Read a few chats in the Inbox to see where people drop off.');
   if (b && r.avg_reply_seconds != null && b.avg_reply_seconds != null && r.avg_reply_seconds > b.avg_reply_seconds * 1.5 && r.avg_reply_seconds > 60) todo.push('Replies got slower. Check the laptops stayed on (Health screen).');

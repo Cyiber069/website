@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from 'vitest';
-import { api, sql } from '../helpers/client';
+import { api, inbound, sql, unique } from '../helpers/client';
 import { codeAskedFor } from '../../src/discounts';
 
 // Ask the agent (src/routes/ask.ts): the owner's own chat on the dashboard. Mock brain, Shopify stood in by test_fake_shopify.
@@ -12,6 +12,38 @@ const PIXEL = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfD
 afterAll(() => fakeShopify(null));
 
 describe('Ask the agent', () => {
+  it('sees the shop right now, finds a customer chat by name or number and drafts a reply the owner sends into that chat', async () => {
+    const name = `Zebedee ${unique('q')}`;
+    const t = `${unique('4479')}@c.us`;
+    const first = await inbound('whatsapp', t, [{ external_id: unique('m'), direction: 'in', body: 'will the 2000w fit a carrera vengeance' }], { title: name, contact: { name, phone: '+447911123456' } });
+    const conv = first.conversation_id!;
+    // A plain question: the live numbers are read, no chat is attached.
+    const plain = await ask('What needs me right now?');
+    expect(plain.status).toBe(200);
+    expect(plain.data.used).toMatchObject({ shop: true, chats: [], orders: 0 });
+    expect(plain.data.send).toBeNull();
+    // By first name, by full name and by phone number: the same chat. Nothing is queued by asking.
+    const queued = async () => (await sql(`SELECT parts FROM outbox WHERE conversation_id = ? AND source = 'manual'`, [conv])).data.results;
+    for (const q of [`what did zebedee ask`, `tell ${name} yes it fits`, 'tell +44 7911 123456 yes it fits']) {
+      const r = await ask(q);
+      expect(r.data.used.chats, q).toEqual([{ name, channel: 'whatsapp' }]);
+      if (q.startsWith('tell')) expect(r.data.send).toMatchObject({ conversation: conv, channel: 'whatsapp', name });
+    }
+    expect(await queued()).toHaveLength(0);
+    // The owner presses Send: it goes into that chat through the Inbox send route.
+    const draft = (await ask(`tell ${name} yes it fits`)).data.send;
+    expect((await api(`/api/conversations/${draft.conversation}/send`, { body: { text: draft.message } })).status).toBe(200);
+    expect((await queued()).map((r: { parts: string }) => JSON.parse(r.parts)[0])).toEqual([draft.message]);
+    // A follow up with no name keeps the same chat. A name nobody has finds nothing.
+    const follow = await api('/api/ask', { body: { messages: [{ from: 'owner', text: `what did ${name} ask` }, { from: 'agent', text: 'About the fit.' }, { from: 'owner', text: 'reply and say it ships monday' }] } });
+    expect(follow.data.send).toMatchObject({ conversation: conv });
+    expect((await ask('what did Qwertyuiop ask')).data.used.chats).toEqual([]);
+    // Do not contact: the chat is still read, but there is no Send button.
+    await sql('UPDATE contacts SET opted_out = 1 WHERE id = (SELECT contact_id FROM conversations WHERE id = ?)', [conv]);
+    const blocked = await ask(`tell ${name} we have a sale on`);
+    expect(blocked.data.send).toBeNull();
+    expect(blocked.data.reply).toMatch(/Do not contact/);
+  });
   it('answers a question and takes pictures', async () => {
     const res = await ask('what do I say to this customer', [{ media_type: 'image/png', data: PIXEL }]);
     expect(res.status).toBe(200);

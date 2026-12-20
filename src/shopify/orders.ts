@@ -137,3 +137,23 @@ export async function findOrder(env: Env, number: string): Promise<OwnerOrder | 
     facts: `Order ${o.name}, placed ${o.createdAt.slice(0, 10)}${iso ? `, shipping to ${iso}` : ''}. Items: ${items || 'not shown'}. Status: ${status}.`,
   };
 }
+
+const RECENT = `query($n: Int!) { orders(first: $n, sortKey: CREATED_AT, reverse: true) { nodes {
+  name createdAt cancelledAt displayFinancialStatus displayFulfillmentStatus
+  totalPriceSet { shopMoney { amount currencyCode } }
+  shippingAddress { countryCodeV2 firstName }
+  lineItems(first: 3) { nodes { title variantTitle } }
+} } }`;
+interface RecentNode { name: string; createdAt: string; cancelledAt: string | null; displayFinancialStatus: string | null; displayFulfillmentStatus: string | null;
+  totalPriceSet?: { shopMoney?: { amount: string; currencyCode: string } | null } | null; shippingAddress?: { countryCodeV2: string | null; firstName: string | null } | null; lineItems: { nodes: { title: string; variantTitle: string | null }[] } }
+
+/** The newest orders as one plain line each, newest first, for Ask the agent. Throws when Shopify cannot be read. Read only. */
+export async function recentOrders(env: Env, n = 10): Promise<string[]> {
+  const res = await adminGraphQL<{ orders: { nodes: RecentNode[] } }>(env, RECENT, { n });
+  return (res.orders?.nodes ?? []).map((o) => {
+    const money = o.totalPriceSet?.shopMoney;
+    const items = o.lineItems.nodes.map((l) => `${l.title}${l.variantTitle ? ` (${l.variantTitle})` : ''}`).join(', ');
+    const state = o.cancelledAt ? 'cancelled' : `${(o.displayFinancialStatus ?? 'unknown').toLowerCase().replace(/_/g, ' ')}, ${(o.displayFulfillmentStatus ?? 'unknown').toLowerCase().replace(/_/g, ' ')}`;
+    return `${o.name}, ${o.createdAt.slice(0, 16).replace('T', ' ')} UTC, ${money ? `${money.amount} ${money.currencyCode}` : 'total not shown'}, ${o.shippingAddress?.firstName ?? 'no name'}${o.shippingAddress?.countryCodeV2 ? ` (${o.shippingAddress.countryCodeV2})` : ''}, ${items || 'items not shown'}, ${state}`;
+  });
+}

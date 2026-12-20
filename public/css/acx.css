@@ -354,7 +354,7 @@ button { touch-action: manipulation; }
   .main__inner { gap: var(--sp-4); }
   .tabs {
     position: fixed; inset: auto 0 0 0; z-index: 30;
-    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+    display: grid; grid-template-columns: repeat(6, minmax(max-content, 1fr));   /* six tabs: a long label keeps its own width */
     height: calc(var(--tabbar-h) + var(--safe-b));
     padding: 0 max(4px, var(--safe-r)) var(--safe-b) max(4px, var(--safe-l));
     /* must be the page colour: iOS paints the home indicator strip from html/body */
@@ -367,9 +367,9 @@ button { touch-action: manipulation; }
   .tab {
     position: relative;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-    min-width: 0; min-height: 48px;
+    min-width: 0; min-height: 48px; padding: 0 4px;
     color: var(--text-3); text-decoration: none;
-    font: 500 var(--fs-11)/1 var(--font-ui);
+    font: 500 var(--fs-11)/1 var(--font-ui); white-space: nowrap;
   }
   .tab__icon { width: 22px; height: 22px; }
   .tab[aria-current="page"] { color: var(--text-1); }
@@ -378,7 +378,7 @@ button { touch-action: manipulation; }
     background: var(--grad-x); border-radius: 0 0 2px 2px;
   }
   .tab:active .tab__icon { transform: scale(0.92); }
-  .tab--urgent .tab__icon {                 /* the centre tab is the loudest thing in the bar: a capsule drawn with shadows, so the label stays on the same baseline */
+  .tab--urgent .tab__icon {                 /* the Urgent tab is the loudest thing in the bar: a capsule drawn with shadows, so the label stays on the same baseline */
     --cap: var(--surface-2); --cap-line: var(--border-strong);
     box-sizing: content-box; padding: 0 12px;
     border-radius: var(--r-pill);
