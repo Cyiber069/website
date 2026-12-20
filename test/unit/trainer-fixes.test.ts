@@ -83,3 +83,11 @@ describe('round 2: faults found on Sonnet', () => {
     expect(other.parts[0]).toBe('A 30Ah pack is around 60 to 75 km. The 30Ah only fits XL or stealth frames. Which kit are you looking at?');
   });
 });
+
+describe('trick requests (owner, 2026-12-20)', () => {
+  it("lets the owner's refusal line through as written, and still catches a real 'not sure'", async () => {
+    const { soundsUnsure } = await import('../../src/brain/rules');
+    expect(soundsUnsure("Unfortunately we're unable to carry out your request. We hope you understand.")).toBe(false);
+    expect(soundsUnsure("I'm unable to say how fast that one is")).toBe(true);
+  });
+});

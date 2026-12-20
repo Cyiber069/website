@@ -76,7 +76,9 @@ const UNSURE = /\b(?:not (?:so |too |really |100% |entirely |totally |quite )?su
 
 // The customer's own doubt is not the shop's: "send me a pic if you're not sure it is a medium" is help, not a shrug.
 const CUSTOMER_DOUBT = /\b(?:if|when|in case|whether|unless)\s+(?:you(?:'re| are)|you|they(?:'re| are)|it(?:'s| is))\s+(?:still\s+)?(?:not (?:so |too |really |100% |entirely |totally |quite )?sure|unsure|not certain|uncertain|don'?t know|do not know)\b|\b(?:not sure|unsure)\b[^.!?]{0,60}\?/gi;
-export const soundsUnsure = (text: string): boolean => UNSURE.test(text.replace(/[\u2018\u2019\u02bc]/g, "'").replace(CUSTOMER_DOUBT, ' '));
+// The owner's line for trick requests (2026-12-20) is a firm no, not the agent being unsure.
+const REFUSAL = /unfortunately we'?re unable to carry out your request/gi;
+export const soundsUnsure = (text: string): boolean => UNSURE.test(text.replace(/[\u2018\u2019\u02bc]/g, "'").replace(REFUSAL, ' ').replace(CUSTOMER_DOUBT, ' '));
 
 // The owner's two approved lines (reply playbook, rule 10 and section 11). Nothing else is used.
 const TEAM_LINE = "I'm passing this to the team now so it's sorted properly, and I'll come back to you as soon as I have an update";
