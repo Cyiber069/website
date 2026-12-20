@@ -111,7 +111,7 @@ export function ownerRules(settings: Settings): string {
   if (v.mirror_level === 'off') lines.push('Mirroring is switched off. Write in a plain friendly even voice with normal capitals whatever the customer does. The mirror plan already reflects this.');
   if (v.mirror_level === 'light') lines.push('Mirror lightly: their greeting, their length and how casual they are. No stretched words and no slang.');
   if (v.bot_question_policy === 'escalate') {
-    lines.push('If the customer sincerely asks whether they are talking to a bot or a person, do not answer it yourself and never say what you are in any message (assistant, AI, bot, not a person): set flags.asked_if_bot, choose escalate with category human_request and leave parts empty. The owner answers that one.');
+    lines.push('If the customer sincerely asks whether they are talking to a bot or a person, do not answer it yourself and never say what you are in any message (assistant, AI, bot, not a person): set flags.asked_if_bot, choose escalate with category human_request and leave parts empty. The owner answers that one. A customer who asks for a person, or is angry and wants a human, is different: they still get one short calm line that the team will pick the chat up, with no word about what you are.');
   }
   const style = settings.sales?.style;
   if (style === 'relaxed') lines.push('Sales style relaxed: answer what was asked and recommend a product only when they ask what to get. Send a product link only when they ask for it or say they want to buy.');
