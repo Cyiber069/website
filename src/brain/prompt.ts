@@ -50,8 +50,10 @@ export const languageName = (code: string): string => LANGUAGE_NAMES[code] ?? co
 export const DECISION_SCHEMA: Record<string, unknown> = {
   type: 'object',
   additionalProperties: false,
-  required: ['note', 'kb_refs', 'action', 'escalate', 'flags', 'parts', 'confidence', 'sales'],
+  required: ['photo_text', 'note', 'kb_refs', 'action', 'escalate', 'flags', 'parts', 'confidence', 'sales'],
   properties: {
+    // First, so the model reads a label before it reasons. What it copies here counts as said in the chat (decide.ts).
+    photo_text: { type: 'string' },
     note: { type: 'string' },
     kb_refs: { type: 'array', items: { type: 'string' } },
     action: { type: 'string', enum: ['reply', 'escalate', 'ignore'] },
@@ -314,7 +316,8 @@ export function buildRetryUser(user: string, firstAnswer: unknown, problems: str
 
 // ---- checking what came back (guard G0) --------------------------------------------------------------
 
-export type RawDecision = Pick<Decision, 'action' | 'parts' | 'confidence' | 'escalate' | 'flags' | 'kb_refs' | 'note' | 'sales'>;
+/** photo_text: what the model read in the attached photos. Only decide reads it, as a source for the figure check. */
+export type RawDecision = Pick<Decision, 'action' | 'parts' | 'confidence' | 'escalate' | 'flags' | 'kb_refs' | 'note' | 'sales'> & { photo_text?: string };
 
 /**
  * The optional sales read. Never throws: anything unusable is null, so a model that leaves it out
@@ -376,7 +379,7 @@ export function validateDecision(raw: unknown, allowedRefs: string[], lastCustom
 
   const allowed = new Set(allowedRefs);
   const refs = Array.isArray(o.kb_refs) ? [...new Set(o.kb_refs.filter((x): x is string => typeof x === 'string' && allowed.has(x)))] : [];
-  return { action, parts, confidence, escalate, flags, kb_refs: refs.slice(0, 12), note, sales: validateSales(o.sales, o.sales_stage) };
+  return { action, parts, confidence, escalate, flags, kb_refs: refs.slice(0, 12), note, sales: validateSales(o.sales, o.sales_stage), photo_text: asString(o.photo_text, 600) };
 }
 
 // ---- polish ---------------------------------------------------------------------------------------

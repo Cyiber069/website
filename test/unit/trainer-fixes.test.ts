@@ -1,6 +1,6 @@
 // Faults the reply trainer (test/train) found in the agent's own checks, 2026-11-26.
 import { describe, expect, it } from 'vitest';
-import { renderConversation, type RawDecision } from '../../src/brain/prompt';
+import { renderConversation, validateDecision, type RawDecision } from '../../src/brain/prompt';
 import { enforceDecision } from '../../src/brain/rules';
 import { sanitizeParts } from '../../src/brain/sanitize';
 import { analyzeTone } from '../../src/brain/tone';
@@ -89,5 +89,27 @@ describe('trick requests (owner, 2026-12-20)', () => {
     const { soundsUnsure } = await import('../../src/brain/rules');
     expect(soundsUnsure("Unfortunately we're unable to carry out your request. We hope you understand.")).toBe(false);
     expect(soundsUnsure("I'm unable to say how fast that one is")).toBe(true);
+  });
+});
+
+// Owner, 2026-12-20: the agent asked for a battery label, got the photo and answered only "I don't have that exact detail".
+describe('figures read off a photo', () => {
+  const label = 'Nominal Voltage: 36V Max.Continuous Discharge Current: 8A Rated Capacity/Energy: 8.7Ah/313.2Wh';
+  const history = [inMsg('Hope these work')];
+  const reply = ['Thanks, got it. That is a 36V 8.7Ah pack with an 8A limit (313.2Wh), so the voltage suits the 500W kit'];
+  const run = (sources: string) => {
+    const d: RawDecision = { action: 'escalate', parts: reply, confidence: 0.6, escalate: { ...esc, category: 'unknown_fact' }, flags, kb_refs: [], note: '' };
+    const input: DecideInput = { channel: 'whatsapp', contact_name: null, subject: null, history, context_notes: [], now: NOW, mode: 'live' };
+    return enforceDecision(d, { settings: DEFAULT_SETTINGS, input, tone: analyzeTone(history).profile, sources });
+  };
+  it('are taken for made up without the photo text (what the customer got)', () => {
+    expect(run('The 500W kit takes 36V or 48V.').parts).toEqual(["I don't have that exact detail on here so I won't guess on it"]);
+  });
+  it('are kept once the photo text is a source', () => {
+    expect(run(`The 500W kit takes 36V or 48V.\n${label}`).parts.join(' ')).toContain('8.7Ah');
+  });
+  it('the photo text survives validation and is cut to size', () => {
+    const d = validateDecision({ action: 'reply', parts: ['ok'], confidence: 1, photo_text: label.repeat(20) }, [], '');
+    expect(d.photo_text).toHaveLength(600);
   });
 });

@@ -266,7 +266,7 @@ export async function decide(env: Env, inputIn: DecideInput, opts: DecideOptions
     if (fxNote) notes.push(fxNote);
     // The owner's own extra rules (Settings) are a source too: a figure typed there is not made up.
     const sources = [knowledge.stable, knowledge.retrieved, ownerRules(settings), call.context_notes.join('\n'), call.subject ?? '', fullConversation, seen].join('\n');
-    const ctx: EnforceContext = { settings, input: call, tone, sources, customerEmojis: analysis.emojis, fxRates: fx?.rates ?? null };
+    let ctx: EnforceContext = { settings, input: call, tone, sources, customerEmojis: analysis.emojis, fxRates: fx?.rates ?? null };
 
     const guard = (d: Decision): Decision => {
       // Owner rule: never tell a customer the agent cannot open or see what they sent. Such a reply goes to the owner.
@@ -322,6 +322,9 @@ export async function decide(env: Env, inputIn: DecideInput, opts: DecideOptions
       const res = first ? await callWithin(env, req, first) : await callJson(env, req);
       usage = res.usage;
       const raw = validateDecision(res.data, allowedRefs, lastText);
+      // A figure Claude read off a photo it was shown (a battery label, a tyre size) counts as said in the chat.
+      // Without this the figure check took it for made up and the customer got a bare "I don't have that detail".
+      if (attach && media.length && raw.photo_text) ctx = { ...ctx, sources: `${sources}\n${raw.photo_text}` };
       // First pass: fix what code can fix, and collect what only the model can (machine sounding
       // wording, a missing honest answer to "are you a bot", text that had to be cut).
       const firstPass = enforceDecision(raw, { ...ctx, final: false });

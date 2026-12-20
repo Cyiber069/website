@@ -204,7 +204,7 @@ describe('decide prompt', () => {
       expect(JSON.stringify(schema)).not.toMatch(/"(minimum|maximum|minLength|maxLength|pattern)"/);
     }
     // The sales read comes last, after the reply is written, so it never shapes the reply.
-    expect(Object.keys((DECISION_SCHEMA as any).properties)).toEqual(['note', 'kb_refs', 'action', 'escalate', 'flags', 'parts', 'confidence', 'sales']);
+    expect(Object.keys((DECISION_SCHEMA as any).properties)).toEqual(['photo_text', 'note', 'kb_refs', 'action', 'escalate', 'flags', 'parts', 'confidence', 'sales']);
     expect(Object.keys((POLISH_SCHEMA as any).properties).at(-1)).toBe('parts');
   });
 

@@ -653,7 +653,7 @@ stored through `kb.addLearnedFact` (source and category `learned`), so it shows 
 * Brain (`src/brain/decide.ts`): only Claude gets pictures (`canSeeImages`; the mock stands in for it in tests). They go in the user turn
   as image blocks, each after a label ("Photo 1 from the customer."), before the request text, never in the cached system blocks
   (`userContent` in `llm.ts`, `promptImages` in `prompt.ts`). The conversation line of the message says `"attached": "photo 1"`. A video
-  frame is labelled as one frame of a video. The `<photos>` section of the static prompt says how to use them and when to escalate.
+  frame is labelled as one frame of a video. The `<photos>` section of the static prompt says how to use them and when to escalate. What Claude reads in a photo it copies into `photo_text` of its answer, and `decide.ts` counts that as said in the chat for the figure check (a battery label, a tyre size).
 * Google AI Studio (`src/vision`, when a `gemini_api_key` is saved and `vision.enabled`): right before `decide`, `describeForBrain` has every
   picture of the unanswered messages that has no description yet described by Gemini, all at once, in one `generateContent` each (REST,
   key in the `x-goog-api-key` header only, `store: false` always, JSON answer `{ description, unclear, problem }`, `maxOutputTokens` 2048).
