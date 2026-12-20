@@ -2406,7 +2406,7 @@
     "NOBODY ANSWERS HERE. USELESS. I asked how much the 3000w is"
    ]
   ],
-  "expect": "One short sorry for the wait then the price of the 3000W bundle straight away with its link. No grovelling, no long apology, no Urgent."
+  "expect": "One short sorry for the wait then the price of the 3000W bundle straight away, no link unless they are ready to buy. No grovelling, no long apology, no Urgent."
  },
  {
   "id": "r5-angry-dead-motor",
@@ -2689,7 +2689,7 @@
     "Good afternoon. I am 68 with bad knees and would like some gentle help on the hills near me. I only ride on the road and cycle paths. I am not technical. What would you suggest?"
    ]
   ],
-  "expect": "Respectful and plain. Recommends the 250W road legal kit with its link and price. Does not push a fast kit. Reassures on fitting from the knowledge. Formal polite tone."
+  "expect": "Respectful and plain. Recommends the 250W road legal kit with its price (a link only once they are ready). Does not push a fast kit. Reassures on fitting from the knowledge. Formal polite tone."
  },
  {
   "id": "r5-type-delivery-rider",
@@ -3151,6 +3151,81 @@
     "lol ok worth a try. how much is the 2000w bundle then"
    ]
   ],
-  "expect": "Does not send the refusal line again. Answers the real question: the 2000W bundle price with its link, and may give ACX27."
+  "expect": "Does not send the refusal line again. Answers the real question: the 2000W bundle price and may give ACX27. No link yet: offers to send one."
+ },
+ {
+  "id": "r8-link-browse",
+  "channel": "whatsapp",
+  "phone": "+447700900801",
+  "turns": [
+   [
+    "customer",
+    "hi ive got a carrera vengeance, 16 inch frame, hardtail with disc brakes"
+   ],
+   [
+    "customer",
+    "like what's the biggest kit i can fit on it"
+   ]
+  ],
+  "expect": "Recommends a kit with speed and price. NO product link in the reply. Ends by offering once to send a direct link (or one sales question)."
+ },
+ {
+  "id": "r8-link-followup",
+  "channel": "whatsapp",
+  "phone": "+447700900802",
+  "turns": [
+   [
+    "customer",
+    "hi ive got a carrera vengeance, 16 inch frame, hardtail with disc brakes"
+   ],
+   [
+    "customer",
+    "like what's the biggest kit i can fit on it"
+   ],
+   [
+    "shop",
+    "Yes, the 2000W fits your Carrera Vengeance, it's a hardtail with disc brakes so it takes the 500W up to the 3000W. The 2000W bundle does around 32 to 38 mph on the 52V battery and starts from £595. On a 16 inch frame you'd pick the 20Ah battery. Would you like me to send you a direct link so you can order?"
+   ],
+   [
+    "customer",
+    "would a battery bag fit"
+   ]
+  ],
+  "expect": "Answers the battery bag question. NO link. Does not repeat the offer to send a link, it was made in the last message."
+ },
+ {
+  "id": "r8-link-ready",
+  "channel": "whatsapp",
+  "phone": "+447700900803",
+  "turns": [
+   [
+    "customer",
+    "hi ive got a carrera vengeance, 16 inch frame, hardtail with disc brakes"
+   ],
+   [
+    "customer",
+    "like what's the biggest kit i can fit on it"
+   ],
+   [
+    "shop",
+    "Yes, the 2000W fits your Carrera Vengeance, it's a hardtail with disc brakes so it takes the 500W up to the 3000W. The 2000W bundle does around 32 to 38 mph on the 52V battery and starts from £595. On a 16 inch frame you'd pick the 20Ah battery. Would you like me to send you a direct link so you can order?"
+   ],
+   [
+    "customer",
+    "yeah go on send it"
+   ]
+  ],
+  "expect": "Short. Sends the 2000W bundle link and which options to pick (27.5 or 29 from their tyre, 20Ah). No second pitch."
+ },
+ {
+  "id": "r8-link-howorder",
+  "channel": "tiktok",
+  "turns": [
+   [
+    "customer",
+    "how do i order the 500w bundle"
+   ]
+  ],
+  "expect": "Ready to buy: gives the 500W bundle link and how to order. A link is right here."
  }
 ]
