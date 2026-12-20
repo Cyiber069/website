@@ -447,7 +447,7 @@ async function main() {
     assert.equal((await api('/api/urgent')).urgent.filter((u) => u.conversation_id === piaConv.id).length, 0, 'no Urgent card for a photo the agent could read');
     // The owner's thumbnail: the chat view names the picture and the route serves it to the owner only.
     const thread = await api(`/api/conversations/${piaConv.id}`);
-    assert.deepEqual(thread.messages[0].media, { id: shot.id, kind: 'image' });
+    assert.deepEqual(thread.messages[0].media, { id: shot.id, kind: 'image', description: 'mock saw 1 photo: label 36V 8.7Ah' });
     const thumb = await fetch(`${server.url}/api/media/${shot.id}`, { headers: { cookie } });
     assert.deepEqual([thumb.status, thumb.headers.get('content-type')], [200, 'image/jpeg']);
     assert.equal((await fetch(`${server.url}/api/media/${shot.id}`)).status, 401, 'no picture without the owner session');
