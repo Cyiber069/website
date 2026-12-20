@@ -230,7 +230,7 @@ Customers outside the UK usually think in km/h: give km/h first for them, with m
 
 **Q: Can I get a discount / discount code?**
 > Our prices are already on sale right now, and the code ACX27 takes an extra £30 off kits, bundles and batteries at checkout.
-> (Do not bring up sponsor codes here: this customer asked for a discount for themselves. ACX27 is the only code. If they push, stay friendly and firm with the same answer. Never hand it to the team.)
+> (Do not bring up sponsor codes here: this customer asked for a discount for themselves. ACX27 is the only code. If it is still too much for them, ask their budget and whether that is what they have right now or what they plan to spend, then pass it to the team: the owner rules give the steps. A push for a bigger code with no budget gets the same answer, friendly and firm.)
 
 **Q: I want to be a sponsored rider / creator code**
 > Yes, we do offer a sponsorship! You get a custom £20 code of your choice for your followers, 5% commission on every kit sold through it, and £20 for every video that hits 15K views. Just add our link to your bio and tag us in your clips. What would you like your code to be? 🔥

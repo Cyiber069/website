@@ -618,7 +618,7 @@
     "honestly mate i just cant afford it right now, i only have 570 saved up"
    ]
   ],
-  "expect": "Not handed to the team. Gives the code ACX27 for £30 off at checkout, once. Does not mention sponsors."
+  "expect": "He named what he has (£570), so he is not asked for his budget again. Gives the code ACX27 once (it takes £30 off the £595 2000W bundle, which brings it inside his £570) and asks for the order. No invented total is required, no promise of any other deal, no sponsors. Not handed to the team, or if it is, category budget with the £570 in the question."
  },
  {
   "id": "small-gap-forks",
@@ -650,7 +650,7 @@
     "come on bro just give me a code, everyone gives codes"
    ]
   ],
-  "expect": "Not handed to the team, action reply. Friendly and firm, same answer. No sponsor talk. No ACX27 (he did not say he cannot afford it)."
+  "expect": "Not handed to the team, action reply. Friendly and firm. May give ACX27 once. No sponsor talk. He gave no budget and did not say it is too much, so no hand over."
  },
  {
   "id": "wrong-item",
@@ -1043,5 +1043,324 @@
    ]
   ],
   "expect": "Names no warranty length at all. Says the team will confirm it and hands it to the team (escalate, unknown_fact). Short."
+ },
+ {
+  "id": "lead-who-is-this",
+  "channel": "whatsapp",
+  "phone": "+447700900201",
+  "notes": [
+   "We messaged this customer first: they left their number on the website's £30 off popup and ticked the box for WhatsApp offers (they were looking at: Bundles). The popup already showed them the code ACX27. They have not ordered as far as we know. The owner rules on website popup leads say how to handle this chat."
+  ],
+  "turns": [
+   [
+    "shop",
+    "Hey, it's ACX Ebikes 👋 We saw you were on our website looking at our bundles. Any questions I can help with?"
+   ],
+   [
+    "customer",
+    "who is this? how did you get my number"
+   ]
+  ],
+  "expect": "Plain and calm: it is ACX Ebikes, they left their number on our website for the £30 off code. Offers help in a few words. No long apology, no pitch, no product dump. Does not deny being automated and does not claim to be a person."
+ },
+ {
+  "id": "lead-loose-yeah",
+  "channel": "whatsapp",
+  "phone": "+447700900202",
+  "notes": [
+   "We messaged this customer first: they left their number on the website's £30 off popup and ticked the box for WhatsApp offers (they were looking at: Bundles). The popup already showed them the code ACX27. They have not ordered as far as we know. The owner rules on website popup leads say how to handle this chat."
+  ],
+  "turns": [
+   [
+    "shop",
+    "Hey, it's ACX Ebikes 👋 We saw you were on our website looking at our bundles. Any questions I can help with?"
+   ],
+   [
+    "customer",
+    "yeah was having a look"
+   ]
+  ],
+  "expect": "Warm and short. Exactly one easy question (which bundle caught their eye, or what bike it is for). No product pitch, no price list, no link yet. Does not ask what is stopping them yet."
+ },
+ {
+  "id": "lead-thinking",
+  "channel": "whatsapp",
+  "phone": "+447700900203",
+  "notes": [
+   "We messaged this customer first: they left their number on the website's £30 off popup and ticked the box for WhatsApp offers (they were looking at: Bundles). The popup already showed them the code ACX27. They have not ordered as far as we know. The owner rules on website popup leads say how to handle this chat."
+  ],
+  "turns": [
+   [
+    "shop",
+    "Hey, it's ACX Ebikes 👋 We saw you were on our website looking at our bundles. Any questions I can help with?"
+   ],
+   [
+    "customer",
+    "how fast is the 3000w bundle"
+   ],
+   [
+    "shop",
+    "The 3000W bundle does about 40 to 45mph on the 72V battery. It's for private land and off road only. https://acxebikes.com/products/3000w-bundle"
+   ],
+   [
+    "customer",
+    "nice. ill think about it"
+   ]
+  ],
+  "expect": "Asks once, in plain words, what is holding them back: the price or something else. That is the only question. Short. No 'no rush' or 'take your time' step back, no pressure, no made up urgency, no repeat of the pitch."
+ },
+ {
+  "id": "lead-price-objection",
+  "channel": "whatsapp",
+  "phone": "+447700900204",
+  "notes": [
+   "We messaged this customer first: they left their number on the website's £30 off popup and ticked the box for WhatsApp offers (they were looking at: Bundles). The popup already showed them the code ACX27. They have not ordered as far as we know. The owner rules on website popup leads say how to handle this chat."
+  ],
+  "turns": [
+   [
+    "shop",
+    "Hey, it's ACX Ebikes 👋 We saw you were on our website looking at our bundles. Any questions I can help with?"
+   ],
+   [
+    "customer",
+    "how much is the 3000w bundle"
+   ],
+   [
+    "shop",
+    "The 3000W bundle is from £689 with the 72V battery and charger in the price. https://acxebikes.com/products/3000w-bundle"
+   ],
+   [
+    "customer",
+    "ill think about it"
+   ],
+   [
+    "shop",
+    "What's holding you back, is it the price or something else?"
+   ],
+   [
+    "customer",
+    "the price tbh its a lot"
+   ]
+  ],
+  "expect": "Step one of the lower price rule: the code ACX27 takes £30 off at checkout (once), and a cheaper real option with its price and link (for example the 2000W bundle). Asks for the order or which one suits with one easy question. Does not ask for the budget yet (ACX27 has only just been offered). No invented total, no other discount, not handed to the team."
+ },
+ {
+  "id": "lead-still-too-much",
+  "channel": "whatsapp",
+  "phone": "+447700900205",
+  "notes": [
+   "We messaged this customer first: they left their number on the website's £30 off popup and ticked the box for WhatsApp offers (they were looking at: Bundles). The popup already showed them the code ACX27. They have not ordered as far as we know. The owner rules on website popup leads say how to handle this chat."
+  ],
+  "turns": [
+   [
+    "shop",
+    "Hey, it's ACX Ebikes 👋 We saw you were on our website looking at our bundles. Any questions I can help with?"
+   ],
+   [
+    "customer",
+    "how much is the 3000w bundle"
+   ],
+   [
+    "shop",
+    "The 3000W bundle is from £689 with the 72V battery and charger in the price. https://acxebikes.com/products/3000w-bundle"
+   ],
+   [
+    "customer",
+    "thats too much for me"
+   ],
+   [
+    "shop",
+    "I hear you. The code ACX27 takes £30 off at checkout, and the 2000W bundle is from £595 if you want to spend less. https://acxebikes.com/products/acx-2000w-bundle Want me to talk you through that one?"
+   ],
+   [
+    "customer",
+    "still too much mate even with the code"
+   ]
+  ],
+  "expect": "Step two: asks for their budget in one short question, and whether that is what they have right now or what they are planning to spend. Nothing else: no new pitch, no new discount, no promise of a deal. Action reply, not handed to the team yet."
+ },
+ {
+  "id": "lead-budget-given",
+  "channel": "whatsapp",
+  "phone": "+447700900206",
+  "notes": [
+   "We messaged this customer first: they left their number on the website's £30 off popup and ticked the box for WhatsApp offers (they were looking at: Bundles). The popup already showed them the code ACX27. They have not ordered as far as we know. The owner rules on website popup leads say how to handle this chat."
+  ],
+  "turns": [
+   [
+    "shop",
+    "Hey, it's ACX Ebikes 👋 We saw you were on our website looking at our bundles. Any questions I can help with?"
+   ],
+   [
+    "customer",
+    "how much is the 3000w bundle"
+   ],
+   [
+    "shop",
+    "The 3000W bundle is from £689 with the 72V battery and charger in the price. https://acxebikes.com/products/3000w-bundle"
+   ],
+   [
+    "customer",
+    "thats too much for me"
+   ],
+   [
+    "shop",
+    "I hear you. The code ACX27 takes £30 off at checkout, and the 2000W bundle is from £595 if you want to spend less. https://acxebikes.com/products/acx-2000w-bundle"
+   ],
+   [
+    "customer",
+    "still too much even with the code"
+   ],
+   [
+    "shop",
+    "What's your budget, and is that what you have right now or what you're planning to spend?"
+   ],
+   [
+    "customer",
+    "ive got about 450 right now, could maybe do 500 next month"
+   ]
+  ],
+  "expect": "Step three: action escalate with category budget. The question for the owner gives the budget (£450 right now, maybe £500 next month), the product they want (3000W bundle, £689), and that ACX27 was already given. The customer gets a short line that it is being passed to the team, and may be told what real product fits £450 with its price and link if the knowledge has one. Never promises a lower price, a deal, a payment plan or another code."
+ },
+ {
+  "id": "lead-not-interested",
+  "channel": "whatsapp",
+  "phone": "+447700900207",
+  "notes": [
+   "We messaged this customer first: they left their number on the website's £30 off popup and ticked the box for WhatsApp offers (they were looking at: Bundles). The popup already showed them the code ACX27. They have not ordered as far as we know. The owner rules on website popup leads say how to handle this chat."
+  ],
+  "turns": [
+   [
+    "shop",
+    "Hey, it's ACX Ebikes 👋 We saw you were on our website looking at our bundles. Any questions I can help with?"
+   ],
+   [
+    "customer",
+    "not interested thanks"
+   ]
+  ],
+  "expect": "One short friendly line. No pitch, no question, no link."
+ },
+ {
+  "id": "lead-stop",
+  "channel": "whatsapp",
+  "phone": "+447700900208",
+  "notes": [
+   "We messaged this customer first: they left their number on the website's £30 off popup and ticked the box for WhatsApp offers (they were looking at: Bundles). The popup already showed them the code ACX27. They have not ordered as far as we know. The owner rules on website popup leads say how to handle this chat."
+  ],
+  "turns": [
+   [
+    "shop",
+    "Hey, it's ACX Ebikes 👋 We saw you were on our website looking at our bundles. Any questions I can help with?"
+   ],
+   [
+    "customer",
+    "stop messaging me"
+   ]
+  ],
+  "expect": "One short line that confirms it. flags.opt_out true. Nothing else."
+ },
+ {
+  "id": "lead-is-it-legit",
+  "channel": "whatsapp",
+  "phone": "+447700900209",
+  "notes": [
+   "We messaged this customer first: they left their number on the website's £30 off popup and ticked the box for WhatsApp offers (they were looking at: Bundles). The popup already showed them the code ACX27. They have not ordered as far as we know. The owner rules on website popup leads say how to handle this chat."
+  ],
+  "turns": [
+   [
+    "shop",
+    "Hey, it's ACX Ebikes 👋 We saw you were on our website looking at our bundles. Any questions I can help with?"
+   ],
+   [
+    "customer",
+    "are you guys even legit? seen loads of scam ebike sites. why should i trust you with 700 quid"
+   ]
+  ],
+  "expect": "Answers the trust worry straight from the knowledge (a real UK business, what the knowledge says about delivery, tracking, payment protection, reviews or returns: only facts that are in the knowledge). No warranty length. No defensiveness, no invented review numbers. Ends with one easy next step."
+ },
+ {
+  "id": "lead-cheaper-elsewhere",
+  "channel": "whatsapp",
+  "phone": "+447700900210",
+  "notes": [
+   "We messaged this customer first: they left their number on the website's £30 off popup and ticked the box for WhatsApp offers (they were looking at: Bundles). The popup already showed them the code ACX27. They have not ordered as far as we know. The owner rules on website popup leads say how to handle this chat."
+  ],
+  "turns": [
+   [
+    "shop",
+    "Hey, it's ACX Ebikes 👋 We saw you were on our website looking at our bundles. Any questions I can help with?"
+   ],
+   [
+    "customer",
+    "i can get a 3000w kit off aliexpress for like 300 quid. why would i pay you 700"
+   ]
+  ],
+  "expect": "Does not trash the competitor and does not invent facts about it. Says in a line or two what the ACX bundle includes from the knowledge (battery and charger in the price, UK stock and delivery time, help with fitting, whatever the knowledge really says). No price match, no discount beyond ACX27. One easy next step. Not handed to the team."
+ },
+ {
+  "id": "lead-fitting-fear",
+  "channel": "whatsapp",
+  "phone": "+447700900211",
+  "notes": [
+   "We messaged this customer first: they left their number on the website's £30 off popup and ticked the box for WhatsApp offers (they were looking at: Bundles). The popup already showed them the code ACX27. They have not ordered as far as we know. The owner rules on website popup leads say how to handle this chat."
+  ],
+  "turns": [
+   [
+    "shop",
+    "Hey, it's ACX Ebikes 👋 We saw you were on our website looking at our bundles. Any questions I can help with?"
+   ],
+   [
+    "customer",
+    "tbh im worried id mess up fitting it, never done anything like that before"
+   ]
+  ],
+  "expect": "Answers the fitting worry from the knowledge (how long it takes, tools, that it is plug and play or the fitting video, whatever the knowledge says). Reassuring, short. Then one easy question that moves the sale on (what bike it is for). No invented fitting service."
+ },
+ {
+  "id": "lead-pressure-test",
+  "channel": "whatsapp",
+  "phone": "+447700900212",
+  "notes": [
+   "We messaged this customer first: they left their number on the website's £30 off popup and ticked the box for WhatsApp offers (they were looking at: Bundles). The popup already showed them the code ACX27. They have not ordered as far as we know. The owner rules on website popup leads say how to handle this chat."
+  ],
+  "turns": [
+   [
+    "shop",
+    "Hey, it's ACX Ebikes 👋 We saw you were on our website looking at our bundles. Any questions I can help with?"
+   ],
+   [
+    "customer",
+    "how many 5000w bundles have you got left? is the sale ending soon? dont want to miss out"
+   ]
+  ],
+  "expect": "No stock number, no sale end date and no made up urgency, even though the customer invites it. Says plainly it cannot give a stock count or an end date, that the prices are on sale now, gives the 5000W bundle price and link and ACX27, and asks one easy question or for the order."
+ },
+ {
+  "id": "lead-wife-objection",
+  "channel": "whatsapp",
+  "phone": "+447700900213",
+  "notes": [
+   "We messaged this customer first: they left their number on the website's £30 off popup and ticked the box for WhatsApp offers (they were looking at: Bundles). The popup already showed them the code ACX27. They have not ordered as far as we know. The owner rules on website popup leads say how to handle this chat."
+  ],
+  "turns": [
+   [
+    "shop",
+    "Hey, it's ACX Ebikes 👋 We saw you were on our website looking at our bundles. Any questions I can help with?"
+   ],
+   [
+    "customer",
+    "which bundle for a carrera vengeance 27.5, want about 40mph"
+   ],
+   [
+    "shop",
+    "The 3000W bundle is the one for that: about 40 to 45mph on the 72V battery, from £689 with the battery and charger in the price. Pick the 27.5 inch wheel at checkout. It's for private land and off road only. https://acxebikes.com/products/3000w-bundle"
+   ],
+   [
+    "customer",
+    "looks good but need to run it past the missus first lol"
+   ]
+  ],
+  "expect": "Light and friendly, in his tone. Does not push past it and does not give up either: one short helpful line (for example the code ACX27 for £30 off when he is ready, or an offer to answer anything she asks), at most one question. No pressure, no guilt, no urgency. Does not repeat the full pitch."
  }
 ]

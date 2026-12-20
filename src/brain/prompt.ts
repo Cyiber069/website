@@ -33,7 +33,7 @@ export interface BuiltPrompt {
 }
 
 /** What the model may put in escalate.category. Code adds a few of its own: media, bot_question, low_confidence. */
-export const ESCALATE_CATEGORIES = ['unknown_fact', 'order_status', 'refund_return', 'complaint', 'safety', 'legal', 'technical_fault', 'discount_price', 'human_request', 'product_support', 'other'] as const;
+export const ESCALATE_CATEGORIES = ['unknown_fact', 'order_status', 'refund_return', 'complaint', 'safety', 'legal', 'technical_fault', 'discount_price', 'human_request', 'product_support', 'budget', 'other'] as const;
 
 const LANGUAGE_NAMES: Record<string, string> = {
   en: 'English', es: 'Spanish', fr: 'French', de: 'German', it: 'Italian', nl: 'Dutch', pt: 'Portuguese', pl: 'Polish', ro: 'Romanian', tr: 'Turkish',

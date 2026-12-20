@@ -12,6 +12,7 @@ import { sweepOutbox } from './pipeline/outbox';
 import { syncStore } from './kb';
 import { recoveryTick } from './recovery';
 import { salesTick } from './sales';
+import { popupTick } from './sales/popup';
 import { refreshRates } from './brain/currency';
 import { harvestGaps } from './kb/harvest';
 
@@ -71,6 +72,8 @@ export async function runCron(env: Env, opts: { now?: number } = {}): Promise<vo
   // about 20, so the sweeper answers one chat a minute, and none in the minute a daily job runs.
   let busy = false;
   if (level !== 'critical') await safely('recovery', async () => { busy = await recoveryTick(env); });
+  // Numbers from the website popup: one short WhatsApp opener each, at 8pm South African time.
+  if (!busy && level !== 'critical') await safely('popup-leads', async () => { busy = await popupTick(env, now); });
   if (!busy && background) await safely('store-sync', async () => { busy = await dailyStoreSync(env); });
   if (!busy) await safely('conversations', async () => { busy = (await sweepConversations(env, 1)) > 0; });
   // One follow up for warm leads, and the daily cleanup. Skipped in a minute the sweeper answered a

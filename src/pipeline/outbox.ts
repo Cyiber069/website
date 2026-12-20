@@ -7,6 +7,7 @@ import { DAY, MIN } from '../lib/time';
 import { isLegacyExtension } from '../lib/version';
 import { alertOwner } from './alerts';
 import { thanksForEmail } from '../shopify/shipped';
+import { popupNote } from '../sales/popup';
 
 export const MAX_ATTEMPTS = 3;
 const LEASE_MS = 3 * MIN;
@@ -431,6 +432,11 @@ export async function completeJob(env: Env, device: DeviceRow, id: string, resul
         await run(db, `UPDATE contacts SET order_name = ? WHERE id = (SELECT contact_id FROM conversations WHERE id = ?)`, order, convId);
         const kept = parseJson<string[]>((await one<{ context_notes: string }>(db, 'SELECT context_notes FROM conversations WHERE id = ?', convId))?.context_notes ?? '[]', []);
         await run(db, 'UPDATE conversations SET context_notes = ? WHERE id = ?', JSON.stringify([...kept.filter((n) => !n.startsWith('We messaged this customer first about their order')), note]), convId);
+      }
+      if (row.ref_id?.startsWith('lead:')) {
+        // A number from the website popup: the agent knows why we wrote first when they answer.
+        const lead = await one<{ looking_at: string | null }>(db, 'SELECT looking_at FROM popup_leads WHERE phone = ?', row.ref_id.slice(5));
+        await run(db, 'UPDATE conversations SET context_notes = ? WHERE id = ?', JSON.stringify([popupNote(lead?.looking_at ?? null)]), convId);
       }
       if (row.source === 'recovery' && row.ref_id) {
         const co = await one<{ items: string; recovery_url: string | null }>(db, 'SELECT items, recovery_url FROM checkouts WHERE id = ?', row.ref_id);

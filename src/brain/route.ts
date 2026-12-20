@@ -248,7 +248,7 @@ export function pickRoute(f: RouteFacts, opts: RouteOptions = {}): Route | null 
 }
 
 /** Escalation categories that always need the owner: a second model cannot answer them either. */
-const OWNER_ONLY = ['human_request', 'bot_question', 'order_status', 'refund_return', 'complaint', 'legal', 'safety', 'discount_price', 'media'];
+const OWNER_ONLY = ['human_request', 'bot_question', 'order_status', 'refund_return', 'complaint', 'legal', 'safety', 'discount_price', 'budget', 'media'];
 
 /**
  * Haiku would escalate or is unsure: worth one more try on Sonnet before the chat goes to the owner.

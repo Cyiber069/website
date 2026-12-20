@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "notes": "Gmail selector pack. Seeded from InboxSDK GMAIL_SELECTORS (@inboxsdk/core 2.2.35, 13 Nov 2026), gmail.js 1.1.16, FlowCrypt, Mailvelope and Briskine. Lists are tried first to last. Entries are selector strings or {s, attr, closest}. Keys ending in Class are class names. Everything under text and classify is a regular expression source (case insensitive). Not yet run against a live account: use Run a check in the popup.",
 
   "typing": {
@@ -185,6 +185,6 @@
     "bulkBody": "unsubscribe|manage (your )?preferences|view (this email )?in (your )?browser|do not reply to this (e-?mail|message)|this is an automated",
     "bulkBodyMinLinks": 4,
     "denySenders": [],
-    "allowSenders": []
+    "allowSenders": ["^mailer@shopify\\.com$"]
   }
 }

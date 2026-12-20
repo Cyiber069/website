@@ -2,7 +2,7 @@
 import { get } from '../api.js';
 import { $, html, setHTML, chName, friendly } from '../ui.js';
 
-const CATS = { order_status: 'Order questions', refund_return: 'Refunds and returns', complaint: 'Complaints', unknown_fact: 'Things it did not know', unknown: 'Things it did not know', technical_fault: 'Faults', product_support: 'Kit help', discount_price: 'Price and discounts', discount_code: 'Code requests', human_request: 'Asked for a person', safety: 'Safety', legal: 'Legal', media: 'Photos and videos', low_confidence: 'Not sure enough', other: 'Other' };
+const CATS = { order_status: 'Order questions', refund_return: 'Refunds and returns', complaint: 'Complaints', unknown_fact: 'Things it did not know', unknown: 'Things it did not know', technical_fault: 'Faults', product_support: 'Kit help', discount_price: 'Price and discounts', budget: 'Buyers with a budget', discount_code: 'Code requests', human_request: 'Asked for a person', safety: 'Safety', legal: 'Legal', media: 'Photos and videos', low_confidence: 'Not sure enough', other: 'Other' };
 const day = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 const span = (w) => `${day(w)} to ${day(new Date(Date.parse(`${w}T12:00:00Z`) + 6 * 864e5).toISOString().slice(0, 10))}`;
 const secs = (s) => (s == null ? 'No data' : s < 90 ? `${s} sec` : `${Math.round(s / 60)} min`);

@@ -22,6 +22,7 @@ import { recordSalesRead } from '../sales/leads'; // SALES: lead stage tracking
 import { applyMeta, describeForBrain, parseMeta, type BrainMedia, type MediaExtra } from '../vision';
 import { parseVoiceMeta, transcribeForBrain, type BrainVoice } from '../speech';
 import { wordsOf } from '../brain/prompt';
+import { SHOPIFY_MAILER, savePopupLeads } from '../sales/popup';
 import { SOFT_CATEGORIES, asksMoneyBack, confidentHoldingLine, promisesFollowUp } from '../brain/rules';
 import { analyzeTone } from '../brain/tone';
 import { noteGap } from '../kb/gaps';
@@ -1015,6 +1016,12 @@ export async function handleInbound(
 ): Promise<Outcome> {
   const startedAt = opts.startedAt ?? Date.now();
   if (payload.thread.is_group) return none(null, 'group_chat');
+  if (payload.channel === 'gmail' && payload.thread.contact.email === SHOPIFY_MAILER) {
+    // Shopify's own emails (contact form notices, payout notices) are never a chat and never answered.
+    // The numbers from the website popup are kept for the 8pm WhatsApp run (src/sales/popup.ts).
+    await savePopupLeads(env.DB, payload.messages.filter((m) => m.direction === 'in').map((m) => m.body), Date.now());
+    return none(null, 'not_a_customer');
+  }
   const settings = await getSettings(env.DB);
   // Posted again with nothing new (older builds do this whenever a chat's preview changes): one query.
   const quick = await quickRepeat(env, device, payload, settings, opts).catch((err) => { console.error('quick repeat check failed', err); return null; });

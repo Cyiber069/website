@@ -440,6 +440,10 @@ Follow up (`salesTick(env)`, to be called from the every minute job): ONE short 
 
 Conversions: `recordOrder` (orders/create) and checkouts seen completed (webhook or daily pull) call `recordConversions`, which matches by E.164 phone or email, marks every matched chat `bought` with total and time, and writes one `sales_conversions` row per order (same chat within 6 hours counts once).
 
+### Website popup leads (`src/sales/popup.ts`, `migrations/0025_popup_leads.sql`)
+
+The site's "£30 unlock" popup posts Shopify's contact form, so each number reaches the store inbox as an email from mailer@shopify.com. The Gmail pack allows that sender (`classify.allowSenders`), the laptop reads the email like any other, and `handleInbound` stops there: `savePopupLeads` keeps the numbers in `popup_leads` and the thread gets `not_a_customer` (nothing stored, never answered). `popupTick` runs from cron at 18:00 UTC (8pm in South Africa), once a day: numbers that ticked the WhatsApp box, at most 20, spaced out, each one `new_chat` job with `ref_id` `lead:+number`. A number with a WhatsApp chat already is skipped. `completeJob` writes the context note. The reply rules are in the owner rules ("Website popup leads" and the lower price rule), and a buyer's budget is escalated with category `budget`.
+
 ### TikTok comments tab (`src/routes/comments.ts`, logic in `src/tiktok/comments.ts`, `migrations/0020_tiktok_comments.sql`)
 
 The owner's rule: reply to about 10 to 15% of comments under the shop's own videos, and only to real questions
