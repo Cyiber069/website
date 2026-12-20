@@ -30,6 +30,20 @@ afterAll(async () => {
 beforeEach(async () => { await sql(`DELETE FROM settings WHERE key = 'state:ai_state'`); });
 
 describe('voice notes', () => {
+  it('ACX Details writes out the sound of the owner video and answers without it when that fails', async () => {
+    const ask = (sound: unknown) => api('/api/ask', { body: { messages: [{ from: 'owner', text: 'what is wrong in this video' }], images: [], sound } });
+    const ok = await ask({ data: makeVoiceNote('the left wire is loose'), seconds: 5 });
+    expect(ok.data).toMatchObject({ heard: 'the left wire is loose', used: { heard: true } });
+    expect(fake.requests.at(-1)).toMatchObject({ said: 'the left wire is loose' });
+    // The speech model fails, or the sound is not audio at all: still an answer, nothing heard.
+    const failed = await ask({ data: makeVoiceNote('FAIL'), seconds: 5 });
+    expect(failed.status).toBe(200);
+    expect(failed.data).toMatchObject({ heard: '', used: { heard: false } });
+    const before = fake.requests.length;
+    expect((await ask({ data: 'not base64 !!', seconds: 5 })).data.heard).toBe('');
+    expect(fake.requests.length).toBe(before);
+  });
+
   it('writes out a voice note, answers it and shows the owner what it said', async () => {
     const thread = unique('vn');
     // A message before it that the server already knows, then the voice note on its own.

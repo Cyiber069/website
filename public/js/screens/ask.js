@@ -7,7 +7,7 @@
 import { get, post, put } from '../api.js';
 import { $, html, icon, raw, setHTML, toast, friendly } from '../ui.js';
 
-const MAX_PICS = 6;
+const MAX_PICS = 12;
 const HOUR = 3600_000;
 const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const dayName = (day) => new Date(`${day}T12:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
@@ -16,7 +16,7 @@ const TRY = ['What do I say to this customer? (add a screenshot)', 'What did Jak
 const QUICK = ['What needs me right now?', 'How is today going?', 'Any new orders?', 'Is everything working?'];
 const CHANNEL = { whatsapp: 'WhatsApp', gmail: 'email', email: 'email', tiktok: 'TikTok' };
 /** What the agent looked at for an answer, in one short line. */
-const looked = (u) => (u ? [u.order ? `order ${u.order}` : '', ...(u.chats || []).map((c) => `the chat with ${c.name} (${CHANNEL[c.channel] || c.channel})`), u.orders ? `the latest ${u.orders} orders` : '', u.shop ? 'the shop right now' : ''].filter(Boolean).join(', ') : '');
+const looked = (u) => (u ? [u.heard ? 'the sound of your video' : '', u.order ? `order ${u.order}` : '', ...(u.chats || []).map((c) => `the chat with ${c.name} (${CHANNEL[c.channel] || c.channel})`), u.orders ? `the latest ${u.orders} orders` : '', u.shop ? 'the shop right now' : ''].filter(Boolean).join(', ') : '');
 
 /** A picture or one video frame, shrunk to a JPEG the server takes. */
 function toJpeg(source, w, h, max = 1280) {
@@ -33,13 +33,14 @@ async function fromImage(file) {
   return [{ ...toJpeg(bmp, bmp.width, bmp.height), label: `Screenshot or photo from the owner (${file.name.slice(0, 40)})` }];
 }
 
-// shortcut: a video is read as up to 4 still frames with no sound. Upgrade to a real video upload if the agent misses what is said in videos.
+// A video is read as still frames spread over the whole clip (one about every 4 seconds, 4 to 12) plus its sound (soundOf).
+// shortcut: 12 frames and the first 2 minutes of sound at most, upgrade to a whole video upload if long videos matter.
 async function fromVideo(file, room) {
   const v = document.createElement('video');
   v.muted = true; v.preload = 'auto'; v.src = URL.createObjectURL(file);
   try {
     await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(new Error('That video could not be opened')); });
-    const n = Math.min(4, room);
+    const n = Math.min(room, 12, Math.max(4, Math.ceil((v.duration || 0) / 4)));
     const out = [];
     for (let i = 0; i < n; i++) {
       const t = (v.duration || 1) * ((i + 0.5) / n);
@@ -48,6 +49,31 @@ async function fromVideo(file, room) {
     }
     return out;
   } finally { URL.revokeObjectURL(v.src); }
+}
+
+/** The sound of a video as a small WAV (16 kHz, one channel, the first 2 minutes) for speech to text. Null when it has none or cannot be read here. */
+async function soundOf(file) {
+  if (file.size > 150e6 || !window.OfflineAudioContext) return null;
+  try {
+    const buf = await new OfflineAudioContext(1, 1, 16000).decodeAudioData(await file.arrayBuffer());
+    const n = Math.min(buf.length, buf.sampleRate * 120);
+    const chans = Array.from({ length: buf.numberOfChannels }, (_, c) => buf.getChannelData(c));
+    const wav = new DataView(new ArrayBuffer(44 + n * 2));
+    const str = (at, t) => { for (let i = 0; i < t.length; i++) wav.setUint8(at + i, t.charCodeAt(i)); };
+    str(0, 'RIFF'); wav.setUint32(4, 36 + n * 2, true); str(8, 'WAVEfmt '); wav.setUint32(16, 16, true); wav.setUint16(20, 1, true); wav.setUint16(22, 1, true);
+    wav.setUint32(24, buf.sampleRate, true); wav.setUint32(28, buf.sampleRate * 2, true); wav.setUint16(32, 2, true); wav.setUint16(34, 16, true); str(36, 'data'); wav.setUint32(40, n * 2, true);
+    let loud = 0;
+    for (let i = 0; i < n; i++) {
+      let x = 0;
+      for (const ch of chans) x += ch[i];
+      x = Math.max(-1, Math.min(1, x / chans.length));
+      loud = Math.max(loud, Math.abs(x));
+      wav.setInt16(44 + i * 2, x * 32767, true);
+    }
+    if (loud < 0.01) return null; // silent: nothing to write out
+    const url = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(new Blob([wav.buffer])); });
+    return { data: url.slice(url.indexOf(',') + 1), seconds: Math.round(n / buf.sampleRate) };
+  } catch { return null; }
 }
 
 export default {
@@ -60,6 +86,7 @@ export default {
     let loaded = false; // today's saved chat is in: until then nothing is saved over it
     const shown = () => (old ? old.chat : chat);
     let pics = [];     // waiting to be sent with the next message
+    let sound = null;  // the sound of the video among them, for speech to text
     let thinking = false;
     let rec = null;    // speech recognition while the microphone is on
     const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -84,7 +111,7 @@ export default {
     const input = $('#ask-in', view);
 
     function paint() {
-      setHTML($('#ask-pics', view), html`${pics.map((p, i) => html`<button type="button" class="chip" data-drop="${i}" title="Remove"><img src="${p.preview}" alt="" width="28" height="28" style="object-fit:cover;border-radius:4px;vertical-align:middle"> Remove</button>`)}`);
+      setHTML($('#ask-pics', view), html`${pics.map((p, i) => html`<button type="button" class="chip" data-drop="${i}" title="Remove"><img src="${p.preview}" alt="" width="28" height="28" style="object-fit:cover;border-radius:4px;vertical-align:middle"> Remove</button>`)}${sound && pics.length ? html`<span class="meta">Video sound added (${sound.seconds} s)</span>` : ''}`);
       const list = shown();
       const sel = $('#ask-days', view);
       const other = days.filter((x) => x !== day);
@@ -99,7 +126,7 @@ export default {
       }
       setHTML(threadEl, html`${list.map((m, i) => m.mark ? html`<div class="msg msg--note"><div class="bubble">New topic. The agent reads from here.</div></div>`
         : m.from === 'owner'
-        ? html`<div class="msg msg--customer"><span class="msg__by">You</span><div class="bubble">${m.text || 'Sent pictures'}${m.pics ? html`<br><span class="meta">${m.pics === 1 ? '1 picture' : `${m.pics} pictures`} added</span>` : ''}</div></div>`
+        ? html`<div class="msg msg--customer"><span class="msg__by">You</span><div class="bubble">${m.text || 'Sent pictures'}${m.pics ? html`<br><span class="meta">${m.pics === 1 ? '1 picture' : `${m.pics} pictures`} added</span>` : ''}${m.heard ? html`<br><span class="meta">Heard in your video: ${m.heard.length > 220 ? `${m.heard.slice(0, 220)}…` : m.heard}</span>` : ''}</div></div>`
         : m.error ? html`<div class="msg msg--note"><div class="bubble">${m.error}</div></div>`
         : html`<div class="msg msg--agent"><span class="msg__by">Agent</span><div class="bubble" style="white-space:pre-wrap">${m.text}</div>${looked(m.used) ? html`<span class="meta">Looked at: ${looked(m.used)}</span>` : ''}</div>
           ${m.send ? sendCard(m.send, i, Boolean(old)) : ''}
@@ -143,7 +170,7 @@ export default {
         const room = MAX_PICS - pics.length;
         if (room <= 0) { toast(`Up to ${MAX_PICS} pictures a message.`); break; }
         try {
-          if (f.type.startsWith('video/')) pics.push(...await fromVideo(f, room));
+          if (f.type.startsWith('video/')) { toast('Reading the video...'); pics.push(...await fromVideo(f, room)); sound = await soundOf(f) || sound; }
           else if (f.type.startsWith('image/')) pics.push(...await fromImage(f));
           else toast('Only pictures and videos can be added.');
         } catch (err) { toast(err?.message || 'That file could not be read.'); }
@@ -163,17 +190,20 @@ export default {
       const turns = chat.slice(chat.findLastIndex((m) => m.mark) + 1).filter((m) => !m.error);
       const mine = turns.pop();
       const away = turns.length && mine.at - (turns[turns.length - 1].at || 0) > HOUR;
-      const text = (m) => (m.from === 'agent' && m.send ? `${m.text}\n\nMessage drafted for ${m.send.conversation ? m.send.name : `order ${m.send.order}`} (${m.send.state === 'sent' ? 'sent' : 'not sent yet'}): ${m.send.message}` : m.from === 'agent' && m.customer_reply ? `${m.text}\n\nReply to copy: ${m.customer_reply}` : m.text);
+      const text = (m) => (m.from === 'agent' && m.send ? `${m.text}\n\nMessage drafted for ${m.send.conversation ? m.send.name : `order ${m.send.order}`} (${m.send.state === 'sent' ? 'sent' : 'not sent yet'}): ${m.send.message}` : m.from === 'agent' && m.customer_reply ? `${m.text}\n\nReply to copy: ${m.customer_reply}` : m.heard ? `${m.text}\n\nSaid in the video I added: ${m.heard}` : m.text);
       return [...turns.slice(away ? -2 : -6), mine].map((m) => ({ from: m.from, text: text(m) }));
     }
     async function send(text) {
       if (thinking || old || (!text && !pics.length)) return;
       stopMic(true);
       const images = pics.map(({ preview, ...p }) => p);
-      chat.push({ from: 'owner', text, pics: pics.length, at: Date.now() });
-      pics = []; thinking = true; paint();
+      const mine = { from: 'owner', text, pics: pics.length, at: Date.now() };
+      const snd = pics.length ? sound : null;
+      chat.push(mine);
+      pics = []; sound = null; thinking = true; paint();
       try {
-        const res = await post('/api/ask', { messages: forAgent(), images });
+        const res = await post('/api/ask', { messages: forAgent(), images, ...(snd ? { sound: snd } : {}) });
+        if (res.heard) mine.heard = res.heard;
         chat.push({ from: 'agent', text: res.reply || '', customer_reply: res.customer_reply || '', send: res.send || null, used: res.used || null, at: Date.now() });
         if (res.learned) toast('Saved to Knowledge.');
         if (res.made?.ok) toast(`Code ${res.made.code} is live in Shopify.`);
@@ -244,7 +274,7 @@ export default {
       if (!b) return;
       if (b.dataset.action === 'attach') $('#ask-file', view).click();
       else if (b.dataset.action === 'mic') toggleMic();
-      else if (b.dataset.action === 'reset') { stopMic(true); pics = []; old = null; if (chat.length && !chat[chat.length - 1].mark) { chat.push({ mark: true, at: Date.now() }); save(); } paint(); input.focus(); }
+      else if (b.dataset.action === 'reset') { stopMic(true); pics = []; sound = null; old = null; if (chat.length && !chat[chat.length - 1].mark) { chat.push({ mark: true, at: Date.now() }); save(); } paint(); input.focus(); }
       else if (b.dataset.ask) send(b.dataset.ask);
       else if (b.dataset.try) { input.value = b.dataset.try.replace(/ \(add a screenshot\)$/, ''); input.focus(); }
       else if (b.dataset.drop) { pics.splice(Number(b.dataset.drop), 1); paint(); }

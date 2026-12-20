@@ -12,7 +12,7 @@
 // Everything here fails soft. No allowance left, a note too long, the model failing or no time: the
 // voice note stays as it was and the brain sees it exactly as before (it goes to the owner).
 import type { Env, Settings } from '../types';
-import { aiState, allowanceOf, countDay, neuronsStatement, noteNeuronsResult, routeClock } from '../brain/allowance';
+import { addNeurons, aiState, allowanceOf, countDay, neuronsStatement, noteNeuronsResult, routeClock } from '../brain/allowance';
 import { isDailyLimit } from '../brain/llm';
 import { allowanceLeft, speechNeurons } from '../brain/route';
 import { clip, stmt } from '../lib/db';
@@ -62,8 +62,8 @@ export class SpeechError extends Error {
 }
 
 /** One line of plain text, no control characters, at most 1500 characters. */
-export function cleanTranscript(text: unknown): string {
-  return typeof text === 'string' ? text.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 1500) : '';
+export function cleanTranscript(text: unknown, max = 1500): string {
+  return typeof text === 'string' ? text.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '';
 }
 
 /** How long a voice note is: what the laptop measured, else a guess from its size. */
@@ -104,12 +104,36 @@ async function speechRunner(env: Env): Promise<((audio: string, ms: number) => P
 }
 
 /** Read Workers AI's answer: { text, transcription_info: { duration, language } }. */
-export function readSpeech(out: unknown): Heard {
+export function readSpeech(out: unknown, max = 1500): Heard {
   const o = (out ?? {}) as Record<string, any>;
   const r = (o.result && typeof o.result === 'object' ? o.result : o) as Record<string, any>;
   const info = (r.transcription_info ?? {}) as Record<string, any>;
   const seconds = Number(info.duration);
-  return { text: cleanTranscript(r.text), seconds: Number.isFinite(seconds) && seconds > 0 ? seconds : null, language: typeof info.language === 'string' ? info.language.slice(0, 12) : null };
+  return { text: cleanTranscript(r.text, max), seconds: Number.isFinite(seconds) && seconds > 0 ? seconds : null, language: typeof info.language === 'string' ? info.language.slice(0, 12) : null };
+}
+
+/**
+ * The sound of a video the owner added in ACX Details, written out (src/routes/ask.ts). Same free speech model
+ * and allowance as voice notes. Never throws: '' when there is no model, no allowance left or nothing was heard.
+ */
+export async function hearOwner(env: Env, audio: string, seconds: number): Promise<string> {
+  try {
+    const run = await speechRunner(env);
+    const state = await aiState(env);
+    if (!run || !allowanceLeft(allowanceOf(state, routeClock(env, state)), speechNeurons(seconds))) return '';
+    const started = Date.now();
+    const heard = readSpeech(await run(audio, 25_000), 6000);
+    const res = await env.DB.batch([
+      stmt(env.DB, 'INSERT INTO llm_usage (ts, provider, model, purpose, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, ms, ok) VALUES (?, ?, ?, ?, 0, 0, 0, 0, ?, 1)', Date.now(), 'workers_ai', SPEECH_MODEL, 'ask_video', Date.now() - started),
+      neuronsStatement(env.DB, await countDay(env), speechNeurons(heard.seconds ?? seconds), false),
+    ]);
+    noteNeuronsResult(res[1]);
+    return heard.text;
+  } catch (err) {
+    console.error('the sound of the owner video was not written out', err);
+    if (isDailyLimit(String((err as Error)?.message ?? err))) await addNeurons(env, 0, true);
+    return '';
+  }
 }
 
 /**

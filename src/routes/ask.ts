@@ -19,6 +19,7 @@ import { emptyTarget, enqueue } from '../pipeline/outbox';
 import { hasApiCredentials } from '../shopify/client';
 import { findOrder, ownerOrderIn, recentOrders } from '../shopify/orders';
 import { findChats, shopNow, type ChatMatch } from './ask-facts';
+import { hearOwner } from '../speech';
 
 const MAX_TURNS = 12;
 // The saved chat: one row a day, read back for free. The AI is only ever sent the last few turns (the browser picks them).
@@ -26,7 +27,10 @@ const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const KEEP_DAYS = 30;
 const MAX_SAVED = 300_000;
 const MAX_TEXT = 4000;
-const MAX_IMAGES = 6;
+const MAX_IMAGES = 12; // one video is up to 12 frames
+// The sound of one video: 16 kHz mono WAV cut in the browser, 2 minutes at most (about 5 MB as base64).
+const MAX_SOUND_B64 = 5_400_000;
+const MAX_SOUND_SECONDS = 120;
 const MAX_IMAGE_B64 = 1_400_000; // about 1 MB a picture: the browser shrinks them first
 const TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 
@@ -74,12 +78,13 @@ Help them: answer questions about products, orders and rules from the knowledge 
 - When the owner asks you to reply to, message or tell that customer something and a chat block is below, write the whole message in send_message, the way a reply in that chat would read (short, in their tone, every owner rule), and leave send_channel and send_subject empty. The owner sends it into that chat with one press. When the block says "Found by first name only" and there are two chats, ask which customer they mean and draft nothing.
 - When the owner names a customer and no chat block is below, say you could not find that chat and ask for the phone number, the TikTok name or the order number.
 - "Latest orders" below is from Shopify, read just now. Use it for questions about orders and sales. You see only those orders: say so when asked about a whole week or month, and point to Shopify for exact totals.
+- Pictures labelled as frames from the owner's video are in time order, spread over the whole clip. Read them as one video: say what happens from start to end, then answer. "What is said in the owner's video" is its sound written out. Put the two together. With no such block you did not hear the sound: say so when the answer may depend on what was said.
 - Give the owner your own view when it helps them decide: who is close to buying, who is upset, what you would do first. One or two lines, plain.
 - When the owner asks you to make a discount code, put the code in "code" and the pounds off in "amount" (0 if they gave none) and say in "reply" that you are making it. Codes are for kits, bundles and batteries only. You cannot change orders, refund or edit anything else in Shopify.`;
 
 export function register(r: Router): void {
   r.post('/api/ask', 'owner', async (c) => {
-    const body = await c.body<{ messages?: unknown; images?: unknown }>(12_000_000);
+    const body = await c.body<{ messages?: unknown; images?: unknown; sound?: unknown }>(12_000_000);
     if (!Array.isArray(body.messages) || !body.messages.length) throw bad('missing_field', 'messages is required', { field: 'messages' });
     const turns = body.messages.slice(-MAX_TURNS).map((raw) => {
       const m = (raw ?? {}) as { from?: unknown; text?: unknown };
@@ -93,6 +98,10 @@ export function register(r: Router): void {
       if (!TYPES.includes(im.media_type as never) || typeof im.data !== 'string' || !im.data || im.data.length > MAX_IMAGE_B64 || !/^[A-Za-z0-9+/=]+$/.test(im.data)) throw bad('invalid_field', 'That picture could not be read. Try a smaller one.', { field: 'images' });
       return { label: typeof im.label === 'string' && im.label ? im.label.slice(0, 80) : `Picture ${i + 1} from the owner`, media_type: im.media_type as PromptImage['media_type'], data: im.data };
     });
+    // The sound of the owner's video. Anything odd is dropped: the frames still get an answer.
+    const snd = (body.sound ?? {}) as { data?: unknown; seconds?: unknown };
+    const sound = typeof snd.data === 'string' && snd.data.length > 100 && snd.data.length <= MAX_SOUND_B64 && /^[A-Za-z0-9+/=]+$/.test(snd.data)
+      ? { data: snd.data, seconds: Math.min(MAX_SOUND_SECONDS, Math.max(1, Number(snd.seconds) || MAX_SOUND_SECONDS)) } : null;
     if (!last.text.trim() && !images.length) throw bad('missing_field', 'Type a question or add a picture', { field: 'messages' });
 
     const settings = await getSettings(c.db);
@@ -121,7 +130,9 @@ export function register(r: Router): void {
     const unsure = chats.length > 1 && chats.every((x) => x.how === 'first_name');
     let latest: string[] = [];
     if (!orderNo && /\b(?:orders?|sales?|sold|revenue|takings)\b/i.test(last.text) && await hasApiCredentials(c.db)) latest = await recentOrders(c.env, 10).catch((err) => { console.error('ask latest orders failed', err); return []; });
+    const heard = sound ? await hearOwner(c.env, sound.data, sound.seconds) : '';
     const facts = [
+      heard ? `# What is said in the owner's video (speech to text of its sound, the first ${MAX_SOUND_SECONDS} seconds at most, may have small mistakes)\n${heard}` : '',
       shop ? `# Shop right now\n${shop}` : '',
       orderNote,
       latest.length ? `# Latest orders (Shopify, the newest ${latest.length}, newest first)\n${latest.map((o) => `- ${o}`).join('\n')}` : '',
@@ -186,8 +197,8 @@ export function register(r: Router): void {
       }
     }
     // What was looked at for this answer, so the screen can say it.
-    const used = { shop: Boolean(shop), chats: chats.map((x) => ({ name: x.name, channel: x.channel })), orders: latest.length, order: order?.name ?? null };
-    return json({ reply, learned, customer_reply: String(a.customer_reply ?? '').slice(0, 4000), made, send, used, model: res.model });
+    const used = { heard: Boolean(heard), shop: Boolean(shop), chats: chats.map((x) => ({ name: x.name, channel: x.channel })), orders: latest.length, order: order?.name ?? null };
+    return json({ reply, learned, customer_reply: String(a.customer_reply ?? '').slice(0, 4000), made, send, used, heard, model: res.model });
   });
 
   // The owner pressed Send on a drafted message. The address comes from Shopify again here, never from the browser.
