@@ -549,3 +549,17 @@ describe('tiktok accepted requests seen earlier', () => {
     await finish(r.jobs[0]!.id);
   });
 });
+
+// Owner, 2026-12-20: an upset customer wrote a new email (new subject) and was asked for the order number of her old thread.
+describe('a new email thread from a customer who wrote before', () => {
+  it('carries the old thread to the brain, and a first time writer gets no such note', async () => {
+    const email = `${unique('buyer')}@example.com`;
+    const who = { subject: 'Order', contact: { name: 'Pat', email } };
+    const first = await inbound('gmail', unique('thread'), [msg('e1', 'show-earlier-thread my order is #1025 and it never came')], who);
+    const draftOf = async (id: string) => (await sql(`SELECT parts FROM outbox WHERE conversation_id = ? ORDER BY created_at DESC LIMIT 1`, [id])).data.results[0].parts as string;
+    expect(await draftOf(first.conversation_id)).toContain('Mock earlier thread: none');
+    const second = await inbound('gmail', unique('thread'), [msg('e2', 'URGENT show-earlier-thread where is it')], { ...who, subject: 'URGENT' });
+    expect(second.conversation_id).not.toBe(first.conversation_id);
+    expect(await draftOf(second.conversation_id)).toContain('my order is #1025');
+  });
+});

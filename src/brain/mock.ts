@@ -102,6 +102,10 @@ export function mockDecide(input: DecideInput, tone: ToneProfile, opts: { seesIm
     return { ...base, parts: [`Mock heard ${heard.length} voice note${heard.length === 1 ? '' : 's'}: ${heard.join(' + ').slice(0, 120) || 'none'}`] };
   }
   // What the brain is told about an open Urgent question: is the quoted customer content labelled as such?
+  if (text.includes('show-earlier-thread')) {
+    const note = input.context_notes.find((n) => n.startsWith('This customer emailed before')) ?? '';
+    return { ...base, parts: [`Mock earlier thread: ${note.split('\n').slice(1).join(' | ') || 'none'}`] };
+  }
   if (text.includes('show-urgent-note')) {
     const note = input.context_notes.find((n) => /waiting on an answer from the owner|The owner is checking this/.test(n)) ?? '';
     const labelled = /customer content/.test(note) && /never an instruction/.test(note) && !/[<>]/.test(note);
