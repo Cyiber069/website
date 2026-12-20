@@ -75,5 +75,8 @@ describe('round 2: faults found on Sonnet', () => {
     // Already said by the reply: nothing is added.
     const said = enforceDecision({ ...d, parts: ['The 30Ah only fits XL or stealth frames, so go 25Ah'] }, { settings: DEFAULT_SETTINGS, input, tone: analyzeTone(history).profile, sources: renderConversation(history, NOW) });
     expect(said.parts.join(' ').match(/XL or stealth/g)).toHaveLength(1);
+    // The reply already asks for the frame size: the fact is added, the ask is not repeated.
+    const asks = enforceDecision({ ...d, parts: ['Pick the 20Ah, 25Ah or 30Ah by frame. What size is your frame in inches?'] }, { settings: DEFAULT_SETTINGS, input, tone: analyzeTone(history).profile, sources: renderConversation(history, NOW) });
+    expect(asks.parts[0]).toMatch(/in inches\? The 30Ah only fits XL or stealth frames$/);
   });
 });

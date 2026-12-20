@@ -106,9 +106,11 @@ export async function popupTick(env: Env, now: number): Promise<boolean> {
       continue;
     }
     const ref = `lead:${lead.phone}`;
+    // Australia and New Zealand are asleep at 18:00 UTC (5am in Sydney): theirs goes out four hours later.
+    const late = /^\+6[14]/.test(lead.phone) ? 4 * HOUR : 0;
     statements.push(...enqueueStatements(db, {
       channel: 'whatsapp', kind: 'new_chat', source: 'manual', ref_id: ref, dedupe_key: ref,
-      target: emptyTarget({ phone: lead.phone }), parts: [popupOpener(lead.looking_at)], not_before: notBefore, expires_at: now + 4 * HOUR,
+      target: emptyTarget({ phone: lead.phone }), parts: [popupOpener(lead.looking_at)], not_before: notBefore + late, expires_at: now + late + 4 * HOUR,
       pacing: { delay_ms: Math.round(randomBetween(2000, 7000)), typing_cps: settings.pacing.typing_cps },
     }).statements, stmt(db, `UPDATE popup_leads SET status = 'queued', queued_at = ? WHERE phone = ?`, now, lead.phone));
     queued++;

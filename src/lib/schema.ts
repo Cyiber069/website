@@ -25,9 +25,10 @@ import m0022 from '../../migrations/0022_outreach_off.sql';
 import m0023 from '../../migrations/0023_order_on_contact.sql';
 import m0024 from '../../migrations/0024_ask_chats.sql';
 import m0025 from '../../migrations/0025_popup_leads.sql';
+import m0026 from '../../migrations/0026_recovery_hour.sql';
 
 // Applied by name, so 0015 (merged after 0016 to 0018 were live) still runs once wherever it has not.
-const MIGRATIONS: [string, string][] = [['0001_init', m0001], ['0002_kb_fts', m0002], ['0003_discounts', m0003], ['0004_agent_discounts', m0004], ['0005_read_indexes', m0005], ['0006_sales', m0006], ['0007_media', m0007], ['0008_reply_speed', m0008], ['0009_vision', m0009], ['0010_send_waits', m0010], ['0011_waits_and_videos', m0011], ['0012_d1_diet', m0012], ['0013_people', m0013], ['0014_main_laptop', m0014], ['0016_discounts_by_hand', m0016], ['0017_no_follow_ups', m0017], ['0018_discounts_auto', m0018], ['0015_unvouched_accounts', m0015], ['0019_tiktok_auto', m0019], ['0020_tiktok_comments', m0020], ['0021_tiktok_outreach', m0021], ['0022_outreach_off', m0022], ['0023_order_on_contact', m0023], ['0024_ask_chats', m0024], ['0025_popup_leads', m0025]];
+const MIGRATIONS: [string, string][] = [['0001_init', m0001], ['0002_kb_fts', m0002], ['0003_discounts', m0003], ['0004_agent_discounts', m0004], ['0005_read_indexes', m0005], ['0006_sales', m0006], ['0007_media', m0007], ['0008_reply_speed', m0008], ['0009_vision', m0009], ['0010_send_waits', m0010], ['0011_waits_and_videos', m0011], ['0012_d1_diet', m0012], ['0013_people', m0013], ['0014_main_laptop', m0014], ['0016_discounts_by_hand', m0016], ['0017_no_follow_ups', m0017], ['0018_discounts_auto', m0018], ['0015_unvouched_accounts', m0015], ['0019_tiktok_auto', m0019], ['0020_tiktok_comments', m0020], ['0021_tiktok_outreach', m0021], ['0022_outreach_off', m0022], ['0023_order_on_contact', m0023], ['0024_ask_chats', m0024], ['0025_popup_leads', m0025], ['0026_recovery_hour', m0026]];
 
 let ready: Promise<void> | null = null;
 

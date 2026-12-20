@@ -364,7 +364,8 @@ export function enforceDecision(d: RawDecision, ctx: EnforceContext): Enforced {
     && !input.history.some((m) => m.direction === 'out' && /\b30\s?ah\b/i.test(m.body) && /\b(?:xl|stealth)\b/i.test(m.body))) {
     const at = out.parts.findIndex((p) => /\b30\s?ah\b/i.test(p));
     const p = out.parts[at]!;
-    const note = 'The 30Ah only fits XL or stealth frames, so tell me your frame size and I will check it is the right one';
+    // A reply that already asks for the frame size only gets the fact, not the ask a second time.
+    const note = /\bframe\b[^.!?]*\?/i.test(p) ? 'The 30Ah only fits XL or stealth frames' : 'The 30Ah only fits XL or stealth frames, so tell me your frame size and I will check it is the right one';
     const link = /\s*(?:https?:\/\/\S+)\s*$/.exec(p);
     const body = (link ? p.slice(0, link.index) : p).replace(/\s+$/, '');
     out.parts[at] = `${body}${/[.!?]$/.test(body) ? '' : '.'} ${note}${link ? ` ${link[0].trim()}` : ''}`;
