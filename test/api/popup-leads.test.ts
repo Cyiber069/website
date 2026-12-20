@@ -6,7 +6,7 @@ import { api, finish, inbound, sql, sync, unique } from '../helpers/client';
 const MAILER = { title: 'ACX Ebikes (Shopify)', contact: { name: 'ACX Ebikes (Shopify)', email: 'mailer@shopify.com' }, subject: 'New customer message on 20 December 2026 at 02:23' };
 // The email as Gmail shows it: every label on its own line, the value under it.
 const popupEmail = (phone: string, over: { country?: string; looking?: string; ticked?: boolean } = {}) =>
-  `You received a new message from your online store's contact form.\n\nCountry Code:\n${over.country ?? 'GB'}\n\nEmail:\nunlock@acxebikes.com\n\nName:\n£30 unlock popup\n\nBody:\nNew number from the £30 unlock popup\n\nPhone:\n${phone}\n\nCustomer Country:\nUnited Kingdom\n\nLooking At:\n${over.looking ?? ''}${over.ticked === false ? '' : '\n\nWhats App Offers:\nYes'}`;
+  `You received a new message from your online store's contact form.\n\nCountry Code:\n${over.country ?? 'GB'}\n\nEmail:\nunlock+${phone.replace(/\D/g, '')}@acxebikes.com\n\nName:\n£30 unlock popup\n\nBody:\nNew number from the £30 unlock popup: ${phone} in\nUnited Kingdom${over.looking ? `, looking at ${over.looking}` : ''}\n\nPhone:\n${phone}\n\nCustomer Country:\nUnited Kingdom\n\nLooking At:\n${over.looking ?? ''}${over.ticked === false ? '' : '\n\nWhats App Offers:\nYes'}`;
 const mail = (body: string, ts?: number) => inbound('gmail', unique('1a29'), [{ direction: 'in', body, external_id: unique('m'), ...(ts ? { ts } : {}) }], MAILER);
 const tail = () => String(1000000 + Math.floor(Math.random() * 8999999));
 const at = (hour: number, minute: number) => { const d = new Date(); d.setUTCHours(hour, minute, 0, 0); return d.getTime(); };

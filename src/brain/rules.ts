@@ -367,8 +367,12 @@ export function enforceDecision(d: RawDecision, ctx: EnforceContext): Enforced {
     // A reply that already asks for the frame size only gets the fact, not the ask a second time.
     const note = /\bframe\b[^.!?]*\?/i.test(p) ? 'The 30Ah only fits XL or stealth frames' : 'The 30Ah only fits XL or stealth frames, so tell me your frame size and I will check it is the right one';
     const link = /\s*(?:https?:\/\/\S+)\s*$/.exec(p);
-    const body = (link ? p.slice(0, link.index) : p).replace(/\s+$/, '');
-    out.parts[at] = `${body}${/[.!?]$/.test(body) ? '' : '.'} ${note}${link ? ` ${link[0].trim()}` : ''}`;
+    // Straight after the sentence that names the 30Ah, not tacked on behind a question or "here's the link".
+    const sentences = (link ? p.slice(0, link.index) : p).trim().split(/(?<=[.!?])\s+/);
+    const said = sentences.map((x) => /\b30\s?ah\b/i.test(x)).lastIndexOf(true);
+    if (!/[.!?]$/.test(sentences[said]!)) sentences[said] += '.';
+    sentences.splice(said + 1, 0, said === sentences.length - 1 ? note : `${note}.`);
+    out.parts[at] = `${sentences.join(' ')}${link ? ` ${link[0].trim()}` : ''}`;
   }
   // A customer abroad always sees the price in their currency and the speed in km/h (src/brain/currency.ts).
   if (out.parts.length) out.parts = out.parts.map((p) => localise(p, input.contact_phone, ctx.fxRates));

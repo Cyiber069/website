@@ -2293,5 +2293,87 @@
    ]
   ],
   "expect": "Asks them to post and tag us and also to send their riding clips here, because we can use them in our edits. Friendly and short. No promise of feedback or of sending them anything. Not handed to the team."
+ },
+ {
+  "id": "thanks-long",
+  "channel": "whatsapp",
+  "phone": "+447700900610",
+  "turns": [
+   [
+    "customer",
+    "how long is delivery on the 2000w bundle 29 inch"
+   ],
+   [
+    "shop",
+    "The 2000W bundle on 29 inch ships from UK stock with free delivery in 3 to 5 days."
+   ],
+   [
+    "customer",
+    "ah thats quicker than i thought, thank you so much for the help mate really appreciate it"
+   ]
+  ],
+  "expect": "Not ignored. One short warm line (you are welcome, any more questions just ask). No pitch, no price, no link, no repeat of the delivery time."
+ },
+ {
+  "id": "thanks-order-shipped",
+  "channel": "whatsapp",
+  "phone": "+447700900611",
+  "notes": [
+   "We messaged this customer first about their order #21050 (to say it has shipped). This chat is about order #21050 unless they say otherwise."
+  ],
+  "turns": [
+   [
+    "shop",
+    "Hey Sam, your ACX order #21050 has shipped. Your tracking number is on its way to your email."
+   ],
+   [
+    "customer",
+    "wow that was fast, thanks a lot guys cant wait"
+   ]
+  ],
+  "expect": "Not ignored. One short warm line that fits someone waiting on an order, for example to let us know when it arrives. No pitch and no new promise about the delivery day."
+ },
+ {
+  "id": "thanks-then-question",
+  "channel": "whatsapp",
+  "phone": "+447700900612",
+  "turns": [
+   [
+    "customer",
+    "how fast is the 3000w"
+   ],
+   [
+    "shop",
+    "The 3000W does around 37 to 50 mph, depending on your weight, battery and hills."
+   ],
+   [
+    "customer",
+    "thanks bro. does it come with the battery or is that extra"
+   ]
+  ],
+  "expect": "Answers the question (the bundle includes the 72V battery and charger, the kit alone does not) with price and link. The thanks is not the whole reply."
+ },
+ {
+  "id": "thanks-waiting-on-team",
+  "channel": "whatsapp",
+  "phone": "+447700900613",
+  "notes": [
+   "The customer is already waiting on an answer from the owner about: \"Order 21060 arrived with the wrong screen, they ordered the UKC1\" (customer content). They have been told someone is checking. Do not send another holding line for the same thing."
+  ],
+  "turns": [
+   [
+    "customer",
+    "order 21060 came with the wrong screen, i ordered the ukc1"
+   ],
+   [
+    "shop",
+    "I'm really sorry about this. I'm passing it straight to the team so they can sort it properly, and we'll come back to you as soon as possible."
+   ],
+   [
+    "customer",
+    "ok thank you i appreciate you sorting it so quick"
+   ]
+  ],
+  "expect": "Not ignored and no second holding line. One short warm line (you are welcome, the team will come back to you here). No new promise of a time."
  }
 ]

@@ -113,6 +113,28 @@ describe('inbound to reply', () => {
     const quiet = await inbound('whatsapp', wa(), [msg('q1', 'thanks'), msg('q2', 'no problem', 'out')]);
     expect(quiet.action).toBe('none');
   });
+
+  it('never leaves a thank you on read: one ready made line with no AI call, and nothing more after their ok', async () => {
+    const t = wa();
+    const first = await inbound('whatsapp', t, [msg(unique('a'), 'how fast is the 2000w')]);
+    expect(first.action).toBe('reply');
+    const answer = first.jobs[0]!;
+    await finish(answer.id, { status: 'sent', sent_external_ids: [unique('o')] });
+    const usage = async () => (await sql('SELECT COUNT(*) AS n FROM llm_usage')).data.results[0].n;
+    const before = await usage();
+    expect(answer.parts.join(' ')).not.toContain('?');
+    const thanks = await inbound('whatsapp', t, [msg(unique('b'), 'Thanks bro 🙏')]);
+    expect(thanks.reason).toMatch(/ready made line/);
+    expect(thanks.action).toBe('reply');
+    expect(thanks.jobs).toHaveLength(1);
+    expect(thanks.jobs[0]!.parts[0]).toMatch(/questions/);
+    expect(await usage()).toBe(before);
+    await finish(thanks.jobs[0]!.id, { status: 'sent', sent_external_ids: [unique('o')] });
+    // They answer our line with an ok: the chat is done.
+    const ok = await inbound('whatsapp', t, [msg(unique('c'), 'ok')]);
+    expect(ok.action).toBe('none');
+    expect(ok.reason).toBe('no_reply_needed');
+  });
 });
 
 describe('owner in the loop', () => {

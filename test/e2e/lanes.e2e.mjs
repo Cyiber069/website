@@ -318,20 +318,16 @@ async function main() {
   {
     const before = (await ttSent()).length;
     await tt.evaluate(() => { window.mock.receive('jake.rides', 'two-parts for jake'); window.mock.receive('mia_b', 'two-parts for mia'); });
-    const four = await until('two two-part replies', async () => { const s = (await ttSent()).slice(before); return s.length >= 4 ? s : null; }, { timeout: 90_000 });
+    // One message each time (owner, 2026-12-08): each two part reply arrives as one message.
+    await until('two two-part replies', async () => { const s = (await ttSent()).slice(before); return s.length >= 2 ? s : null; }, { timeout: 90_000 });
     await sleep(4000);
     const out = (await ttSent()).slice(before);
-    assert.equal(out.length, 4, 'four parts in all, nothing twice');
+    assert.equal(out.length, 2, 'one message for each chat, nothing twice');
     assert.equal(new Set(out.map((s) => s.convId)).size, 2);
-    // Parts of one chat in a row, 1.2 s apart at least; the next chat 3 s after the previous one at least.
-    assert.equal(out[0].convId, out[1].convId, 'a reply is never interleaved with another chat');
-    assert.equal(out[2].convId, out[3].convId);
-    assert.deepEqual([out[0].text, out[1].text, out[2].text, out[3].text], ['Hey', 'Mock second part', 'Hey', 'Mock second part']);
-    const partGaps = [out[1].at - out[0].at, out[3].at - out[2].at];
-    const chatGap = out[2].at - out[1].at;
-    assert.ok(partGaps.every((g) => g >= 1150), `parts at least 1.2 s apart (${partGaps.join(', ')} ms)`);
+    assert.deepEqual(out.map((s) => s.text.replace(/\n+/g, '\n')), ['Hey\nMock second part', 'Hey\nMock second part']);
+    const chatGap = out[1].at - out[0].at;
     assert.ok(chatGap >= 2950, `chats at least 3 s apart (${chatGap} ms)`);
-    pass(`TikTok gaps kept: parts ${partGaps.map(secs).join(' and ')}, next chat ${secs(chatGap)}`);
+    pass(`TikTok gap kept: next chat ${secs(chatGap)}`);
   }
 
   // ---- 7. one lane never blocks another: Gmail frozen, WhatsApp and TikTok still answer -----------------------------------------

@@ -14,7 +14,7 @@ import { HOUR, MIN } from '../lib/time';
 import { handleCodeTurn } from '../discounts/agent';
 import { promisesLiveCode } from '../discounts/rules';
 import { alertOwner } from './alerts';
-import { closesChat, noReplyNeeded } from './noreply';
+import { closesChat, noReplyNeeded, signOffReply } from './noreply';
 export { noReplyNeeded };
 import { cancelAgentJobs, cancelForOptOut, emptyTarget, enqueue, leaseById, reofferOwn } from './outbox';
 import { isLegacyExtension } from '../lib/version';
@@ -634,10 +634,13 @@ export async function processConversation(env: Env, convId: string, device: Devi
   }
 
   // Messages that need no answer at all (day 12 streaks, a lone thumbs up) are skipped without using the AI.
-  // So is a lone sign off (ok, thanks, cheers) after a shop message that asked nothing.
+  // A lone sign off (ok, thanks, cheers) after a shop message that asked nothing gets one ready made line back,
+  // also without the AI (owner, 2026-12-20: a thank you left on read looks like bad service).
   const lastShop = [...history].reverse().find((m) => m.direction === 'out')?.body ?? null;
   const skip = unanswered.every((m) => noReplyNeeded(m.body, m.kind) || (m.kind === 'text' && closesChat(m.body, lastShop)));
-  if (skip) {
+  const signOff = skip ? unanswered.filter((m) => m.kind === 'text' && closesChat(m.body, lastShop)).pop() : undefined;
+  const welcome = signOff ? signOffReply(signOff.body, lastShop, Boolean(contact.order_name) && /\b(?:order|shipped|tracking|on its way|dispatch)/i.test(lastShop ?? '')) : null;
+  if (skip && !welcome) {
     await clearIfAnswered(db, convId, lastMsg.ts);
     await logEvent(db, { type: 'skipped', channel: conv.channel, conversation_id: convId, message: `No reply needed for ${contact.display_name || 'a customer'}: "${clip(lastMsg.body, 80)}"` });
     return none(convId, 'no_reply_needed', newInbound);
@@ -678,7 +681,7 @@ export async function processConversation(env: Env, convId: string, device: Devi
     const told = !holdingFor.length || !holdingFor.every((j) => j.status === 'cancelled' && (j.last_error ?? '').startsWith('newer_message'));
     const notes = parseJson<string[]>(conv!.context_notes, []);
     notes.push('Read the whole conversation above before you write. Reply to what the customer means given everything said earlier in this chat, do not repeat something already answered, and do not answer an older message again.');
-    notes.push('If the latest message needs no reply, choose action ignore. Examples: counting days or streaks (day 12, day 13) to win a free kit, chain or spam messages, a lone ok, thanks or emoji when the chat is already finished.');
+    notes.push('If the latest message needs no reply, choose action ignore. Examples: counting days or streaks (day 12, day 13) to win a free kit, chain or spam messages, a lone emoji when the chat is already finished. A thank you in words is never ignored: it gets one short friendly line back.');
     if (timeline.some((l) => l.history.pending)) {
       notes.push('Lines with status queued are replies already written that reach the customer in a moment. Never say them again. Answer only what the customer wrote after them, and choose action ignore if that needs nothing more.');
     }
@@ -706,6 +709,16 @@ export async function processConversation(env: Env, convId: string, device: Devi
     const handOver = () => Boolean(device) && live();
     // What the speech model heard in voice notes of this turn, by message id: the owner reads it on the Urgent card.
     const heardBy = new Map<string, string>();
+
+    // A lone thank you: the ready made line, before anything that costs a model call or a Shopify lookup.
+    if (welcome) {
+      // A refund or dispute the owner has not answered yet stays silent, as always.
+      if (openUrgent?.category === 'refund_return') { await clearIfAnswered(db, convId, lastMsgNow.ts); return none(convId, 'no_reply_needed', newInbound); }
+      return finish({
+        action: 'reply', parts: [welcome], confidence: 1, escalate: null, tone: parseJson<Decision['tone']>(contact.tone_profile, analyzeTone(history).profile),
+        flags: { opt_out: false, asked_if_bot: false, needs_human: false }, kb_refs: [], note: 'A thank you answered with a ready made line, no AI used', usage: null,
+      });
+    }
 
     // A customer asking for their own creator code: made here, or parked for the owner, instead of a
     // normal reply. A request with no code only adds a note so the reply asks what they want.

@@ -221,33 +221,33 @@ async function main() {
 
   // ---- auto mode -------------------------------------------------------------------------------------
   await owner('/api/settings/channels', { method: 'PUT', body: { tiktok: { mode: 'auto' } } });
-  await mock(() => window.mock.receive('mia_b', 'ok')); // Mia's chat is closed: found through the unread badge
+  await mock(() => window.mock.receive('mia_b', 'hiya')); // Mia's chat is closed: found through the unread badge
   await until('auto reply to Mia', async () => (await sent()).length === 2);
   out = await sent();
   assert.equal(out[1].convId, miaId);
-  assert.match(out[1].text, /Mock reply to: ok/);
+  assert.match(out[1].text, /Mock reply to: hiya/);
   pass('auto mode: new DM answered automatically');
 
   await sleep(500);
-  await mock(() => window.mock.receive('mia_b', 'ok')); // same text again, chat now open (no badge)
+  await mock(() => window.mock.receive('mia_b', 'hiya')); // same text again, chat now open (no badge)
   await until('second identical message answered', async () => (await sent()).length === 3);
   assert.equal((await sent())[2].convId, miaId);
 
   await mock(() => window.mock.receive('jake.rides', 'two-parts please'));
-  await until('two part reply', async () => (await sent()).length === 5);
+  await until('two part reply', async () => (await sent()).length === 4);
   out = await sent();
-  assert.deepEqual(out.slice(3).map((s) => [s.convId, s.text]), [[jakeId, 'Hey'], [jakeId, 'Mock second part']]);
+  assert.deepEqual(out.slice(3).map((s) => [s.convId, s.text.replace(/\n+/g, '\n')]), [[jakeId, 'Hey\nMock second part']]);
   // TikTok gets at least 1.2 s between two parts of one reply (contract item 8; it was 2 to 4 s of human pause).
-  assert.ok(out[4].at - out[3].at >= 1150, `parts are spaced out (${out[4].at - out[3].at} ms)`);
+  // One message each time (owner, 2026-12-08): both parts arrive as one message, so there is no gap to keep.
   pass('two part reply sent in order with a pause between the parts');
 
-  await mock(() => window.mock.receive('mia_b', 'ok')); // third time, chat closed again, same preview as the first
-  await until('third identical message answered', async () => (await sent()).length === 6);
-  assert.equal((await sent())[5].convId, miaId);
+  await mock(() => window.mock.receive('mia_b', 'hiya')); // third time, chat closed again, same preview as the first
+  await until('third identical message answered', async () => (await sent()).length === 5);
+  assert.equal((await sent())[4].convId, miaId);
   await until('all jobs recorded', async () => (await sql(`SELECT COUNT(*) AS n FROM outbox WHERE channel = 'tiktok' AND status = 'sent'`))[0].n === 5);
   const miaMsgs = await sql(`SELECT m.direction, m.body, m.status FROM messages m JOIN conversations c ON c.id = m.conversation_id WHERE c.external_thread_id = ? ORDER BY m.ts, m.created_at`, [miaId]);
-  assert.equal(miaMsgs.filter((m) => m.direction === 'in' && m.body === 'ok').length, 3, 'three identical customer messages stored as three');
-  assert.equal(miaMsgs.filter((m) => m.direction === 'out' && /Mock reply to: ok/.test(m.body)).length, 3, 'each one got its own reply');
+  assert.equal(miaMsgs.filter((m) => m.direction === 'in' && m.body === 'hiya').length, 3, 'three identical customer messages stored as three');
+  assert.equal(miaMsgs.filter((m) => m.direction === 'out' && /Mock reply to: hiya/.test(m.body)).length, 3, 'each one got its own reply');
   pass('the same text sent again counts as a new message (closed chat, open chat, closed chat)');
 
   // ---- reading: kinds, directions, ids ------------------------------------------------------------------
@@ -267,8 +267,8 @@ async function main() {
   assert.ok(leo.data.messages.every((m) => /^\d+$/.test(m.external_id) && m.ts === null), 'message ids come from the page, no timestamps');
   pass('read: text, emoji, shared video, sticker, image, video, unsupported; direction from layout; ids');
   // Leo's chat is now open with his message last, so the agent picks it up and answers (multi line inbound).
-  await until('reply to Leo', async () => (await sent()).length === 7);
-  assert.equal((await sent())[6].convId, leoId);
+  await until('reply to Leo', async () => (await sent()).length === 6);
+  assert.equal((await sent())[5].convId, leoId);
   await until('Leo job recorded', async () => (await sql(`SELECT COUNT(*) AS n FROM outbox WHERE channel = 'tiktok' AND status = 'sent'`))[0].n === 6);
 
   const scan = await op('scan');
@@ -286,7 +286,7 @@ async function main() {
   assert.ok(test.data.checks.some((c) => c.name === 'Layout' && /^sdk; flags sdk=v4/.test(c.detail)));
   assert.equal(await mock(() => window.mock.composerText()), '', 'selftest left the message box empty');
   assert.equal(await page.locator('[data-e2e="dm-new-send-btn"]').count(), 0);
-  assert.equal((await sent()).length, 7, 'selftest sent nothing');
+  assert.equal((await sent()).length, 6, 'selftest sent nothing');
   pass(`selftest: ${test.data.checks.length} checks ok, typed and cleared without sending`);
 
   // ---- refusals --------------------------------------------------------------------------------------------
@@ -309,7 +309,7 @@ async function main() {
   assert.deepEqual([nobody.ok, nobody.error_code], [false, 'thread_not_found'], JSON.stringify(nobody));
   const wrongPeer = await op('send', { job: fake({ target: { thread_external_id: 'someone.else', title: 'Jake', handle: 'someone.else' } }) });
   assert.deepEqual([wrongPeer.ok, wrongPeer.error_code], [false, 'thread_not_found'], JSON.stringify(wrongPeer));
-  assert.equal((await sent()).length, 7);
+  assert.equal((await sent()).length, 6);
   pass('refused: draft in the message box (draft_in_chat), new_chat (unknown), unknown conversation, wrong person');
 
   // ---- send button that ignores the click: Enter is the fallback ---------------------------------------
@@ -318,14 +318,14 @@ async function main() {
   await mock(() => window.mock.setQuirk('ignoreSendClick', false));
   assert.equal(viaEnter.ok, true, JSON.stringify(viaEnter));
   out = await sent();
-  assert.deepEqual([out.length, out[7].text, out[7].via, out[7].convId], [8, 'sent with enter', 'enter', jakeId]);
+  assert.deepEqual([out.length, out[6].text, out[6].via, out[6].convId], [7, 'sent with enter', 'enter', jakeId]);
 
   // ---- unclear outcome: the box emptied but no bubble appeared. Fails for good, never resent ----------
   await mock(() => window.mock.setQuirk('dropNextSend', true));
   const unclear = await op('send', { job: fake({ parts: ['lost in the post'] }) });
   assert.deepEqual([unclear.ok, unclear.error_code, unclear.retryable], [false, 'send_not_confirmed', false], JSON.stringify(unclear));
   assert.equal((await mock(() => window.mock.dropped())).length, 1);
-  assert.equal((await sent()).length, 8);
+  assert.equal((await sent()).length, 7);
   pass('click ignored: sent with Enter instead. Unclear outcome: send_not_confirmed, not retryable');
 
   // ---- message request: the agent never opens Message requests (owner, 2026-11-26). Once the owner accepts
@@ -336,14 +336,14 @@ async function main() {
   assert.equal(samState.view, 'main', 'the agent never went into Message requests');
   assert.equal(samState.convs.find((c) => c.peer.uniqueId === 'sam.new').request, true, 'the request is left for the owner');
   assert.equal((await sql(`SELECT COUNT(*) AS n FROM conversations WHERE external_thread_id = ?`, [samId]))[0].n, 0, 'nothing was read from the request');
-  assert.equal((await sent()).length, 8);
+  assert.equal((await sent()).length, 7);
   // The owner accepts it in TikTok: now it is a normal chat and the agent answers.
   await mock((id) => window.mock.accept(id), samId);
   await until('request answered once the owner accepted it', async () => {
     const [row] = await sql(`SELECT o.status FROM outbox o JOIN conversations c ON c.id = o.conversation_id WHERE c.external_thread_id = ?`, [samId]);
     return row && row.status === 'sent' ? row : null;
   });
-  assert.equal((await sent()).length, 9);
+  assert.equal((await sent()).length, 8);
   const [samMsg] = await sql(`SELECT m.body FROM messages m JOIN conversations c ON c.id = m.conversation_id WHERE c.external_thread_id = ? AND m.direction = 'in'`, [samId]);
   assert.equal(samMsg.body, 'do you have the x3 in stock');
   pass('message request: never opened by the agent, answered once the owner accepted it');
@@ -355,16 +355,16 @@ async function main() {
   const jakeLegacy = await op('read', { key: `dm|id|${jakeId}` });
   assert.equal(jakeLegacy.ok, true, JSON.stringify(jakeLegacy));
   assert.equal(jakeLegacy.data.thread.external_id, jakeId, 'conversation id still comes from the row id attribute');
-  assert.ok(jakeLegacy.data.messages.length >= 5 && jakeLegacy.data.messages.every((m) => m.external_id === null), 'no message ids in the legacy layout');
-  assert.deepEqual(jakeLegacy.data.messages.slice(-3).map((m) => [m.direction, m.body]), [['out', 'Hey'], ['out', 'Mock second part'], ['out', 'sent with enter']]);
-  await mock(() => window.mock.receive('mia_b', 'ok'));
-  await until('legacy reply to Mia', async () => (await sent()).length === 10);
-  assert.equal((await sent())[9].convId, miaId);
+  assert.ok(jakeLegacy.data.messages.length >= 4 && jakeLegacy.data.messages.every((m) => m.external_id === null), 'no message ids in the legacy layout');
+  assert.deepEqual(jakeLegacy.data.messages.slice(-2).map((m) => [m.direction, m.body.replace(/\n+/g, '\n')]), [['out', 'Hey\nMock second part'], ['out', 'sent with enter']]);
+  await mock(() => window.mock.receive('mia_b', 'hiya'));
+  await until('legacy reply to Mia', async () => (await sent()).length === 9);
+  assert.equal((await sent())[8].convId, miaId);
   await until('legacy job recorded', async () => (await sql(`SELECT COUNT(*) AS n FROM outbox WHERE channel = 'tiktok' AND status = 'sent'`))[0].n === 8);
   for (let i = 0; i < 5; i++) { await kick(); await sleep(600); }
   const paused = await sql(`SELECT COUNT(*) AS n FROM conversations WHERE channel = 'tiktok' AND paused_until IS NOT NULL`);
   assert.equal(paused[0].n, 0, 'our own messages were never mistaken for the owner typing');
-  assert.equal((await sent()).length, 10);
+  assert.equal((await sent()).length, 9);
   pass('legacy layout: read without ids, send confirmed by text');
   await mock(() => window.mock.setVariant('sdk'));
 

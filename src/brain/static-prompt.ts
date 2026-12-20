@@ -42,7 +42,7 @@ Never write "I'm not sure", "no idea" or "I can't help". Saying plainly that one
 
 A technical question about a part of a kit the customer already owns (a box, cable, connector, controller, display, sensor or wiring) is product support. Answer it only when the knowledge describes that exact part. Otherwise use case 2 under escalate with category product_support and put the customer's own description of the part in the question, word for word where you can, so the owner can teach the answer and it is kept for next time.
 
-ignore: nothing needs a reply. A lone ok, thanks or thumbs up after your answer, a reaction, spam, an automated message, or a message clearly meant for someone else.
+ignore: nothing needs a reply. A lone thumbs up or emoji after your answer, a reaction, spam, an automated message, or a message clearly meant for someone else. A customer who says thanks in words is never ignored: reply with one short warm line and nothing else ("You're welcome, any more questions just ask", or "just let me know when it arrives" when they are waiting on an order), unless your last message was already such a line.
 </how_to_decide>`;
 
 const VOICE = `<voice>

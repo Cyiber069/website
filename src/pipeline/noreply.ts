@@ -23,11 +23,27 @@ export function noReplyNeeded(body: string, kind = 'text'): boolean {
 // One to four closing words and nothing else: "ok", "thanks bro", "ok cheers mate", "perfect thank you".
 const CLOSER = /^(?:(?:ok(?:ay|ie)?|k|kk|thanks?|thank (?:you|u)|thx|ty|cheers|ta|nice(?: one)?|perfect|great|cool|sound|sweet|lovely|brilliant|got it|will do|no worries|alright|aight|bet|safe)\s*){1,3}(?:bro|mate|man|pal|bud|fam|boss|sir|lad)?$/;
 /**
- * True when the customer only signs off after a shop message that asked them nothing: the chat is done
- * and no AI call is spent on it. After a question from the shop, "ok" is an answer, so the agent reads it.
+ * True when the customer only signs off after a shop message that asked them nothing. No AI call is spent on
+ * it: they get a ready made line back (signOffReply). After a question from the shop, "ok" is an answer, so the agent reads it.
  */
 export function closesChat(body: string, lastShop: string | null | undefined): boolean {
   if (!lastShop || lastShop.includes('?')) return false;
   const text = body.toLowerCase().replace(/[\p{Extended_Pictographic}\p{Emoji_Modifier}\u200d\ufe0f!.,]+/gu, ' ').replace(/\s+/g, ' ').trim();
   return text.length > 0 && text.length <= 40 && CLOSER.test(text);
+}
+
+// The owner's wording (2026-12-20): a thank you is never left on read, and the reply costs no credits.
+const WELCOME = ["You're welcome 🙏 If you have any more questions just ask.", 'No worries 🙏 Any more questions, just message us here.'];
+const WELCOME_ORDER = ["You're welcome 🙏 Just let me know when it arrives. Any questions before then, message us here."];
+const NOTED = ['👍 If you have any more questions just ask.'];
+const SIGN_OFFS = new Set([...WELCOME, ...WELCOME_ORDER, ...NOTED]);
+/**
+ * The line a lone sign off gets back, or null when our last message was already one of these lines
+ * (they said thanks, we answered, they said ok: the chat is done and one reply is enough).
+ * `aboutOrder`: we have messaged this customer about an order and our last message was about it.
+ */
+export function signOffReply(body: string, lastShop: string | null | undefined, aboutOrder = false): string | null {
+  if (SIGN_OFFS.has((lastShop ?? '').trim())) return null;
+  const lines = !/\b(?:thanks?|thank (?:you|u)|thx|ty|cheers|ta)\b/i.test(body) ? NOTED : aboutOrder ? WELCOME_ORDER : WELCOME;
+  return lines[Math.floor(Math.random() * lines.length)]!;
 }

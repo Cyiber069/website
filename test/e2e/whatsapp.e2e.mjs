@@ -195,12 +195,12 @@ async function main() {
   // ---- 2. two part reply, in order, in a chat with a hidden (LID) id ----------------------------------------------------
   await mock('receive', 'Riders Club', 'two-parts for everyone', { author: 'Sam' });
   await mock('receive', 'Lena', 'two-parts please');
-  const two = await until('two part reply to Lena', async () => { const s = await sentTo(LENA); return s.length >= 2 ? s : null; });
-  assert.deepEqual(two.map((s) => s.text), ['Hey', 'Mock second part']);
-  assert.ok(two[1].at > two[0].at, 'parts arrive in order');
+  // One message each time (owner, 2026-12-08): the two parts go out as one, never as a burst.
+  const two = await until('two part reply to Lena', async () => { const s = await sentTo(LENA); return s.length >= 1 ? s : null; });
+  assert.deepEqual(two.map((s) => s.text.replace(/\n+/g, '\n')), ['Hey\nMock second part']);
   const lena = await until('Lena conversation on the server', () => conversation(LENA));
   assert.equal(lena.phone, null, 'no phone is invented for a hidden id');
-  pass('two part reply arrives as two messages in order (LID chat)');
+  pass('two part reply arrives as one message, both parts in order (LID chat)');
 
   // ---- 3. a "what's new" dialog is closed, unsaved number gets its phone from the title -----------------------------------
   await mock('showDialog', 'whatsnew');
@@ -234,7 +234,7 @@ async function main() {
   await mock('receive', 'Lena', 'what colours do you have');
   const busy = await until('the job to be dropped for the draft', async () => (await sql(`SELECT id, status, last_error FROM outbox WHERE last_error LIKE 'takeover: draft_in_chat%'`))[0]);
   assert.equal(busy.status, 'cancelled', 'the agent reply stands down instead of waiting on the draft for a day');
-  assert.equal((await sentTo(LENA)).length, 2, 'nothing was sent while the draft was there');
+  assert.equal((await sentTo(LENA)).length, 1, 'nothing was sent while the draft was there');
   assert.equal((await mock('chats')).find((c) => c.jid === LENA).draft, 'half typed by the owner', 'the draft is untouched');
   const paused = (await sql('SELECT paused_until, pause_reason, needs_reply_since FROM conversations WHERE id = ?', [lena.id]))[0];
   assert.ok(paused.paused_until > Date.now(), 'the chat is paused for the owner');
@@ -243,7 +243,7 @@ async function main() {
   // The owner sends their answer by hand: the agent never adds its own reply on top.
   await mock('ownerSend', 'Lena', 'we have black and grey');
   for (let i = 0; i < 6; i++) { await kick(); await sleep(1000); }
-  assert.equal((await sentTo(LENA)).length, 2, 'no agent reply after the owner answered');
+  assert.equal((await sentTo(LENA)).length, 1, 'no agent reply after the owner answered');
   assert.equal((await sql(`SELECT COUNT(*) AS n FROM outbox WHERE conversation_id = ? AND status IN ('pending', 'leased')`, [lena.id]))[0].n, 0, 'nothing of the agent waits for that chat');
   pass('a draft in the chat is never typed over: the agent reply stands down, the chat is paused, the owner answers alone');
 
