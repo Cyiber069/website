@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { asksAboutOrder, describeOrder, orderNumberIn, ukStock, workingDaysBetween, ownsOrder } from '../../src/shopify/orders';
+import { asksAboutOrder, describeOrder, orderNumberIn, ownerOrderFacts, ukStock, workingDaysBetween, ownsOrder } from '../../src/shopify/orders';
+import { bankAskWarning } from '../../src/brain/prompt';
 
 const DAY = 86_400_000;
 const order = (o: Partial<Parameters<typeof describeOrder>[0]> = {}) => ({
@@ -87,5 +88,27 @@ describe('order questions', () => {
     expect(ownsOrder(o, '', '4915168590887')).toBe(true);
     expect(ownsOrder(o, '', '4915168590000')).toBe(false);
     expect(ownsOrder({ ...o, email: 'A@b.com'.toLowerCase() }, 'a@b.com', '')).toBe(true);
+  });
+  it('gives the owner the money on an order: the total, a recorded refund and a refund that failed', () => {
+    const gbp = (amount: string) => ({ shopMoney: { amount, currencyCode: 'GBP' } });
+    const facts = ownerOrderFacts(order({
+      name: '#21077', displayFinancialStatus: 'PARTIALLY_REFUNDED', totalPriceSet: gbp('449.0'),
+      refunds: [{ createdAt: '2026-12-16T11:46:53Z', note: 'Refund sent, minus fees.', totalRefundedSet: gbp('436.88') }],
+      transactions: [{ kind: 'SALE', status: 'SUCCESS', createdAt: '2026-12-13T22:24:30Z', amountSet: gbp('449.0') }, { kind: 'REFUND', status: 'FAILURE', createdAt: '2026-12-15T09:00:00Z', amountSet: gbp('436.88') }],
+    }));
+    expect(facts).toContain('Order total: £449.00, payment partially refunded.');
+    expect(facts).toContain('£436.88 on 2026-12-16');
+    expect(facts).toContain('for the owner only and never for the customer: "Refund sent, minus fees."');
+    expect(facts).toContain('A refund of £436.88 to their original payment was tried on 2026-12-15 and failed.');
+    // An order read without the money fields still reads, and says nothing about money.
+    expect(ownerOrderFacts(order())).toBe('Order #1043, placed 2026-11-16. Items: ACX 2000w bundle (29 / Sw900 / 20ah). Status: not shipped yet.');
+    expect(ownerOrderFacts(order({ totalPriceSet: gbp('595') }))).toContain('No refund is recorded in Shopify');
+  });
+
+  it('warns the owner about a draft that asks for bank or card details without the safety line', () => {
+    expect(bankAskWarning('Please send your sort code and account number.')).toContain('Check the draft');
+    expect(bankAskWarning('Can you send your card details so we can refund you?')).toContain('Check the draft');
+    expect(bankAskWarning('We only need your sort code and account number. We will never ask for your card number, PIN or password.')).toBe('');
+    expect(bankAskWarning('Your kit ships on Monday.')).toBe('');
   });
 });

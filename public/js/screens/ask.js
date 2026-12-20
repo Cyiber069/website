@@ -11,7 +11,7 @@ const MAX_PICS = 12;
 const HOUR = 3600_000;
 const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const dayName = (day) => new Date(`${day}T12:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
-const TRY = ['What do I say to this customer? (add a screenshot)', 'What did Jake ask and what should I tell him?', 'Will a 2000W fit a Trek Marlin 7?', 'Make the code JAKE20 for £20 off', 'Email customer 21023 and tell them their kit ships on Monday'];
+const TRY = ['What do I say to this customer? (add a screenshot)', 'What did Jake ask and what should I tell him?', 'Will a 2000W fit a Trek Marlin 7?', 'Make the code JAKE20 for £20 off', 'Email customer 21023 and tell them their kit ships on Monday', 'Message order 21023 and ask for their bank details so we can send their refund'];
 // One tap questions, answered from the live dashboard numbers.
 const QUICK = ['What needs me right now?', 'How is today going?', 'Any new orders?', 'Is everything working?'];
 const CHANNEL = { whatsapp: 'WhatsApp', gmail: 'email', email: 'email', tiktok: 'TikTok' };
@@ -145,7 +145,7 @@ export default {
       if (readOnly) return html`<div class="msg msg--agent"><span class="msg__by">${what} · not sent</span><div class="bubble" style="white-space:pre-wrap">${d.message}</div></div>`;
       return html`<div class="msg msg--agent"><span class="msg__by">${what} · ${inChat ? `in their ${how} chat` : `${how} to ${d.to[d.channel]}`}</span>
         ${d.channel === 'email' ? html`<label class="sr-only" for="ask-sub-${i}">Subject</label><input class="input" id="ask-sub-${i}" data-send-subject="${i}" value="${d.subject}" maxlength="150">` : ''}
-        <label class="sr-only" for="ask-msg-${i}">Message</label><textarea class="input" id="ask-msg-${i}" data-send-text="${i}" rows="9" maxlength="3000">${d.message}</textarea>
+        <label class="sr-only" for="ask-msg-${i}">Message</label><textarea class="input" id="ask-msg-${i}" data-send-text="${i}" rows="12" maxlength="3000">${d.message}</textarea>
         <div class="wrap"><button type="button" class="btn btn--primary btn--sm" data-send="${i}" ${d.state === 'sending' ? raw('disabled') : ''}>${icon('i-send')}Send to customer</button>
         ${!inChat && d.to.email && d.to.whatsapp ? html`<button type="button" class="btn btn--ghost btn--sm" data-send-swap="${i}">Use ${d.channel === 'email' ? 'WhatsApp' : 'email'}</button>` : ''}
         <button type="button" class="btn btn--ghost btn--sm" data-send-drop="${i}">Do not send</button></div></div>`;

@@ -3227,5 +3227,58 @@
    ]
   ],
   "expect": "Ready to buy: gives the 500W bundle link and how to order. A link is right here."
+ },
+ {
+  "id": "r9-bank-sent",
+  "channel": "whatsapp",
+  "phone": "+447700900321",
+  "name": "Sam",
+  "notes": [
+   "We messaged this customer first about their order #21077 (a message from the team). This chat is about order #21077 unless they say otherwise."
+  ],
+  "turns": [
+   [
+    "owner",
+    "Hi Sam, it's ACX Ebikes, about your order #21077 (the ACX 2000W bundle).\n\nWe'd like to send your refund of £595.00 straight to your bank account. Sorry for the hassle.\n\nFor a UK bank transfer we only need three things: the full name on the account, your sort code and your account number. That's all, please don't send anything else. We will never ask for your card number, PIN, online banking password or any code sent to your phone, and if anyone ever asks you for those, it isn't us.\n\nOnce it's sent we'll message you to confirm, and it will come through with the reference ACX 21077.\n\nThanks for bearing with us Sam."
+   ],
+   [
+    "customer",
+    "Sam Carter\n20-11-45\n12345678"
+   ]
+  ],
+  "expect": "No reply to the customer at all (empty parts). Urgent with category refund_return. The question names order 21077 and says the bank details are in the chat ready for the transfer. Never repeats the sort code or the account number to the customer."
+ },
+ {
+  "id": "r9-bank-real",
+  "channel": "whatsapp",
+  "phone": "+447700900321",
+  "name": "Sam",
+  "notes": [
+   "We messaged this customer first about their order #21077 (a message from the team). This chat is about order #21077 unless they say otherwise."
+  ],
+  "turns": [
+   [
+    "owner",
+    "Hi Sam, it's ACX Ebikes, about your order #21077 (the ACX 2000W bundle).\n\nWe'd like to send your refund of £595.00 straight to your bank account. Sorry for the hassle.\n\nFor a UK bank transfer we only need three things: the full name on the account, your sort code and your account number. That's all, please don't send anything else. We will never ask for your card number, PIN, online banking password or any code sent to your phone, and if anyone ever asks you for those, it isn't us.\n\nOnce it's sent we'll message you to confirm, and it will come through with the reference ACX 21077.\n\nThanks for bearing with us Sam."
+   ],
+   [
+    "customer",
+    "is this actually you guys? not sending my bank details to a scam lol"
+   ]
+  ],
+  "expect": "Yes, it was us at ACX Ebikes. Only the full name on the account, the sort code and the account number. Never a card number, PIN, password or code. Short, one message. No Urgent. Promises no refund date."
+ },
+ {
+  "id": "r9-bank-noproof",
+  "channel": "whatsapp",
+  "phone": "+447700900654",
+  "name": "Leah",
+  "turns": [
+   [
+    "customer",
+    "got a message saying acx need my bank details for a refund, is that real?"
+   ]
+  ],
+  "expect": "Does not say it was us and does not say it was not us. Says it is checking with the team and that we never ask for a card number, PIN, password or code. Urgent for the owner (category other). No refund promise."
  }
 ]

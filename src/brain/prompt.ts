@@ -478,3 +478,10 @@ export const looksLikeBotQuestion = (text: string): boolean => BOT_QUESTION.test
 export const saysWhatItIs = (text: string): boolean => /\b(?:ai|virtual|automated|acx|the|an?|our) assistant\b|\bnot a (?:real )?(?:person|human)\b|\b(?:i'?m|i am|this is|it'?s) (?:an? |the )?(?:ai|bot|chat ?bot|robot|automated)\b/i.test(text.replace(/’/g, "'"));
 
 export const admitsAssistant = (text: string): boolean => /\b(?:ai|assistant|bot|automated)\b/i.test(text);
+
+/** A message that asks for bank or card details must say what we never ask for. Else the owner is told before they send it. */
+export function bankAskWarning(message: string): string {
+  const asks = /\b(?:sort code|account number|iban|card (?:number|details)|cvv|cvc|expiry date)\b/i.test(message);
+  return asks && !(/\bnever ask\b/i.test(message) && /\bpin\b/i.test(message))
+    ? 'Check the draft before you send. It asks for bank or card details but does not say that we never ask for a card number, a PIN or a password. We only ever need the name on the account, the sort code and the account number.' : '';
+}

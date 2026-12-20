@@ -94,6 +94,17 @@ describe('order messages', () => {
     expect((await api('/api/ask/send', { body: { ...body, order: '#999999' } })).status).toBe(400);
     expect((await api('/api/ask', { body: { messages: [{ from: 'owner', text: 'email customer 999998 and tell them it shipped' }] } })).data.send).toBeNull();
   });
+  it('Ask warns before a bank details message goes out without the safety line', async () => {
+    const n = 213000 + Math.floor(Math.random() * 999);
+    shop.state.orders = [order(`#${n}`, { email: 'kim@example.com', totalPriceSet: { shopMoney: { amount: '595.0', currencyCode: 'GBP' } } })];
+    const ask = (text: string) => api('/api/ask', { body: { messages: [{ from: 'owner', text }] } }).then((r) => r.data);
+    // The test brain repeats the owner's words, so this draft asks for bank details with no safety line.
+    const bare = await ask(`message order ${n} and ask for their sort code and account number for the refund`);
+    expect(bare.send.order).toBe(`#${n}`);
+    expect(bare.reply).toContain('Check the draft before you send');
+    const safe = await ask(`message order ${n}: send your sort code and account number. We will never ask for your card number or PIN.`);
+    expect(safe.reply).not.toContain('Check the draft before you send');
+  });
   it('Ask reads the latest orders from Shopify only when the owner asks about orders', async () => {
     shop.state.orders = [order('#93001', { displayFinancialStatus: 'PAID', totalPriceSet: { shopMoney: { amount: '595.00', currencyCode: 'GBP' } } })];
     const ask = (text: string) => api('/api/ask', { body: { messages: [{ from: 'owner', text }] } });

@@ -20,14 +20,19 @@ export const orderNumberIn = (text: string): string | null =>
 const ASKS = /\b(where(?:'?s| is| are)? (?:my|the) (?:order|kit|bundle|parcel|package|battery|delivery)|track(?:ing)?(?: number| info| link)?\b|has (?:my|it) (?:been )?(?:shipped|dispatched|sent|posted)|(?:shipped|dispatched|sent|posted) (?:it|my order|yet)|when (?:will|is) (?:my|it|the) .{0,30}(?:arrive|come|deliver|ship|here)|order (?:status|update)|not (?:arrived|received|come)|still (?:waiting|not here|hasn'?t)|any (?:update|news) on (?:my|the) order|(?:ship|send|deliver|get) (?:it |this |my order )?(?:any )?(?:faster|quicker|sooner)|speed (?:it|this|my order) up|i (?:ordered|bought|paid)\b)/i;
 export const asksAboutOrder = (text: string): boolean => ASKS.test(text.replace(/[’‘]/g, "'"));
 
-interface OrderNode {
+export interface OrderNode {
   name: string; createdAt: string; cancelledAt: string | null; email: string | null; phone: string | null;
   displayFulfillmentStatus: string;
   shippingAddress?: { countryCodeV2: string | null; phone?: string | null; firstName?: string | null } | null;
   shippingLine?: { title: string | null } | null;
   lineItems: { nodes: { title: string; variantTitle: string | null }[] };
   fulfillments: { createdAt: string; displayStatus: string | null; trackingInfo: { number: string | null; url: string | null; company: string | null }[] }[];
+  // The money, read only for the owner (OWNER_QUERY).
+  displayFinancialStatus?: string | null; totalPriceSet?: Money | null;
+  refunds?: { createdAt: string; note: string | null; totalRefundedSet?: Money | null }[];
+  transactions?: { kind: string; status: string; createdAt: string; amountSet?: Money | null }[];
 }
+interface Money { shopMoney?: { amount: string; currencyCode: string } | null }
 
 const QUERY = `query($q: String!) { orders(first: 3, sortKey: CREATED_AT, reverse: true, query: $q) { nodes {
   name createdAt cancelledAt email phone displayFulfillmentStatus
@@ -121,20 +126,48 @@ export const ownerOrderIn = (text: string): string | null =>
 /** One order for the owner: who to write to and what it is. */
 export interface OwnerOrder { name: string; first_name: string | null; email: string | null; phone: string | null; facts: string }
 
-/** The order with exactly this number, or null. Throws when Shopify cannot be read. Read only. */
-export async function findOrder(env: Env, number: string): Promise<OwnerOrder | null> {
-  const res = await adminGraphQL<{ orders: { nodes: OrderNode[] } }>(env, QUERY, { q: `name:${number}` });
-  const o = (res.orders?.nodes ?? []).find((n) => digits(n.name) === number);
-  if (!o) return null;
+// The same order with its money: what was paid, what Shopify shows as refunded and a refund that failed.
+const OWNER_QUERY = QUERY.replace('displayFulfillmentStatus', `displayFulfillmentStatus displayFinancialStatus
+  totalPriceSet { shopMoney { amount currencyCode } }
+  refunds(first: 5) { createdAt note totalRefundedSet { shopMoney { amount currencyCode } } }
+  transactions(first: 10) { kind status createdAt amountSet { shopMoney { amount currencyCode } } }`);
+const cash = (m?: Money | null): string | null => {
+  const n = Number(m?.shopMoney?.amount);
+  return m?.shopMoney && n > 0 ? (m.shopMoney.currencyCode === 'GBP' ? `£${n.toFixed(2)}` : `${n.toFixed(2)} ${m.shopMoney.currencyCode}`) : null;
+};
+
+/** What the owner's agent is told about one order: what it is, where it is and the money. */
+export function ownerOrderFacts(o: OrderNode): string {
   const iso = o.shippingAddress?.countryCodeV2 ?? null;
   const items = o.lineItems.nodes.map((l) => `${l.title}${l.variantTitle ? ` (${l.variantTitle})` : ''}`).join(', ');
   const tracking = o.fulfillments.flatMap((f) => f.trackingInfo).filter((t) => t.number).map((t) => `${t.number}${t.company ? ` with ${t.company}` : ''}`).join(', ');
   const status = o.cancelledAt ? 'cancelled' : tracking ? `shipped, tracking ${tracking}` : 'not shipped yet';
+  const total = cash(o.totalPriceSet);
+  const refunds = (o.refunds ?? []).map((r) => ({ sum: cash(r.totalRefundedSet), at: r.createdAt.slice(0, 10), note: (r.note ?? '').replace(/\s+/g, ' ').trim().slice(0, 200) })).filter((r) => r.sum);
+  const failed = (o.transactions ?? []).filter((t) => t.kind === 'REFUND' && /FAIL|ERROR/.test(t.status) && cash(t.amountSet));
+  return [
+    `Order ${o.name}, placed ${o.createdAt.slice(0, 10)}${iso ? `, shipping to ${iso}` : ''}. Items: ${items || 'not shown'}. Status: ${status}.`,
+    total ? `Order total: ${total}${o.displayFinancialStatus ? `, payment ${o.displayFinancialStatus.toLowerCase().replace(/_/g, ' ')}` : ''}.` : '',
+    // Shopify only records that a refund was made: the owner knows whether the money arrived.
+    refunds.length ? `Refunds recorded in Shopify (a record, not proof the money reached them): ${refunds.map((r) => `${r.sum} on ${r.at}`).join(', ')}.` : total ? 'No refund is recorded in Shopify for this order.' : '',
+    ...refunds.filter((r) => r.note).map((r) => `Staff note on the refund of ${r.at}, for the owner only and never for the customer: "${r.note}"`),
+    ...failed.map((t) => `A refund of ${cash(t.amountSet)} to their original payment was tried on ${t.createdAt.slice(0, 10)} and failed.`),
+  ].filter(Boolean).join(' ');
+}
+
+/** The order with exactly this number, or null. Throws when Shopify cannot be read. Read only. */
+export async function findOrder(env: Env, number: string): Promise<OwnerOrder | null> {
+  const read = (query: string) => adminGraphQL<{ orders: { nodes: OrderNode[] } }>(env, query, { q: `name:${number}` });
+  // If Shopify refuses the money fields, the order is still found without them.
+  const res = await read(OWNER_QUERY).catch(() => read(QUERY));
+  const o = (res.orders?.nodes ?? []).find((n) => digits(n.name) === number);
+  if (!o) return null;
+  const iso = o.shippingAddress?.countryCodeV2 ?? null;
   return {
     name: o.name, first_name: (o.shippingAddress?.firstName ?? '').trim() || null,
     email: (o.email ?? '').trim().toLowerCase() || null,
     phone: toE164(o.phone, iso, 'GB') ?? toE164(o.shippingAddress?.phone, iso, 'GB'),
-    facts: `Order ${o.name}, placed ${o.createdAt.slice(0, 10)}${iso ? `, shipping to ${iso}` : ''}. Items: ${items || 'not shown'}. Status: ${status}.`,
+    facts: ownerOrderFacts(o),
   };
 }
 

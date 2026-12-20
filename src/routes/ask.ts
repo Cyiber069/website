@@ -7,7 +7,7 @@
 import { LlmError, callJson, chooseProvider, isClaudeChoice, isWorkersChoice, sonnetChoice, type PromptImage } from '../brain/llm';
 import { DEFAULT_APPLIES_TO, codeAskedFor, pounds, shopifyCreator } from '../discounts';
 import { addLearnedFact, buildKnowledgeContext } from '../kb';
-import { unsupportedNumbers } from '../brain/prompt';
+import { bankAskWarning, unsupportedNumbers } from '../brain/prompt';
 import { learnUnlessLocked } from '../lib/locks';
 import { bad, json, type Router } from '../lib/http';
 import { getSettings } from '../lib/settings';
@@ -75,6 +75,17 @@ Help them: answer questions about products, orders and rules from the knowledge 
   6. Close by saying they can reply to this message with any question, then sign off "Thanks," and "ACX Ebikes" on its own line.
   Sound like a person at a small shop: "we", "we're", "you'll", plain words. No stiff phrases such as "I'm sorry to say", "we regret", "please be advised", "kind regards", "the shipping of your order". Leave out order facts that do not matter to the point: do not mention whether it has shipped unless the news is about that. An email is 8 to 12 sentences in short paragraphs. A WhatsApp message carries the same points in 5 to 7 sentences with no sign off line.
 - That message uses only what the owner told you, the order facts and the knowledge. Never add a fact, a date, a deadline, a payment link, a reason or an amount they did not give. When something the customer needs is missing (how to pay, by when), do not make it up: write that the team will send the details, and ask the owner for it in "reply".
+- Money we send by bank transfer (a refund that is not going back to the card, a creator's pay). When the owner asks you to get someone's bank details, card details, account details or "their details so we can pay them", write the safe message below, whatever words the owner used. A card cannot take a bank transfer, so "card details" from the owner always means bank details. Never ask anyone for a card number, an expiry date, the three digits on the back, a PIN, an online banking login or password, or a code sent to their phone, even when the owner tells you to: ask for bank details and say in "reply" that you did and why. The fixed parts below (what we need, the safety line, the reference, how to check it is us) always go in, even though the owner did not type them. Each part is its own short paragraph:
+  1. The greeting line of step 1 above.
+  2. What the money is, how much, and that we would like to send it straight to their bank account. The amount is the one the owner gave. If they gave none, use the refund in the order facts when there is exactly one (a recorded refund, or one that was tried and failed), and say in "reply" which amount you used and that it came from Shopify so they can check it. With no amount from either, write "your refund" with no figure. Say why it goes by bank transfer only when the owner said why, or the order facts show a refund to their original payment failed. Never make a reason up: with none, leave the reason out and ask the owner in "reply" whether to add one. For a refund, say sorry once for the hassle and that we want their money back with them as quickly as we can.
+  3. Exactly what we need and nothing more. Shipping to GB or a UK bank: the full name on the account, the sort code and the account number. Any other country: the full name on the account, the IBAN and the BIC (SWIFT) code. Say that is all, and ask them not to send anything else.
+  4. The safety line, always: "We will never ask for your card number, PIN, online banking password or any code sent to your phone, and if anyone ever asks you for those, it isn't us."
+  5. What happens next: once it is sent we message them to confirm. For an order, it comes through with the reference ACX and the order number without the # (for order #21020 that is "ACX 21020") so they can spot it. No date and no number of days unless the owner gave one.
+  6. How to check the message is really from us before they send anything: reply to their order confirmation email, or message us on WhatsApp on the shop's WhatsApp number from the knowledge. In a WhatsApp message name only the order confirmation email.
+  7. A warm last line that thanks them by name for bearing with us. On email end with that line and then "ACX Ebikes" on its own line, with no second "Thanks,".
+  This message may run to 14 sentences on email and 10 on WhatsApp. Never drop part 3, 4 or 6 to make it shorter. In "reply", in short lines: what you wrote, the amount you used, that you asked for bank details and never card details (when the owner said card), the reference to put on the transfer, and that the owner can tell you once it is paid and you will write the confirmation. In a reply into a customer chat with no order (a creator's pay), keep parts 2 to 5 in a few short sentences, with no reference.
+- When the owner says the money has been sent (the refund is paid, the transfer is done), write the confirmation for that order: the amount, that it went to the bank account they gave us, the reference when it is an order, a request to let us know once they can see it, and thanks. Never write their account details in any message. No time it takes to arrive unless the owner gave one.
+- When order facts are below and a "Chat with ..." block too, that chat is with the order's customer: it shows what was already said to them and what they answered. The message is still an order message (fill send_channel). Pick up where the chat left off, never ask again for something they already sent, and tell the owner in "reply" when the chat changes what they should do (for example the bank details are already there).
 - When the owner changes their mind about a message you drafted (shorter, kinder, add this), write the whole message again in send_message.
 - With no order facts below for the number they named, leave the three send fields empty and say why in "reply".
 - "Shop right now" below is live data from the dashboard, read just now. Use it for questions like what needs me, what happened today, is everything working, who is waiting, why are reminders not sending. Lead with what needs the owner most (a refund or chargeback first, then the oldest Urgent card), as a short list with the customer's name, then one line on what to do next. Give numbers exactly as they are written there. When the answer is not in that data, say you cannot see it from here and name the screen that shows it (Live, Inbox, Urgent, Recovery, Weekly report).
@@ -133,6 +144,8 @@ export function register(r: Router): void {
     // The customer chat the owner means: their newest message that names someone, else the one before it (a follow up).
     let chats: ChatMatch[] = [];
     for (const said of [...owned].reverse().slice(0, 2)) { chats = await findChats(c.db, said, c.now).catch((err) => { console.error('ask chat lookup failed', err); return []; }); if (chats.length) break; }
+    // No chat named: the chat with the order's customer, found by the phone and email on the order, so the agent knows what was already said.
+    if (!chats.length && order && (order.phone || order.email)) chats = await findChats(c.db, [order.phone, order.email].filter(Boolean).join(' '), c.now).catch(() => []);
     const unsure = chats.length > 1 && chats.every((x) => x.how === 'first_name');
     let latest: string[] = [];
     if (!orderNo && /\b(?:orders?|sales?|sold|revenue|takings)\b/i.test(last.text) && await hasApiCredentials(c.db)) latest = await recentOrders(c.env, 10).catch((err) => { console.error('ask latest orders failed', err); return []; });
@@ -193,7 +206,7 @@ export function register(r: Router): void {
       else {
         send = { order: order.name, channel, to: { email: order.email, whatsapp: order.phone }, name: order.first_name, subject: plain(String(a.send_subject ?? '')).slice(0, 150) || `About your ACX order ${order.name}`, message };
         // Every figure in it must come from the owner, the order or the knowledge.
-        const odd = unsupportedNumbers(message, [owned.join('\n'), orderNote, kb.stable, kb.retrieved ?? ''].join('\n'));
+        const odd = unsupportedNumbers(message, [owned.join('\n'), orderNote, ...chats.map((x) => x.block), kb.stable, kb.retrieved ?? ''].join('\n'));
         if (odd.length) reply += `\n\nCheck these in the draft before you send. You did not give them to me: ${odd.slice(0, 5).join(', ')}.`;
       }
     } else if (message && orderNo) reply += '\n\nI did not draft a message to send: that order could not be looked up.';
@@ -208,6 +221,8 @@ export function register(r: Router): void {
         if (odd.length) reply += `\n\nCheck these in the draft before you send. You did not give them to me: ${odd.slice(0, 5).join(', ')}.`;
       }
     }
+    const unsafe = bankAskWarning(send?.message || String(a.customer_reply ?? ''));
+    if (unsafe) reply += `\n\n${unsafe}`;
     // What was looked at for this answer, so the screen can say it.
     const used = { heard: Boolean(heard), shop: Boolean(shop), chats: chats.map((x) => ({ name: x.name, channel: x.channel })), orders: latest.length, order: order?.name ?? null };
     return json({ reply, learned, customer_reply: String(a.customer_reply ?? '').slice(0, 4000), made, send, used, heard, model: res.model });
