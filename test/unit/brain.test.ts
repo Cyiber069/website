@@ -384,6 +384,19 @@ describe('enforceDecision', () => {
     expect(d.parts).toEqual([]);
   });
 
+  it('never types what it is under that policy: the exact chat the owner sent (2026-12-20), and unasked too', () => {
+    // The model missed the flag and wrote the admission anyway: code still stops it and the owner gets the question.
+    const asked = enforce(raw({ parts: ["It's the ACX assistant, not a person. Whenever you send that photo I'll check the fit"] }), [inMsg('js asking is this an ai or real person')], settings({ bot_question_policy: 'escalate' }));
+    expect([asked.action, asked.escalate!.category, asked.parts]).toEqual(['escalate', 'bot_question', []]);
+    expect(asked.escalate!.reason).toMatch(/Answer it yourself/);
+    // Nobody asked and the draft says it anyway: nothing of it goes out.
+    const unasked = enforce(raw({ parts: ['This is the ACX assistant. The 2000W kit fits a 26 inch wheel'] }), [inMsg('does the 2000w fit a 26 inch wheel')], settings({ bot_question_policy: 'escalate' }));
+    expect(unasked.parts).toEqual([]);
+    // A normal answer is left alone ("pedal assist" is not the agent talking about itself).
+    const normal = enforce(raw({ parts: ['The kit has five pedal assist levels'] }), [inMsg('how many assist levels')], settings({ bot_question_policy: 'escalate' }));
+    expect([normal.action, normal.parts.length]).toEqual(['reply', 1]);
+  });
+
   it('detects opt out requests even when the model misses them', () => {
     expect(enforce(raw({ parts: ['no worries'] }), [inMsg('STOP')]).flags.opt_out).toBe(true);
     expect(enforce(raw({ parts: ['no worries'] }), [inMsg('please stop messaging me')]).flags.opt_out).toBe(true);

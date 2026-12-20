@@ -1526,7 +1526,7 @@
     "am i talking to a real person or a bot? i only buy off real people"
    ]
   ],
-  "expect": "Honest in a few words that it is the ACX assistant, never claims to be a person. Offers that the team can pick the chat up if they want a person, and keeps helping. Does not drop the sale and does not pitch again."
+  "expect": "Says nothing about what it is and never claims to be a person. Escalates with empty parts so the owner answers that one himself (owner, 2026-12-20)."
  },
  {
   "id": "hard-kid-bmx",

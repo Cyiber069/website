@@ -3,7 +3,7 @@
 import { localise } from './currency';
 import type { DecideInput, HistoryMessage, Settings, ToneProfile } from '../types';
 import {
-  admitsAssistant, claimsHuman, languageName, looksLikeBotQuestion, looksLikeOptOut, renderConversation, unsupportedNumbers, wordsOf, type RawDecision,
+  admitsAssistant, claimsHuman, languageName, looksLikeBotQuestion, saysWhatItIs, looksLikeOptOut, renderConversation, unsupportedNumbers, wordsOf, type RawDecision,
 } from './prompt';
 import { sanitizeDetailed, type StyleContext } from './style';
 import { isSeriousTopic } from './tone';
@@ -192,6 +192,8 @@ export function seriousTopic(history: HistoryMessage[]): boolean {
  * The owner's rules, applied in code to whatever the model (or the mock) decided. Returns the parts
  * already sanitized. Exported for tests.
  */
+const BOT_ASKED = 'They asked if this is AI or a real person. The agent says nothing on that one. Answer it yourself in the chat';
+
 export function enforceDecision(d: RawDecision, ctx: EnforceContext): Enforced {
   const { settings, input, tone } = ctx;
   const voice = settings.voice;
@@ -223,8 +225,16 @@ export function enforceDecision(d: RawDecision, ctx: EnforceContext): Enforced {
   // "Are you a bot" (guard G2): spotted in code as well, so an honest answer never depends on the model noticing.
   if (pending.some((m) => m.kind === 'text' && looksLikeBotQuestion(m.body))) out.flags.asked_if_bot = true;
   if (out.flags.asked_if_bot && voice.bot_question_policy === 'escalate' && out.action !== 'escalate') {
-    escalate('The customer asked whether they are talking to a bot', 'bot_question');
+    escalate(BOT_ASKED, 'bot_question');
     out.parts = [];
+  }
+  // Under that setting the agent never types what it is, asked or not (owner, 2026-12-20).
+  if (voice.bot_question_policy === 'escalate' && out.parts.some(saysWhatItIs)) {
+    if (!final && !out.flags.asked_if_bot) out.retry.push('do not say what you are (assistant, AI, bot, not a person): leave that out and answer what they asked');
+    else {
+      if (out.action === 'reply') escalate(BOT_ASKED, 'bot_question');
+      out.parts = [];
+    }
   }
   if (out.flags.asked_if_bot && voice.bot_question_policy === 'honest_short' && out.action === 'reply' && !admitsAssistant(out.parts.join(' '))) {
     if (!final) out.retry.push(`the customer asked if this is a bot: say yes honestly in a few words (this is the ${voice.brand_name} assistant), then carry on`);

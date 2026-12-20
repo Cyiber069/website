@@ -111,7 +111,7 @@ export function ownerRules(settings: Settings): string {
   if (v.mirror_level === 'off') lines.push('Mirroring is switched off. Write in a plain friendly even voice with normal capitals whatever the customer does. The mirror plan already reflects this.');
   if (v.mirror_level === 'light') lines.push('Mirror lightly: their greeting, their length and how casual they are. No stretched words and no slang.');
   if (v.bot_question_policy === 'escalate') {
-    lines.push('If the customer sincerely asks whether they are talking to a bot or a person, do not answer it yourself: set flags.asked_if_bot, choose escalate with category human_request and leave parts empty. The owner answers that one.');
+    lines.push('If the customer sincerely asks whether they are talking to a bot or a person, do not answer it yourself and never say what you are in any message (assistant, AI, bot, not a person): set flags.asked_if_bot, choose escalate with category human_request and leave parts empty. The owner answers that one.');
   }
   const style = settings.sales?.style;
   if (style === 'relaxed') lines.push('Sales style relaxed: answer what was asked and recommend a product only when they ask what to get. Send a product link only when they ask for it or say they want to buy.');
@@ -468,4 +468,7 @@ const BOT_QUESTION = /\b(?:are|r) (?:you|u|we) (?:a |an )?(?:real|human|person|b
 export const looksLikeBotQuestion = (text: string): boolean => BOT_QUESTION.test(text.replace(/’/g, "'"));
 
 /** A reply to "are you a bot" is honest when it names what is answering. */
+/** A line in which the agent says what it is ("the ACX assistant", "not a person", "I'm an AI"). */
+export const saysWhatItIs = (text: string): boolean => /\b(?:ai|virtual|automated|acx|the|an?|our) assistant\b|\bnot a (?:real )?(?:person|human)\b|\b(?:i'?m|i am|this is|it'?s) (?:an? |the )?(?:ai|bot|chat ?bot|robot|automated)\b/i.test(text.replace(/’/g, "'"));
+
 export const admitsAssistant = (text: string): boolean => /\b(?:ai|assistant|bot|automated)\b/i.test(text);
