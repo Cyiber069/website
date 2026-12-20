@@ -65,14 +65,14 @@ describe('sales playbook in the prompt', () => {
       expect(Object.keys(a)).toEqual(Object.keys((DECISION_SCHEMA as any).properties));
       expect(validateSales(a.sales)).not.toBeNull();
     }
-    expect(answers.filter((a) => a.parts.some((p: string) => /https:\/\/shop\.example\/products\//.test(p)))).toHaveLength(2);
+    expect(answers.filter((a) => a.parts.some((p: string) => /https:\/\/shop\.example\/products\//.test(p)))).toHaveLength(1);
     expect(answers.some((a) => a.escalate?.category === 'product_support')).toBe(true);
   });
 
   it('adds the owner chosen sales style to the owner rules only when it is not the default', () => {
     expect(ownerRules(settings())).toBe('');
     expect(ownerRules(settings({ sales: { ...DEFAULT_SETTINGS.sales, style: 'relaxed' } }))).toMatch(/Sales style relaxed/);
-    expect(ownerRules(settings({ sales: { ...DEFAULT_SETTINGS.sales, style: 'keen' } }))).toMatch(/always end with the product link/);
+    expect(ownerRules(settings({ sales: { ...DEFAULT_SETTINGS.sales, style: 'keen' } }))).toMatch(/always end with a clear next step/);
     // The cached first block never changes with the style.
     expect(decideInstructions(settings({ sales: { ...DEFAULT_SETTINGS.sales, style: 'keen' } }))).toBe(decideInstructions(settings()));
   });

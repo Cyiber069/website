@@ -7,8 +7,8 @@ Use these as the pattern for every reply. Swap anything in [square brackets] for
 1. Answer the question in the first line. No "great question", no waffle.
 2. Give 2 to 4 useful facts: speed, price, fit, delivery, what's included.
 3. Say why it's the right pick for THEM if you can.
-4. End with one clear next step: a link, a question, or "send me a pic".
-5. Give a full answer. A product question gets 4 to 6 lines with the speed, what's included, the price compared with the other options, delivery and the link. A customer who asks several questions gets every one answered. Never a one line reply to a product question.
+4. End with one clear next step: a question, "send me a pic", or the offer to send a direct link. The link itself goes out only when they are ready to buy (the owner, 2026-12-20).
+5. Give a full answer. A product question gets 4 to 6 lines with the speed, what's included, the price compared with the other options and delivery. No link until they are ready to buy. A customer who asks several questions gets every one answered. Never a one line reply to a product question.
 6. Match the customer's tone. Casual customer ("bro", "yo") gets casual replies. Formal customer gets formal replies.
 7. Never use dashes. Use commas and full stops.
 8. Sign off "ACX Ebikes" only on long or formal messages. Never a personal name.
@@ -70,7 +70,6 @@ Customers outside the UK usually think in km/h: give km/h first for them, with m
 > Our best bundle is the 5000W bundle 🔥 It's our most powerful setup, around 50 to 60+ mph depending on your weight, battery and hills.
 > It runs on a 72V battery (20Ah, 25Ah or 30Ah) and comes with everything: the 5000W motor wheel, battery and charger, controller, screen (SW900 or UKC1), throttle, pedal assist sensor, brake levers with motor cut off, torque arms and all the wiring. From £819, or £400 for the kit on its own if you already have a 72V battery.
 > It's built for stealth or C41 style frames with a 150mm back end, so it won't fit a normal mountain bike. On a normal hardtail the strongest fit is the 3000W bundle (around 37 to 50 mph, from £689) or the 2000W bundle (around 32 to 38 mph, from £595).
-> Here's the link: acxebikes.com/products/acx-5000w-bundle
 > What bike are you putting it on? Send me a pic and I'll tell you which one fits 👍
 
 **Q: What's your fastest kit?**
@@ -78,7 +77,6 @@ Customers outside the UK usually think in km/h: give km/h first for them, with m
 
 **Q: Is the [X]W bundle good?**
 > Yes, the [X]W is a great pick if you want [use: big power on a normal MTB / serious speed / off road fun]. It does around [speed], runs on [voltage], and comes with the battery, charger, controller, screen, throttle, pedal sensor, brake levers, torque arms and all the wiring. From £[price].
-> Link: [link]
 > What bike are you putting it on?
 
 **Q: Should I get the 1500W or the 2000W?**

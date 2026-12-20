@@ -117,7 +117,7 @@ export function ownerRules(settings: Settings): string {
   }
   const style = settings.sales?.style;
   if (style === 'relaxed') lines.push('Sales style relaxed: answer what was asked and recommend a product only when they ask what to get. Send a product link only when they ask for it or say they want to buy.');
-  if (style === 'keen') lines.push('Sales style keen: once you know what fits, always end with the product link and a clear next step. Still one question at a time, still no pressure.');
+  if (style === 'keen') lines.push('Sales style keen: once you know what fits, always end with a clear next step: the offer to send the link, or the link itself once they are ready to buy. Still one question at a time, still no pressure.');
   if (v.banned_phrases.length) lines.push(`Never use these phrases: ${v.banned_phrases.map((p) => p.trim()).filter(Boolean).join(' | ')}`);
   if (v.extra_rules.trim()) lines.push(v.extra_rules.trim());
   if (!lines.length) return '';
