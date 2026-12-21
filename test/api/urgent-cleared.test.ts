@@ -13,6 +13,9 @@ describe('Urgent clears itself when the owner answers in the chat', () => {
     expect(asked.action).toBe('escalate');
     const convId = asked.conversation_id!;
     expect((await urgentOf(convId)).map((u) => u.status)).toEqual(['open']);
+    // The laptop is told to watch that chat, so it looks again when our side wrote last (extension 0.7.7).
+    const watched = async () => ((await sync(['whatsapp'])).data as unknown as { watch: { channel: string; key: string }[] }).watch.some((w) => w.channel === 'whatsapp' && w.key === thread);
+    expect(await watched()).toBe(true);
 
     // The owner replies from their phone: the extension reads it as an outgoing message the agent did not send.
     await inbound('whatsapp', thread, [
@@ -22,6 +25,7 @@ describe('Urgent clears itself when the owner answers in the chat', () => {
     const after = await urgentOf(convId);
     expect(after.map((u) => u.status)).toEqual(['dismissed']);
     expect(after[0]!.owner_answer).toMatch(/yourself/);
+    expect(await watched()).toBe(false);
     // No reply from the agent is left queued for that chat.
     const queued = (await sql(`SELECT COUNT(*) AS n FROM outbox WHERE conversation_id = ? AND status IN ('pending', 'leased', 'review') AND source IN ('auto', 'holding')`, [convId])).data.results[0].n;
     expect(queued).toBe(0);

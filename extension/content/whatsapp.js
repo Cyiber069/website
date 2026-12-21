@@ -460,7 +460,7 @@
     return { threads };
   }
 
-  async function scan() {
+  async function scan({ watch } = {}) {
     if (!Q('state.loggedIn')) return { threads: [] };
     await closeDialogs();
     await resetList();
@@ -472,6 +472,15 @@
     const now = Date.now();
     const firstScan = !rowSeen.size;
     let earlyPicks = 0;
+    // Chats with an open Urgent card (from the server, by chat id, title or phone): looked at again when our side wrote last.
+    const list = Array.isArray(watch) ? watch : [];
+    const urgent = { jids: new Set(list.map((w) => w.key).filter(Boolean)), titles: new Set(list.map((w) => normTitle(w.title || '')).filter(Boolean)), phones: new Set(list.map((w) => digitsOf(w.phone).slice(-9)).filter((d) => d.length === 9)) };
+    const isWatched = (r) => {
+      const nt = normTitle(r.title);
+      const info = byTitle[nt] && byTitle[nt].length === 1 ? byTitle[nt][0] : null;
+      const jid = (info && info.jid) || (known[r.title] && known[r.title].jid) || '';
+      return (jid && urgent.jids.has(jid)) || urgent.titles.has(nt) || (isPhoneTitle(r.title) && urgent.phones.has(digitsOf(r.title).slice(-9)));
+    };
     for (const r of rows) {
       // A chat counts as new when it has an unread badge, OR when its last message changed since the
       // last look and is not ours: reading the message on the phone clears the badge everywhere.
@@ -487,7 +496,15 @@
       const sig = rowThreadSig(r);
       rowSeen.set(r.title, { time: r.time, preview, stamp: ACX.stableTime(prev && prev.stamp, r.time) });
       if (r.pinned) continue; // the owner's own chat: never read by the agent
-      if (r.lastMine || !(r.unread || changed)) continue; // nothing new from the customer
+      if (r.lastMine) {
+        // Our side wrote last. Read it only when that may be the owner's own answer (typed on the phone or in
+        // this tab): the row just changed, or the chat has an open Urgent card, and the words are not ones
+        // this page sent for the agent. The server then clears the card. Read once per message (sig).
+        const byHand = ((prev && changed) || isWatched(r)) && !ACX.sentHere(r.preview) && !typing;
+        if (byHand && isPersonRow(r, titleCount, byTitle)) threads.push({ key: r.title, title: r.title, unread: 0, preview: r.preview, is_group: false, sig: `mine|${sig}`, ts_max: ACX.labelTimeMax(r.time, now) });
+        continue;
+      }
+      if (!(r.unread || changed)) continue; // nothing new from the customer
       if (!isPersonRow(r, titleCount, byTitle)) continue;
       threads.push({ key: r.title, title: r.title, unread: r.unread || 1, preview: r.preview, is_group: false, sig, ts_max: ACX.labelTimeMax(r.time, now) });
     }

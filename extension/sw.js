@@ -421,11 +421,16 @@ async function laneOp(lane, op, args, timeoutMs) {
 
 // ---- scanning and reading -------------------------------------------------------------------------
 
+// Chats with an open Urgent card, from the last sync: [{ channel, key, title, phone }]. The tabs look at these
+// again when our side wrote last, so an answer the owner sent by hand (phone or app) clears the card.
+let urgentWatch = [];
+const watchOf = (lane) => urgentWatch.filter((w) => w && w.channel === lane.channel);
+
 async function scanLane(lane) {
   const T = await timing();
   lane.scanWanted = 0;
   await patchHealth(lane, { last_scan_at: Date.now() });
-  const scan = await laneOp(lane, 'scan', {}, 25_000);
+  const scan = await laneOp(lane, 'scan', { watch: watchOf(lane) }, 25_000);
   lane.lastScanAt = Date.now();
   if (!scan.ok || !Array.isArray(scan.data?.threads)) {
     await patchHealth(lane, { last_error: plainError(scan) });
@@ -446,7 +451,7 @@ async function scanLane(lane) {
   if (!h.sweep_at) await patchHealth(lane, { sweep_at: now }); // the first one comes a full period after start
   else if (now - h.sweep_at >= T.sweep_ms) {
     await patchHealth(lane, { sweep_at: now });
-    const sw = await laneOp(lane, 'sweep', {}, 40_000);
+    const sw = await laneOp(lane, 'sweep', { watch: watchOf(lane) }, 40_000);
     if (sw.ok && Array.isArray(sw.data?.threads)) {
       for (const t of sw.data.threads) {
         if (!t || !t.key || t.is_group || live.has(t.key)) continue; // the scan already covers it
@@ -1646,6 +1651,7 @@ async function syncOnce() {
     if (res.selectors) patch.selectors = res.selectors;
     await store.set(patch);
     dropCancelled(res.cancelled);
+    urgentWatch = Array.isArray(res.watch) ? res.watch.slice(0, 60) : [];
     // The dashboard asked this laptop to open a tab (from the phone or another laptop).
     if (Array.isArray(res.commands) && res.commands.length) runCommands(res.commands).catch((err) => console.warn('[acx] command failed', err?.message || err));
     if (!paused && config?.enabled !== false) {

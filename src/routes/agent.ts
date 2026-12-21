@@ -301,7 +301,13 @@ export function register(r: Router): void {
     // out, a takeover) are named so they are dropped instead of sent.
     const rawStatus = (body.status && typeof body.status === 'object' ? body.status : {}) as Record<string, unknown>;
     const held = Array.isArray(rawStatus.held) ? rawStatus.held.filter((x): x is string => typeof x === 'string' && x.length <= 40).slice(0, 40) : [];
-    const [sel, vision, cancelled, guard] = await Promise.all([selectorPack(c.db), visionState(c.db, settings, c.now), droppedJobs(c.db, held), budget(c.db, c.now)]);
+    // Chats with an open Urgent card (0.7.7 and up): the laptop looks at them again when our side wrote last, so an
+    // answer the owner sent by hand, on the phone or in the app, clears the card. One indexed read, newest 40.
+    const watching = elected.active.some((ch) => ch === 'whatsapp' || ch === 'gmail');
+    const [sel, vision, cancelled, guard, watch] = await Promise.all([selectorPack(c.db), visionState(c.db, settings, c.now), droppedJobs(c.db, held), budget(c.db, c.now),
+      watching ? all<{ channel: Channel; key: string; title: string; phone: string | null }>(c.db,
+        `SELECT cv.channel, cv.external_thread_id AS key, cv.title, ct.phone FROM urgent u JOIN conversations cv ON cv.id = u.conversation_id JOIN contacts ct ON ct.id = cv.contact_id
+         WHERE u.status = 'open' AND cv.channel IN ('whatsapp', 'gmail') GROUP BY cv.id ORDER BY MAX(u.created_at) DESC LIMIT 40`) : []]);
     return json({
       server_time: c.now,
       config: clientConfig(settings, sel.version, c.url.origin, vision, legacy, syncSeconds(guard.level, legacy)),
@@ -311,6 +317,7 @@ export function register(r: Router): void {
       // Newer builds (0.6.0): what this laptop does on each lane, and how long it may. Older ones ignore it.
       lanes: elected.grants,
       commands: cmd.send,
+      watch: watch.filter((w) => elected.active.includes(w.channel)),
       me: { device_id: device.id, name: device.name, person: device.person ?? '' },
     });
   });

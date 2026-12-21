@@ -451,6 +451,14 @@
     for (const [k, at] of ownSent) if (now - at > 2 * 3600_000) ownSent.delete(k);
   }
 
+  /** True when `text` (a list preview, maybe cut short) is something this page sent for the agent lately. */
+  function sentHere(text) {
+    const p = normBody(String(text || '').replace(/(…|\.\.\.)\s*$/, ''));
+    if (!p) return false;
+    for (const k of ownSent.keys()) if (k === p || (p.length >= 8 && (k.startsWith(p) || p.startsWith(k)))) return true;
+    return false;
+  }
+
   /**
    * True when the owner answered the customer by hand after the read `ref` describes: an outgoing
    * message came after the read that is not one of `parts` (this job) and not something the agent sent
@@ -1186,7 +1194,7 @@
     // typing and pacing
     insertText, humanType, clearComposer, instant, cpsOf, pauseScale, humanPause,
     // the end of a thread, and list time labels
-    tailRef, newerInbound, ownerReplied, noteSent, isClock, labelAge, labelTimeMax, timeMoved, stableTime,
+    tailRef, newerInbound, ownerReplied, noteSent, sentHere, isClock, labelAge, labelTimeMax, timeMoved, stableTime,
     // diagnostics + activity
     diag, snapshot, skeleton, watch, nudge, toWorker,
     // photos, and whole videos for the vision model

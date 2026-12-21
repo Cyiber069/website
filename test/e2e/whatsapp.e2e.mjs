@@ -286,6 +286,19 @@ async function main() {
   assert.deepEqual((await sentTo(PINNED)).map((s) => s.text), ['the owner chose to send this']);
   pass('pinned chat: never read or answered by the agent, the owner\u2019s own message still sent; the normal chat answered');
 
+  // ---- 5d. the owner answers an Urgent question from the phone and the customer stays quiet: the card still goes ----------
+  await mock('receive', PLAIN, 'unknown-question about a penny farthing');
+  const nat = await until('the normal chat on the server', () => conversation(PLAIN));
+  const card2 = await until('second Urgent card', async () => (await api('/api/urgent')).urgent.find((u) => u.conversation_id === nat.id && String(u.question).includes('penny farthing')));
+  await until('nothing of the agent left to send in that chat', async () => (await sql(`SELECT COUNT(*) AS n FROM outbox WHERE conversation_id = ? AND status IN ('pending', 'leased')`, [nat.id]))[0].n === 0);
+  await sleep(1500);
+  const byHandAt = Date.now();
+  await mock('ownerSend', PLAIN, 'no mate that one will not fit');
+  await until('the card to go after the owner answered by hand', async () => !(await api('/api/urgent')).urgent.some((u) => u.id === card2.id), { timeout: 40_000 });
+  assert.ok((await sql(`SELECT id FROM messages WHERE conversation_id = ? AND author = 'owner' AND body = 'no mate that one will not fit'`, [nat.id])).length, 'the owner\u2019s own answer is in the chat on the dashboard');
+  await sql('UPDATE conversations SET paused_until = NULL WHERE id = ?', [nat.id]);
+  pass(`the owner answered an Urgent question from the phone, the customer wrote nothing more: the laptop saw it and the card went in ${Math.round((Date.now() - byHandAt) / 1000)} s`);
+
   // ---- 6. groups are ignored ------------------------------------------------------------------------------------------------------
   assert.equal((await sentTo(GROUP)).length, 0, 'nothing sent to the group');
   assert.equal((await sql(`SELECT COUNT(*) AS n FROM outbox WHERE target LIKE '%@g.us%'`))[0].n, 0, 'no job was ever queued for the group');

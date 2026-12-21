@@ -318,6 +318,12 @@ Error codes: `thread_not_found`, `composer_missing`, `composer_busy`, `draft_in_
   `holding` job is cancelled (no alert, no try used) and the chat is marked as waiting, so the extension's
   re-read gets one fresh decision for everything. Any other job (a code message, the owner's words) is
   offered again at once, no try used; refused again, each refusal uses a try, so it fails after 3 with a line on Live.
+* The owner answers by hand and the customer writes nothing more (extension 0.7.7): the laptop still notices. Every sync answer
+  carries `watch`, the WhatsApp and Gmail chats with an open Urgent card (`{ channel, key, title, phone }`, newest 40, one read).
+  The WhatsApp scan reads a row whose last message is ours when the row just changed or the chat is on that list, unless the
+  words are ones this page sent for the agent (`ACX.sentHere`); signature `mine|...`, so once per message. The Gmail sweep reads a
+  listed thread whose last sender is us. The read stores the owner's message and `clearUrgentAnswered` closes the card. TikTok
+  already read a row that changed to words this page did not send. Older builds ignore `watch`.
 * `owner_replied` (newer extensions): an outgoing message that is not the agent's came after the read, so the owner
   answered by hand. `draft_in_chat` (newer extensions): text that is not ours sits in this chat's message box. Both,
   and a `composer_busy` from a build before 0.4.0 whose `error` starts with one of the texts it throws before typing

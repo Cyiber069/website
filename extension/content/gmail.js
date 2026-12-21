@@ -398,9 +398,11 @@
    * unread feed) before the agent saw it. Never changes the view: only works when the inbox list is
    * already showing and the owner is not busy in it.
    */
-  async function sweep() {
+  async function sweep({ watch } = {}) {
     await stateReady;
     if (isStandaloneCompose()) return { threads: [] };
+    // Threads with an open Urgent card: read again when we wrote last, so an answer the owner sent by hand clears the card.
+    const urgent = new Set((Array.isArray(watch) ? watch : []).map((w) => w.key).filter(Boolean));
     const main = mainRoot();
     const route = String(lookup('routes.inbox') || '#inbox');
     const onInbox = !location.hash || location.hash === route || location.hash === '#inbox';
@@ -414,8 +416,9 @@
       // Gmail lists every sender of the thread ("Jake, me"): the last one wrote last.
       const senders = qa('list.sender', row).map((el) => (el.getAttribute('email') || '').toLowerCase()).filter(Boolean);
       const lastFrom = senders.length ? senders[senders.length - 1] : r.email;
-      if (!lastFrom || mine.has(lastFrom)) continue;
-      if (state.skip[r.id] || automatedReason(lastFrom, r.subject)) continue;
+      const byHand = Boolean(lastFrom) && mine.has(lastFrom) && urgent.has(r.id);
+      if (!lastFrom || (mine.has(lastFrom) && !byHand)) continue;
+      if (state.skip[r.id] || (!byHand && automatedReason(lastFrom, r.subject))) continue;
       const at = parseDate(r.date);
       if (at && Date.now() - at > 24 * 3600_000) continue; // older mail is the owner's to deal with
       threads.push({
