@@ -47,6 +47,8 @@ function chats() {
   const all = state.graph.stars.filter((s) => s.group === 'chats'), parts = new Map();
   for (const s of all) parts.set(s.part ?? 'Other', [...(parts.get(s.part ?? 'Other') ?? []), s]);
   const out = [el('h1', 'Chats'), Object.assign(el('p', all.length ? `${all.length} chats. Click one to read it, or just ask me about it.` : 'No chats are in yet. Press the button and take the file from the email.'), { className: 'meta' })];
+  const said = [...$('log').children].filter((e) => /you|jarvis/.test(e.className) && e.textContent.trim()); // what we said just now, all of it
+  if (said.length) { const d = el('div'); d.className = 'text'; d.append(...said.map((e) => el('p', `${/you/.test(e.className) ? 'You' : 'Jarvis'}: ${e.textContent.trim()}`))); out.push(el('h3', 'Just now'), d); }
   if (!all.length) out.push(el('button', 'Bring in my Claude chats', { onclick: bringChats, className: 'main' }));
   for (const [name, list] of [...parts].sort((a, b) => (a[0] === 'Other') - (b[0] === 'Other') || b[1].length - a[1].length)) {
     const ul = el('ul'); ul.className = 'list';
@@ -276,7 +278,7 @@ function tone(kind) { try { const c = speaker(), t = c.currentTime, g = c.create
 const spans = new Map(); // id of a sentence -> its words on the screen
 let mine = null, his = null, doingRow = null;
 function row(cls, text) { const l = $('log'), e = el('div', text, { className: cls }), low = l.scrollHeight - l.scrollTop - l.clientHeight < 90; l.append(e); while (l.childElementCount > 80) l.firstElementChild.remove(); if (low) l.scrollTop = l.scrollHeight; return e; }
-const down = () => { const l = $('log'); l.scrollTop = l.scrollHeight; };
+const down = () => { const l = $('log'); l.scrollTop = l.scrollHeight; l.classList.remove('old'); clearTimeout(down.t); down.t = setTimeout(function rest() { if (playing || doingRow) down.t = setTimeout(rest, 4000); else l.classList.add('old'); }, 15_000); };
 function yours(text, done) { if (!mine) { his = null; mine = row('you hear', text); } mine.textContent = text; if (done) { mine.className = 'you'; mine = null; } down(); }
 /** What he says, sentence by sentence. The one he is at stands out. */
 function hisLine(x) { doingNow(''); if (!his || his.dataset.whole) { if (his) { his.className = 'jarvis live'; his.textContent = ''; delete his.dataset.whole; } else his = row('jarvis live', ''); spans.clear(); } const e = el('span', `${x.text} `); spans.set(x.id, e); his.append(e); down(); }

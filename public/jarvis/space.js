@@ -7,7 +7,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-export const COLORS = { me: '#eaf2ff', people: '#6db8ff', money: '#3fe0a8', business: '#3b82ff', decisions: '#8f9dff', ideas: '#b892ff', routine: '#38d6ff', taste: '#ff86bd', chats: '#5b74ff', knowledge: '#ffd9f2', other: '#8fa3c4' };
+export const COLORS = { me: '#fff1dc', people: '#ffa15e', money: '#4fe3a1', business: '#ffc247', decisions: '#7ea6ff', ideas: '#c48cff', routine: '#58d3ff', taste: '#ff7fb6', chats: '#ff6a3d', knowledge: '#c8957a', other: '#b9b0a4' };
 const GROUPS = Object.keys(COLORS);
 /** Spots on the arms of the four galaxies, picked where the pictures are bright: x and y from -32000 to 32000. */
 const ARMS = new Int16Array(await (await fetch('/arms.bin')).arrayBuffer()), SPOTS = 6000;
@@ -75,7 +75,7 @@ void main(){ float f = clamp(uForm * 1.5 - seed * .5, 0., 1.); f = f*f*(3.-2.*f)
   vec4 mv = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * mv;
   float tw = .72 + .28 * sin(uTime * (1. + seed * 2.4) + seed * 60.);
   float off = uPick < -.5 || abs(uPick - group) < .5 ? 1. : .1;
-  float lum = dot(tint, vec3(.4)); vec3 warm = mix(vec3(.12, .4, 1.6), vec3(.7, .95, 1.3), smoothstep(-3., 7., body.y)) * lum * 2.6; vC = mix(tint, mix(tint * 1.6, warm, .8), f * uDust); 
+  float lum = dot(tint, vec3(.4)); vec3 warm = mix(vec3(1.5, .42, .16), vec3(1.25, .98, .74), smoothstep(-3., 7., body.y)) * lum * 2.6; vC = mix(tint, mix(tint * 1.6, warm, .8), f * uDust); 
   // The body is built from the brain down and out to the ends of the nerves, as far as he knows the owner. The rest is only a faint outline.
   float when = clamp((11.3 - body.y) / 33. * .8 + abs(body.x) / 9. * .2 + fract(seed * 91.7) * .1 - .05, 0., 1.), edge = uKnown - when;
   vC *= mix(1., mix(.09, 1., smoothstep(-.012, .012, edge)) + 1.6 * exp(-pow(edge * 34., 2.)) * step(uKnown, .995), f * uDust);
@@ -92,7 +92,7 @@ vec4 disk(vec3 p, vec3 rd){ float r = length(p.xz); float m = smoothstep(2.35, 3
   float a = atan(p.z, p.x), w = uSpin * 5.5 / pow(r, 1.5); vec2 q = vec2(cos(a - w), sin(a - w));
   float n = fb(q * r * 1.1 + vec2(0., r * 2.6)) * .55 + fb(vec2(r * 7., 2.)) * .6 + .16 * sin(r * 21. + fb(q * 3.) * 5.);
   vec3 go = normalize(vec3(-p.z, 0., p.x)); float side = pow(1. + .42 * dot(go, -rd), 2.2);
-  float heat = smoothstep(7.4, 2.5, r); vec3 c = mix(uCold, uHot, pow(heat, 1.25)); c = mix(c, mix(uHot, vec3(1.), .8), pow(heat, 5.) * .8);
+  float heat = smoothstep(7.4, 2.5, r); vec3 c = mix(uCold, uHot, pow(heat, 1.25)); c = mix(c, vec3(1., .95, .84), pow(heat, 5.) * .8);
   float b = m * (.1 + pow(n, 1.7) * 1.5) * side; return vec4(c * b * (.34 + heat * .62), clamp(b * 1.1, 0., .96)); }
 void main(){ vec3 ro = cameraPosition / 1.55, rd = normalize(vW - cameraPosition); float b = dot(ro, rd), c = dot(ro, ro) - 121.; float q = b*b - c; if (q < 0.) discard;
   vec3 p = ro + rd * max(0., -b - sqrt(q)), v = rd; float h2 = dot(cross(p, v), cross(p, v)); vec3 col = vec3(0.); float al = 0., near = 99.; bool in_ = false;
@@ -101,7 +101,7 @@ void main(){ vec3 ro = cameraPosition / 1.55, rd = normalize(vW - cameraPosition
     float dt = clamp((r - .82) * .17, .025, .5); if (abs(p.y) < .5 && r < 8.5) dt = min(dt, max(.03, abs(p.y) * .7 + .02));
     vec3 o = p; v += -1.5 * h2 * p / (r2 * r2 * r) * dt; p += v * dt;
     if (o.y * p.y < 0.) { vec3 x = mix(o, p, o.y / (o.y - p.y)); vec4 d = disk(x, normalize(v)); col += (1. - al) * d.rgb; al += (1. - al) * d.a; if (al > .97) break; } }
-  float ring = exp(-pow((near - 1.52) * 9., 2.)) * (in_ ? 0. : 1.); col += mix(uHot, vec3(1.), .55) * ring * .55 * (1. - al * .5);
+  float ring = exp(-pow((near - 1.52) * 9., 2.)) * (in_ ? 0. : 1.); col += vec3(1., .86, .66) * ring * .55 * (1. - al * .5);
   float edge = length(cross(ro, rd)); float halo = exp(-edge * .75) * .09; col += uHot * halo * (in_ ? 0. : 1.);
   float fade = smoothstep(10.6, 6.5, edge); col *= (.85 + uGlow * 1.5) * fade; if (in_) al = 1.;
   gl_FragColor = vec4(col * uOn, clamp(max(al, 0.), 0., 1.) * uOn * fade); }`;
@@ -176,14 +176,14 @@ export function space(canvas, { onPick, onCore, onHover, labels, steady }) {
 
   // Rings and comets.
   const rings = new THREE.Group(); world.add(rings);
-  const lineMat = (o) => new THREE.LineBasicMaterial({ color: '#a9ccff', transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending });
+  const lineMat = (o) => new THREE.LineBasicMaterial({ color: '#ffd9b0', transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending });
   for (const [r, o] of [[14.4, .1], [15, .05], [41, .06], [48, .04]]) { const g = new THREE.BufferGeometry().setFromPoints(Array.from({ length: 257 }, (_, i) => new THREE.Vector3(Math.cos(i / 256 * TAU) * r, 0, Math.sin(i / 256 * TAU) * r))); const l = new THREE.Line(g, lineMat(o)); l.userData.o = o; rings.add(l); }
   const comets = Array.from({ length: 9 }, (_, i) => {
     const n = 90, r = 17 + ((i * 5.3) % 21), arc = 0.7 + (i % 3) * 0.35, p = new Float32Array(n * 3), k = new Float32Array(n * 3);
     for (let j = 0; j < n; j++) { const a = -(j / (n - 1)) * arc; p.set([Math.cos(a) * r, 0, Math.sin(a) * r], j * 3); const b = (1 - j / n) ** 2.2 * 0.5; k.set([b, b * 0.88, b * 0.74], j * 3); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', attr(p, 3)); g.setAttribute('color', attr(k, 3));
     const l = new THREE.Line(g, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-    const head = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', attr(new Float32Array([r, 0, 0]), 3)), new THREE.PointsMaterial({ map: dot, size: 0.8, color: '#e6f0ff', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    const head = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', attr(new Float32Array([r, 0, 0]), 3)), new THREE.PointsMaterial({ map: dot, size: 0.8, color: '#fff2dd', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
     const o = new THREE.Group(); o.add(l, head); o.rotation.set(Math.sin(i * 2.2) * 0.8, 0, Math.cos(i * 1.4) * 0.8); const spin = new THREE.Group(); spin.add(o); o.userData = { v: (0.1 + (i % 4) * 0.035) * (i % 2 ? 1 : -1) }; if (i % 2 === 0) o.scale.z = -1;
     rings.add(spin); return { o, l, head, inner: new THREE.Group() };
   });
@@ -205,7 +205,7 @@ export function space(canvas, { onPick, onCore, onHover, labels, steady }) {
       if (inner) { const d = 8.5 + r() * 7, t = r() * TAU; a.set(Math.cos(t) * d, bell(r) * 0.5, Math.sin(t) * d); } else inGalaxy(g, r, wide[g], a);
       inBody(r, b);
       spot(g, r() * Math.max(1, days.length - 1), 0.6);
-      return { at: a, body: b, line: l, color: inner ? '#a8d0ff' : COLORS[GROUPS[g]], light: 0.12 + r() ** 4 * 0.75, size: 0.06 + r() ** 6 * 0.34, seed: r(), group: inner ? -5 : g };
+      return { at: a, body: b, line: l, color: inner ? '#ffcf9e' : COLORS[GROUPS[g]], light: 0.12 + r() ** 4 * 0.75, size: 0.06 + r() ** 6 * 0.34, seed: r(), group: inner ? -5 : g };
     }, dustMat);
     const m = map.stars.length;
     stars = cloud(m, (i) => {
@@ -296,8 +296,6 @@ export function space(canvas, { onPick, onCore, onHover, labels, steady }) {
     renderer.setPixelRatio(px); renderer.setSize(w, h, false); composer.setPixelRatio(px); composer.setSize(w, h);
     cam.aspect = w / h; cam.updateProjectionMatrix(); u.uPx.value = (h * px) / (2 * Math.tan((cam.fov * Math.PI) / 360)); holeU.uSteps.value = quality >= 1 ? 120 : 75;
   }
-  // The opening keeps its fire. After it the disc cools down to blue.
-  const HOT = new THREE.Color('#9fd0ff'), COLD = new THREE.Color('#1d5cff');
   let last = performance.now(), hidden = false;
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000), real = now - last; last = now;
@@ -306,7 +304,6 @@ export function space(canvas, { onPick, onCore, onHover, labels, steady }) {
     // A slow laptop gets fewer pixels instead of a stutter.
     if (!intro && !steady && real > 40) { if (++slow > 45 && quality > 0.5) { quality -= 0.25; slow = 0; } } else slow = Math.max(0, slow - 1);
     const k = 1 - Math.exp(-dt * 3.2);
-    if (!intro) { const c = steady ? 1 : 1 - Math.exp(-dt * 0.9); holeU.uHot.value.lerp(HOT, c); holeU.uCold.value.lerp(COLD, c); }
     if (intro) playIntro(dt); else at.dist += (at.wantDist - at.dist) * k;
     at.form += (at.wantForm - at.form) * (1 - Math.exp(-dt * 1.9)); at.line += (at.wantLine - at.line) * (1 - Math.exp(-dt * 1.9)); at.look.lerp(at.wantLook, k); at.level += (at.wantLevel - at.level) * (1 - Math.exp(-dt * 14)); at.busy += (at.wantBusy - at.busy) * k;
     if (!drag && !calm) at.yaw += dt * (at.wantLine ? Math.cos((at.sway += dt) * 0.2) * 0.03 : at.wantForm ? Math.cos((at.sway += dt) * 0.25) * 0.1 : 0.035) * (at.group >= 0 ? 0.35 : 1);
