@@ -24,11 +24,14 @@ const WRITES = /send|reply|forward|publish|create|update|edit|delete|remove|(?:^
 
 const bare = (t) => String(t).toLowerCase().replace(/['’]/g, '').match(/[\p{L}\p{N}]+/gu) ?? [];
 const FILL = new Set('a an and the to it is are was be of in on at for so that this we you i me my your our us they them he she him her hi hey hello dear thanks thank please just ok okay will can do have has'.split(' '));
+const NOT = new Set('not no never cannot cant wont dont doesnt didnt isnt arent wasnt havent hasnt without'.split(' ')), nots = (t) => bare(t).filter((w) => NOT.has(w)).length;
+/** An order, and not a question about one, a draft or a "not yet". */
+const ORDER = /(?:^|[.,!?]\s*|\b(?:and|then|please|jarvis|just|you|go|also|now|okay|ok|yes|yeah)\s+)(?:tell|say|send|reply|answer|message|text|write|let)\b/i, HOLD = /\b(?:did|should|shall|would) (?:you|i|we)\b|\bdraft\b|\byet\b|\b(?:do not|don['’]?t|before you) (?:send|tell|write|reply|say|text|message)\b/i;
 /** The owner said to send it, to whom, and gave the words himself: then asking again is a waste of their time. Anything Jarvis added needs a yes. */
 export function ordered(said, to, text) {
   const s = new Set(bare(said)), name = bare(to).filter((w) => w.length > 1), m = [...new Set(bare(text))].filter((w) => !FILL.has(w) && !name.includes(w));
-  if (!/\b(?:tell|say|send|reply|answer|message|text|write|let)\b/i.test(said) || !name.length || !name.some((w) => s.has(w)) || m.length < 2) return false;
-  if (m.some((w) => /\d/.test(w) && !s.has(w)) || /refund|money back|chargeback|dispute|lawyer|court/i.test(text)) return false; // a number they did not say, or something that is only theirs to write
+  if (!ORDER.test(said) || HOLD.test(said) || nots(said) !== nots(text) || !name.length || !name.some((w) => s.has(w)) || m.length < 2) return false;
+  if (m.some((w) => /\d|^(?:free|discount|replace|guarante|return|cancel)/.test(w) && !s.has(w)) || /refund|money back|chargeback|dispute|lawyer|court/i.test(text)) return false; // a number they did not say, or something that is only theirs to write
   return m.filter((w) => s.has(w)).length / m.length >= 0.7;
 }
 

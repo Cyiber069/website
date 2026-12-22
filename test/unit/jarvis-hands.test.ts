@@ -32,6 +32,7 @@ it('asks before a last step and only then', () => {
   const steps = (s: object[], names: [number, string][] = []) => F.lastStep(s, new Map(names), 'Google Chrome');
   expect(steps([{ do: 'key', text: 'cmd+l' }, { do: 'type', text: 'example.com' }, { do: 'key', text: 'return' }])).toBe('');
   expect(steps([{ do: 'fill', n: 1, text: 'a.com' }, { do: 'key', text: 'enter' }], [[1, 'textfield Address and search bar']])).toBe('');
+  expect(steps([{ do: 'fill', n: 1, text: 'a@b.c' }, { do: 'key', text: 'enter' }], [[1, 'textfield Email address']])).toBe('enter');
   for (const k of ['enter', 'ctrl+return', 'cmd+shift+d']) expect(steps([{ do: 'key', text: k }]), k).toBeTruthy();
   expect(steps([{ do: 'type', n: 1, text: 'hi\n' }], [[1, 'textfield Message']])).toBe('enter');
 });
@@ -47,5 +48,5 @@ it('never reads password managers and banks', async () => { await expect(F.hands
 
 it('short orders need no AI', () => {
   expect(L.lane('Click on the save button please')).toEqual({ do: 'click', name: 'save' }); expect(L.lane('scroll down a bit')).toEqual({ do: 'scroll', text: 'down' });
-  expect(L.lane('click the first one and send it')).toBeNull();
+  expect(L.lane('click the first one and send it')).toBeNull(); expect(L.lane('save that')).toBeNull(); expect(L.lane('copy that')).toEqual({ do: 'key', text: 'cmd+c' });
 });

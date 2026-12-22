@@ -69,3 +69,17 @@ it('finds the right guide and never a copy, a test page or a standing order', as
   const hit = library(dir).find('a hook for my video');
   expect(hit).toHaveLength(1); expect(hit[0].about).toBe('How to write a hook for a short video');
 });
+
+it('sends only a real order, never a question, a draft, a "do not" or something turned round', () => {
+  const t = 'The battery ships Monday';
+  for (const said of ['Tell Peter the battery ships Monday', 'Hey Jarvis, tell Peter that the battery ships Monday', 'Can you message Peter, the battery ships Monday', 'Say to Peter the battery ships Monday']) expect(ordered(said, 'Peter Hill', t), said).toBe(true);
+  for (const said of ['What should I tell Peter about the battery that ships Monday?', "Don't tell Peter that the battery ships Monday", 'Write a message to Peter that the battery ships Monday but do not send it yet', 'Did you tell Peter the battery ships Monday', 'Tell Anna the battery ships Monday']) expect(ordered(said, 'Peter Hill', t), said).toBe(false);
+  expect(ordered('Tell Peter the battery ships Monday', 'Peter Hill', 'The battery will not ship Monday')).toBe(false);
+  expect(ordered('Tell Peter the battery ships Monday', 'Peter Hill', 'The battery ships Monday, free')).toBe(false);
+});
+
+it('takes family out and leaves the business alone', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'fam-')), m = memory(dir, () => 'Robin');
+  for (const ok of ["Our Mother's Day sale starts in March", 'We sell our kids bikes in two sizes', 'Lena works at our parent company']) expect(m.barred(ok), ok).toBe(false);
+  for (const no of ['My mom is called Ann', "Robin's brother helps"]) expect(m.barred(no), no).toBe(true);
+});

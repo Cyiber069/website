@@ -28,7 +28,7 @@ export function lastStep(steps, names, app) {
   for (const s of steps) {
     const key = s.do === 'key' ? String(s.text).toLowerCase().replace(/\s/g, '') : '', full = names.get(s.n) ?? '', name = full.replace(/^\S+ ?/, ''), field = /^(?:text|search|combo)/.test(full);
     if (/^(?:cmd|command|ctrl|control)\+(?:l|t|space)$/.test(key)) bar = true;
-    else if (/address|search bar|location/i.test(name) && field) bar = true;
+    else if (/^address$|address (?:and search )?bar|search bar|smart search|search or enter/i.test(name) && field) bar = true;
     else if (['click', 'double', 'select'].includes(s.do)) { bar = false; if (LAST.test(name)) return name; if (!name && !calm && /^(?:button|link|menuitem|image)/.test(full)) return 'a button without a name'; }
     const enter = /(?:^|\+)(?:enter|return)$/.test(key) || (/^(?:type|fill)$/.test(s.do) && /[\r\n]/.test(s.text ?? ''));
     if (!calm && ((enter && !bar) || /^(?:cmd|ctrl)\+(?:delete|backspace)$|^cmd\+shift\+d$/.test(key) || (key === 'space' && /tab$/.test(before)))) return enter ? 'enter' : key;

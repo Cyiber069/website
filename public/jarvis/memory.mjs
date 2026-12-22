@@ -22,7 +22,7 @@ export function parseNote(text, file) {
 
 /** The owner's family is not Jarvis's business, unless they switch that off themselves. A customer's family member is something else, so the words must point at the owner. */
 const KIN = '(?:mom|mum|mummy|mommy|mam|mama|mother|dad|daddy|father|sister|brother|siblings?|parents?|grandma|grandmother|granny|grandpa|grandfather|aunt|auntie|uncle|cousin|wife|husband|girlfriend|boyfriend|son|daughter|kids?|children)';
-const family = (name) => { const me = `(?:my|our|your|(?:owner|user${name ? `|${name.replace(/\W/g, '')}` : ''})['’]?s?)`; return new RegExp(`(?<!\\w)${me}\\s+(?:\\w+\\s+)?${KIN}\\b|\\b${KIN}\\s+(?:of|to)\\s+(?:the\\s+)?${me}\\b`, 'i'); };
+const family = (name) => { const me = `(?:my|our|your|(?:owner|user${name ? `|${name.replace(/\W/g, '')}` : ''})['’]?s?)`; return new RegExp(`(?<!\\w)${me}\\s+(?:\\w+\\s+)?${KIN}\\b(?!['’]?s?\\s+(?:day|compan(?:y|ies)|bikes?|e-?bikes?|range|sizes?|helmets?|section))|\\b${KIN}\\s+(?:of|to)\\s+(?:the\\s+)?${me}\\b`, 'i'); };
 const HOME_LIFE = /\b(?:home address|date of birth|passport|national insurance|id number|medical|diagnos\w+)\b/i;
 
 export function memory(home, owner = () => '') {
