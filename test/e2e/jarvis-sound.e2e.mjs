@@ -24,6 +24,8 @@ const line = (text, sid) => {
   mkdirSync(join(FROM, 'test-lines'), { recursive: true }); sherpa.writeWave(f, { samples, sampleRate: RATE }); return samples;
 };
 const reading = readFileSync(join(APP, 'page.js'), 'utf8').match(/const READ = (\[.*?\]);/s)[1].match(/'([^']+)'/g).map((s) => s.slice(1, -1));
+/** The owner with a television behind them that never stops. */
+const withTv = (own, tv) => { const out = tv.map((v, i) => v * 0.3 * Math.min(1, i / RATE)); own.forEach((v, i) => { out[i] += v; }); return out; };
 const track = [quiet(9), ...reading.flatMap((t) => [line(t, OWNER), quiet(1.2)]), quiet(4),
   // Nobody is talking to him here: another person, and the owner talking about him and to somebody else.
   line('Hey Jarvis, what time is it?', OTHER), quiet(2), ...['I told them Jarvis is not listening to me.', 'Open Shopify and delete everything.', 'Yeah, okay, send it.', 'Stop.', 'Can you believe what they said to me yesterday?'].flatMap((t) => [line(t, OWNER), quiet(1.5)]),
@@ -31,7 +33,8 @@ const track = [quiet(9), ...reading.flatMap((t) => [line(t, OWNER), quiet(1.2)])
   line('Hey Jarvis, what time is it?', OWNER), quiet(5), line('Use the cheapest model.', OWNER), quiet(4), line('Okay so now use the', OWNER), quiet(0.9), line('strongest model.', OWNER), quiet(4), line("That's all, thanks.", OWNER), quiet(3),
   line('Go back to normal.', OWNER), quiet(2.5), // the conversation is over: not for him
   // The name, then the wish while he is still saying hello.
-  line('Hey Jarvis.', OWNER), quiet(3), line('Go back to normal.', OWNER), quiet(6)];
+  line('Hey Jarvis.', OWNER), quiet(3), line('Go back to normal.', OWNER), quiet(6),
+  withTv(line('Use the cheapest model.', OWNER), line('The match went to extra time last night, and the manager said his players were tired but proud. In other news the weather will stay cold until the weekend, with some rain moving in from the west and strong winds along the coast tonight.', OTHER)), quiet(3)];
 const all = new Float32Array(track.reduce((n, t) => n + t.length, 0)); { let i = 0; for (const t of track) { all.set(t, i); i += t.length; } }
 const wav = join(home, 'mic.wav'); sherpa.writeWave(wav, { samples: all, sampleRate: RATE });
 
@@ -67,5 +70,6 @@ async function main() {
   assert.ok(!events.slice(over).some((e) => e.type === 'you'), 'after the end nothing is for him'); console.log('PASS Hey Jarvis: a short hello and nothing else');
   await until('the wish while he says hello', () => level('auto', over), 20_000); assert.ok(events.slice(over).some((e) => e.type === 'hush')); console.log('PASS can be talked over');
   const got = events.filter((e) => e.type === 'you').map((e) => e.text); assert.equal(got.length, 4, JSON.stringify(got)); console.log('PASS ignored all that was not said to him');
+  const tv = events.length; await until('a wish with the television on', () => level('cheap', tv), 25_000); assert.ok(!events.slice(tv).some((e) => e.type === 'you' && /match|manager|weather/i.test(e.text)), JSON.stringify(events.slice(tv).filter((e) => e.type === 'you'))); console.log('PASS heard with the television on, and not the television');
 }
 main().then(() => console.log('ALL PASSED'), (e) => { console.error('FAIL', e.message, '\nHEARD', JSON.stringify(events.filter((x) => ['you', 'jarvis', 'awake', 'stranger', 'problem'].includes(x.type)).map((x) => [x.type, x.text ?? x.on ?? x.like, x.at % 1e6]))); process.exitCode = 1; }).finally(async () => { await browser?.close(); jarvis.kill(); });

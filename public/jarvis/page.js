@@ -293,8 +293,23 @@ function tone(kind) { try { const c = speaker(), t = c.currentTime, g = c.create
 const spans = new Map(); // id of a sentence -> its words on the screen
 let mine = null, his = null, doingRow = null;
 function row(cls, text) { const l = $('log'), e = el('div', text, { className: cls }), low = l.scrollHeight - l.scrollTop - l.clientHeight < 90; l.append(e); while (l.childElementCount > 80) l.firstElementChild.remove(); if (low) l.scrollTop = l.scrollHeight; return e; }
-const down = () => { const l = $('log'); l.scrollTop = l.scrollHeight; l.classList.remove('old'); clearTimeout(down.t); down.t = setTimeout(function rest() { if (playing || doingRow) down.t = setTimeout(rest, 4000); else l.classList.add('old'); }, 15_000); };
-function yours(text, done) { if (!mine) { his = null; mine = row('you hear', text); } mine.textContent = text; if (done) { mine.className = 'you'; mine = null; } down(); }
+const down = () => { const l = $('log'); l.scrollTop = l.scrollHeight; clearTimeout(down.t); down.t = setTimeout(function rest() { if (playing || doingRow) down.t = setTimeout(rest, 4000); else if (l.matches(':hover')) down.t = setTimeout(rest, 3000); else fly(); }, 5000 + 45 * (l.lastElementChild?.textContent.length ?? 0)); };
+/** What was said is pulled into the black hole, to make room for what comes. All of it stays in Chats. */
+function fly() {
+  const hole = $('sky').getBoundingClientRect(), calm = matchMedia('(prefers-reduced-motion: reduce)').matches; let n = 0; if (doingRow) doingNow('');
+  for (const e of $('log').children) {
+    if (e.classList.contains('gone')) continue;
+    const r = e.getBoundingClientRect();
+    if (r.height && !calm && !document.hidden) {
+      const c = e.cloneNode(true), x = hole.left + hole.width / 2 - r.left - r.width / 2, y = hole.top + hole.height * 0.47 - r.top - r.height / 2;
+      c.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px`; $('fly').append(c);
+      c.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${x * 0.35}px, ${y * 0.45}px) scale(.72)`, opacity: 0.95, offset: 0.5 }, { transform: `translate(${x}px, ${y}px) scale(.02) rotate(${n % 2 ? -50 : 50}deg)`, opacity: 0 }], { duration: 900, delay: n++ * 90, easing: 'cubic-bezier(.55, 0, .85, .45)', fill: 'both' }).finished.finally(() => c.remove());
+    }
+    e.classList.add('gone');
+  }
+  his = null;
+}
+function yours(text, done) { if (!mine) { fly(); mine = row('you hear', text); } mine.textContent = text; if (done) { mine.className = 'you'; mine = null; } down(); }
 /** What he says, sentence by sentence. The one he is at stands out. */
 function hisLine(x) { doingNow(''); if (!his || his.dataset.whole) { if (his) { his.className = 'jarvis live'; his.textContent = ''; delete his.dataset.whole; } else his = row('jarvis live', ''); spans.clear(); } const e = el('span', `${x.text} `); spans.set(x.id, e); his.append(e); down(); }
 function hisText(text) { doingNow(''); if (his) return; his = row('jarvis', text); his.dataset.whole = '1'; down(); } // his sentences may still follow, they take its place
@@ -311,7 +326,7 @@ const cards = {
 const on = {
   hello(m) {
     Object.assign(state, { wa: m.wa, settings: m.settings, plan: m.plan, pulse: m.pulse, schedule: m.schedule ?? [], may: m.may, services: m.services, agents: m.agents, paired: m.paired, shop: m.shop, chatgpt: m.chatgpt, claudeOn: m.claudeOn, voice: m.voice, asks: new Map(m.asks.map((a) => [a.id, a])) });
-    $('level').textContent = NAMES[m.settings.level] ?? 'Auto'; document.body.classList.toggle('awake', m.awake); on.busy(m); cards.ask(); cards.agents(); loadMap().then(setup); if (!$('log').childElementCount) for (const e of (m.log ?? []).slice(-14)) { if (e.type === 'you') row('you', e.text); if (e.type === 'jarvis') row('jarvis', e.text.replace(/^~\s*/, '')); } down();
+    $('level').textContent = NAMES[m.settings.level] ?? 'Auto'; document.body.classList.toggle('awake', m.awake); on.busy(m); cards.ask(); cards.agents(); loadMap().then(setup); if (!$('log').childElementCount) for (const e of (m.log ?? []).slice(-14)) { if (e.type === 'you') row('you', e.text); if (e.type === 'jarvis') row('jarvis', e.text.replace(/^~\s*/, '')); $('log').lastElementChild?.classList.add('gone'); }
     if (!m.claude) toast('Claude Code is not on this laptop yet. Run the install line again.');
   },
   you(m) { yours(m.text, true); his = null; $('from').hidden = true; },
@@ -319,7 +334,7 @@ const on = {
   jarvis(m) { if (m.text.startsWith('~')) { doingNow(''); row('jarvis', m.text.slice(1).trim()); tone('done'); } else hisText(m.text); },
   line(m) { line_.push(m); hisLine(m); }, voice(m) { const x = line_.find((y) => y.id === m.id); if (x) x.ready = !m.none; else if (!m.none) line_.push({ id: m.id, text: 'In your voice.', ready: true }); next(); }, hush, still(m) { hold(m.on); },
   update(m) { toast(`${m.who[0].toUpperCase()}${m.who.slice(1)}: ${m.text}`); }, problem(m) { doingNow(''); his = null; row('problem', m.text); }, proof(m) { proof(m.file); },
-  busy(m) { sky.busy(m.busy); document.body.classList.toggle('busy', m.busy); if (!m.busy) doingNow(''); else his = null; talkButton(); say(); }, doing(m) { his = null; doingNow(m.what); },
+  busy(m) { const was = document.body.classList.contains('busy'); sky.busy(m.busy); document.body.classList.toggle('busy', m.busy); if (!m.busy) doingNow(''); else { his = null; if (!was) doingNow('Thinking'); } talkButton(); say(); }, doing(m) { his = null; doingNow(m.what); },
   awake(m) { if (m.on && !document.body.classList.contains('awake')) tone('hi'); document.body.classList.toggle('awake', m.on); talkButton(); say(); }, chime() { tone('hi'); },
   ask(m) { state.asks.set(m.id, m); cards.ask(); }, asked(m) { state.asks.delete(m.id); cards.ask(); },
   agents(m) { state.agents = m.agents; cards.agents(); }, customers(m) { state.customers = m.customers; cards.people(); }, services(m) { state.services = m.services; if (view === 'apps') apps(); },

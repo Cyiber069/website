@@ -76,13 +76,13 @@ label.switch { display: flex; align-items: center; gap: 10px; padding: 7px 0; cu
 
 #foot { position: fixed; left: 250px; right: 344px; bottom: 16px; display: grid; justify-items: center; gap: 12px; pointer-events: none; } #foot > * { pointer-events: auto; }
 /* What was said last, in the middle over the bar. All of it is under Chats. */
-#log { width: min(700px, 100%); max-height: 34vh; overflow-y: auto; scrollbar-width: none; display: grid; gap: 7px; justify-items: center; text-align: center; user-select: text; transition: opacity 1s; } #log::-webkit-scrollbar { display: none; } #log.old:not(:hover) { opacity: 0; }
-#foot::before { content: ''; position: absolute; inset: -46px -90px -40px; z-index: -1; pointer-events: none; background: radial-gradient(closest-side, rgba(3, 3, 4, .82), rgba(3, 3, 4, .62) 55%, transparent); opacity: 0; transition: opacity .8s; } #foot:has(#log:not(:empty):not(.old))::before { opacity: 1; }
-#log > * { overflow-wrap: anywhere; text-wrap: balance; text-shadow: 0 0 22px #000, 0 0 8px #000, 0 1px 3px #000; } #log > :not(:nth-last-child(-n + 3)) { display: none; }
-#log .you { color: #cfc5b8; font-size: 16px; } #log .hear { opacity: .75; }
-#log .jarvis { font-size: 22px; line-height: 1.34; font-weight: 600; letter-spacing: -.015em; } #log .jarvis span { opacity: .72; transition: opacity .25s; } #log .jarvis .now, #log .jarvis:not(.live) span { opacity: 1; }
-#log .doing { color: var(--dim); font-size: 15px; } #log .doing::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--ember); margin-right: 9px; animation: blink 1.1s infinite; }
-#log .problem { color: #ffb3a6; } #log img { max-width: min(420px, 100%); max-height: 220px; border-radius: 12px; cursor: zoom-in; display: block; }
+#log { width: min(700px, 100%); max-height: 34vh; overflow-y: auto; scrollbar-width: none; display: grid; gap: 7px; justify-items: center; text-align: center; user-select: text; } #log::-webkit-scrollbar { display: none; } #log > .gone { display: none; } #fly { position: fixed; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; text-align: center; } #fly > * { position: absolute; margin: 0; will-change: transform, opacity; }
+#foot::before { content: ''; position: absolute; inset: -46px -90px -40px; z-index: -1; pointer-events: none; background: radial-gradient(closest-side, rgba(3, 3, 4, .82), rgba(3, 3, 4, .62) 55%, transparent); opacity: 0; transition: opacity .8s; } #foot:has(#log > :not(.gone))::before { opacity: 1; }
+.talk > * { overflow-wrap: anywhere; text-wrap: balance; text-shadow: 0 0 22px #000, 0 0 8px #000, 0 1px 3px #000; } #log > :not(:nth-last-child(-n + 3)) { display: none; }
+.talk .you { color: #cfc5b8; font-size: 16px; } .talk .hear { opacity: .75; }
+.talk .jarvis { font-size: 22px; line-height: 1.34; font-weight: 600; letter-spacing: -.015em; } .talk .jarvis span { opacity: .72; transition: opacity .25s; } .talk .jarvis .now, .talk .jarvis:not(.live) span { opacity: 1; }
+.talk .doing { color: var(--dim); font-size: 15px; } .talk .doing::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--ember); margin-right: 9px; animation: blink 1.1s infinite; }
+.talk .problem { color: #ffb3a6; } .talk img { max-width: min(420px, 100%); max-height: 220px; border-radius: 12px; cursor: zoom-in; display: block; }
 #from { font-size: 13px; color: var(--dim); text-shadow: 0 0 8px #000; } #from a { color: var(--gold); cursor: pointer; }
 #bar { display: flex; gap: 6px; width: min(600px, 100%); padding: 6px; border-radius: 15px; border: 1px solid var(--line); background: rgba(20, 17, 15, .8); backdrop-filter: blur(20px); transition: border-color .3s, box-shadow .3s; }
 #type { flex: 1; background: none; border: 0; } #type:focus-visible { outline: none; } #bar:focus-within { border-color: rgba(255, 201, 138, .4); }
@@ -98,5 +98,5 @@ body:has(#panel:not([hidden])) #foot { right: min(532px, calc(100vw - 252px)); }
 body.over::after { content: 'Drop it here'; position: fixed; inset: 16px; border: 2px dashed var(--ember); border-radius: 20px; display: grid; place-items: center; font: 650 32px/1.2 var(--face); letter-spacing: -.02em; background: rgba(3, 3, 4, .8); z-index: 9; }
 [hidden] { display: none !important; }
 ::-webkit-scrollbar { width: 8px; } ::-webkit-scrollbar-thumb { background: rgba(255, 226, 196, .14); border-radius: 4px; }
-@media (max-width: 1080px) { #cards { width: 260px; } #foot { right: 290px; } #log .jarvis { font-size: 19px; } }
+@media (max-width: 1080px) { #cards { width: 260px; } #foot { right: 290px; } .talk .jarvis { font-size: 19px; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

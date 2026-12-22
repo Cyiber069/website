@@ -56,7 +56,7 @@ describe('jarvis words', () => {
 
   it('waits for the end of a thought, and knows a stop from a goodbye', () => {
     for (const t of ['Open Shopify and', 'So I want to', 'Okay so now use the...', 'Like,']) expect(pause(t), t).toBeGreaterThan(3000);
-    expect(pause('Open Shopify.')).toBe(1000); expect(pause('There is this one customer who keeps on writing.')).toBe(1800); expect(pause('Yes.')).toBe(300);
+    expect(pause('Open Shopify.')).toBe(1000); expect(pause('Can you tell me how many orders came in yesterday?')).toBe(800); expect(pause('There is this one customer who keeps on writing.')).toBe(1500); expect(pause('Yes.')).toBe(300);
     for (const t of ["that's all", "no that's it thanks", "yeah we're done", 'ok bye', 'thanks bye']) expect(BYE.test(t), t).toBe(true);
     for (const t of ["that's all the orders we have", 'we are done with the battery what is next', 'yes', 'stop']) expect(BYE.test(t), t).toBe(false);
     for (const t of ['stop', 'jarvis stop', 'okay wait', 'stop talking please']) expect(CUT.test(t), t).toBe(true);

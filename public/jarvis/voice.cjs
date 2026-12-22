@@ -39,6 +39,7 @@ function ears() {
   const print = (samples) => { const st = ex.createStream(); st.acceptWaveform({ samples, sampleRate: RATE }); st.inputFinished(); return ex.isReady(st) ? unit([...ex.compute(st, false)]) : null; };
 
   let me = existsSync(at('me.json')) ? JSON.parse(readFileSync(at('me.json'), 'utf8')) : null; // the owner's voice print
+  let theirs = 0, lookAt = 0, best = 0, spent = 0, behind = 0; // theirs: until where in the sound the owner was heard in what goes on now, lookAt: when that was looked at, best: the most it sounded like them, spent: how long the last reading took, behind: until then a new sound is most likely the television again
   let awake = false, pairing = null, rest = new Float32Array(0), live = [], liveAt = 0, liveOwner = null, was = false, learned = 0, turn = [], turnAt = 0;
   let talking = false, over = false, fed = 0, clean = 0, calm = 0, other = false, now = null, began = 0, own = 0; // over: somebody talks while Jarvis does. fed: all sound so far. clean: from here on Jarvis was quiet. calm: until then other people's talk does not stop him. now: how the owner sounds in this room and on this microphone. began, own: when over began, and how often in a row it was only his own voice coming back
   /** While Jarvis talks, taking his voice out of the microphone also bends the owner's: his print falls from 0.7 to 0.2. So only what came after Jarvis went quiet says who it is. */
@@ -60,7 +61,8 @@ function ears() {
     pairing = null; send({ type: 'paired' });
   }
 
-  function heard(samples, start) {
+  /** waited: how long the owner has been quiet already. */
+  function heard(samples, start, waited = 0.4) {
     if (pairing) return pair(samples);
     const part = after(samples, start), secs = part.length / RATE, bent = start < clean && part === samples; // bent: all of it was said while he still talked
     let like = 1, sure = true;
@@ -73,10 +75,10 @@ function ears() {
         if (CUT.test(plain(said)) && (bent || like > 0.2)) return send({ type: 'heard', text: 'Stop.', like, secs });
         if (!name || !(bent || like >= weak(secs))) return stranger({ like, secs, bent });
         if (bent) return send({ type: 'heard', text: 'Hey Jarvis.', like, secs }); // he goes quiet and listens, and what comes next says who it is
-        now = w.v; // called by name: from here on he follows this voice, and it cannot approve anything
-      } else if (sure && secs >= 1.5 && !bent) now = w.v;
+        if (fed >= behind) now = w.v; // called by name: from here on he follows this voice, and it cannot approve anything. Never with a television in it
+      } else if (sure && secs >= 1.5 && !bent && fed >= behind) now = w.v;
       // Learns how the owner sounds on a tired morning or another microphone, only from what is clearly them.
-      if (like > 0.65 && secs > 2) { me = unit(me.map((x, i) => x * 0.96 + w.v[i] * 0.04)); if (++learned % 20 === 0) save(at('me.json'), JSON.stringify(me)); }
+      if (like > 0.65 && secs > 2 && fed >= behind) { me = unit(me.map((x, i) => x * 0.96 + w.v[i] * 0.04)); if (++learned % 20 === 0) save(at('me.json'), JSON.stringify(me)); }
     }
     own = 0;
     // A pause cuts a sentence in two, and half a sentence is heard wrong ("use the" becomes "use them"). So as long as the owner
@@ -85,7 +87,14 @@ function ears() {
     turn = whole ? [...turn, new Float32Array(RATE * 0.25), samples] : [samples]; turnAt = Date.now();
     const text = words(whole ? join32(turn) : samples);
     if (!awake) turn = [samples];
-    send(text ? { type: 'heard', text, whole, like, sure, secs } : { type: 'nothing' });
+    send(text ? { type: 'heard', text, whole, like, sure, secs, waited } : { type: 'nothing' });
+  }
+
+  /** The owner is done but the sound goes on: what they said is taken out and understood. */
+  function finish(s) {
+    let start = fed - s.length; vad.flush(); while (!vad.isEmpty()) { start = vad.front(false).start; vad.pop(); }
+    live = []; was = false; behind = fed + RATE * 10; send({ type: 'sound', on: false });
+    const gone = fed - theirs; heard(s.slice(0, Math.max(RATE * 0.5, s.length - gone)), start, gone / RATE);
   }
 
   function listen(chunk) {
@@ -98,16 +107,24 @@ function ears() {
       // Gone as soon as he went quiet: that was his own voice, which the echo removal let through. The more often, the longer he does not fall for it.
       if (!over && fed - began < RATE * 0.7) calm = fed + RATE * Math.min(10, 2 * ++own); }
     const on = vad.isDetected();
-    if (on && !was) { live = live.slice(-8); liveOwner = null; other = false; send({ type: 'sound', on: true }); }
+    if (on && !was) { live = live.slice(-8); liveOwner = null; other = false; theirs = best = 0; if (fed > behind) send({ type: 'sound', on: true }); }
     if (!on && was) send({ type: 'sound', on: false });
     was = on;
     live.push(chunk); if (!on && live.length > 10) live = live.slice(-10);
+    // A television, music or somebody else goes on after the owner is done: the sound never stops, so their voice says when it is their turn to be answered.
+    if (on && me && liveOwner && !talking && !pairing && Date.now() - lookAt > 250) {
+      lookAt = Date.now(); const s = join32(live);
+      const { near } = who(s.slice(-RATE * 1.2)); best = Math.max(best, near);
+      if (!theirs || near >= Math.max(weak(1.2), best * 0.45)) theirs = fed; else if (fed - theirs > RATE * 0.8) return finish(s);
+    }
     // The words while they are still being said, only in a conversation and only for the owner. Not sure yet: looked at again, because it gets clearer.
-    if (on && (awake || talking) && !pairing && Date.now() - liveAt > (liveOwner ? 600 : 300)) {
+    if (on && (awake || talking) && !pairing && Date.now() - liveAt > Math.max(liveOwner ? 600 : 300, spent * 2)) {
       const s = join32(live), part = after(s, fed + rest.length - s.length);
       if (part.length > RATE * 0.9) {
-        if (!liveOwner && me) { const w = who(part.slice(-RATE * 2.5)); liveOwner = w.near >= fine(part.length / RATE); if (!liveOwner && fed - clean > RATE * 2.2 && part.length > RATE * 2.2 && !other) { other = true; stranger({ like: w.like, live: true }); } }
-        if (liveOwner !== false) { const text = words(s); if (text) send({ type: 'hearing', text }); }
+        if (!liveOwner && me) { const w = who(part.slice(-RATE * 2.5)); liveOwner = w.near >= fine(part.length / RATE); if (liveOwner && fed < behind) { behind = 0; send({ type: 'sound', on: true }); } if (!liveOwner && fed - clean > RATE * 2.2 && part.length > RATE * 2.2 && !other) { other = true; stranger({ like: w.like, live: true }); } }
+        if (liveOwner !== false) {
+          const from = Date.now(), text = words(s); spent = Date.now() - from; if (text) send({ type: 'hearing', text });
+        }
         liveAt = Date.now();
       }
     }

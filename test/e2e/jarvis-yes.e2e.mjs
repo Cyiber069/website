@@ -12,7 +12,7 @@ mkdirSync(app); mkdirSync(join(home, 'v')); mkdirSync(join(home, 'work')); write
 for (const f of readdirSync(process.env.JARVIS_APP)) { const from = join(process.env.JARVIS_APP, f); if (f === 'node_modules') symlinkSync(from, join(app, f)); else if (f !== 'voice.cjs' && statSync(from).isFile()) copyFileSync(from, join(app, f)); }
 writeFileSync(join(app, 'voice.cjs'), `const fs=require('fs');let n=0;process.on('message',(m)=>{if(m.text)process.send({type:'sound',id:m.id,pcm:'AAAA',rate:8000})});
 if(process.argv[2]==='ears'){process.send({type:'ready',paired:true});setInterval(()=>{const l=fs.readFileSync(${JSON.stringify(ears)},'utf8').split('\\n').slice(0,-1);for(;n<l.length;n++)process.send(JSON.parse(l[n]))},40)}`);
-const jarvis = spawn(process.execPath, [join(app, 'server.mjs')], { env: { ...process.env, JARVIS_HOME: home, JARVIS_PORT: PORT, JARVIS_VOICE: join(home, 'v'), JARVIS_DOWNLOADS: home, JARVIS_DASHBOARD: 'http://127.0.0.1:9' }, stdio: ['ignore', 'ignore', 'pipe'] });
+const jarvis = spawn(process.execPath, [join(app, 'server.mjs')], { env: { ...process.env, JARVIS_HOME: home, JARVIS_PORT: PORT, JARVIS_VOICE: join(home, 'v'), JARVIS_DOWNLOADS: home, JARVIS_DASHBOARD: 'http://127.0.0.1:9', JARVIS_HEAVY: '20000' }, stdio: ['ignore', 'ignore', 'pipe'] });
 let errors = ''; jarvis.stderr.on('data', (d) => { errors += d; });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const until = async (what, find, ms = 40_000) => { const end = Date.now() + ms; for (;;) { const hit = find(); if (hit) return hit; if (Date.now() > end) throw new Error(`${what} never happened: ${JSON.stringify(events.slice(-8)).slice(0, 1200)}`); await wait(40); } };
@@ -49,5 +49,10 @@ async function main() {
   const answer = async (act) => { const k = events.length; await act(); return (await until('an answer', () => events.slice(k).find((e) => e.type === 'jarvis'))).text; };
   const hi = await answer(() => talk('Hey Jarvis.')); assert.match(hi, /^(?:(?:Good \w+|Up late), [^.]+\.|Yes, sir\?|I am here\. Go ahead\.|At your service, sir\.)$/); console.log(`PASS only a hello: ${hi}`);
   const how = await answer(() => post('/say', { text: 'how is the business doing' })); assert.match(how, /4 orders yesterday/); assert.ok(how.length < 260, how); console.log(`PASS asked, he tells: ${how}`);
+
+  // After a long talk he starts with a clean head, and still knows what it was about.
+  const session = () => JSON.parse(readFileSync(join(home, 'state.json'), 'utf8')).session, old = session(); await talk("That's all."); await until('a clean head', () => session() !== old);
+  const j = events.length; await post('/say', { text: 'Which two files did I ask you about just now? Only their names.' });
+  await until('the names', () => events.slice(j).find((e) => e.type === 'jarvis' && /one/i.test(e.text) && /two/i.test(e.text))); console.log('PASS a clean head that still knows');
 }
 main().then(() => console.log('ALL PASSED'), (e) => { console.error('FAIL', e.message); console.error(errors.slice(-900)); process.exitCode = 1; }).finally(() => { jarvis.kill(); setTimeout(() => process.exit(), 300); });

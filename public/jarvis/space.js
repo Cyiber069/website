@@ -299,9 +299,9 @@ export function space(canvas, { onPick, onCore, onHover, labels, steady }) {
   }
   let last = performance.now(), hidden = false, cost = 0, drawn = 0; const gl = renderer.getContext(), one = new Uint8Array(4);
   function frame(now) {
-    // Thirty pictures a second, more only while the owner turns it. None at all while they work in another app.
+    // Thirty pictures a second while he talks or works, more while the owner turns it, twenty when nothing happens. None at all while they work in another app.
     if (hidden && !intro && drawn > 2) { last = now; return; }
-    if (now - last < (intro || drag ? 14 : 31)) return;
+    if (now - last < (intro || drag ? 14 : at.level > 0.02 || at.busy > 0.05 ? 31 : 47)) return;
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     fit(); u.uTime.value += calm ? dt * 0.2 : dt;
     const k = 1 - Math.exp(-dt * 3.2);
