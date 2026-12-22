@@ -224,9 +224,9 @@ describe('owner in the loop', () => {
     const review = (await api('/api/urgent')).data.review.find((x: any) => x.conversation_id === r.conversation_id);
     expect(review.subject).toBe('Warranty');
     expect(review.customer_message).toContain('warranty period');
-    await api(`/api/review/${review.id}/approve`, { body: { text: 'Hi Pat\nIt is 12 months' } });
+    await api(`/api/review/${review.id}/approve`, { body: { text: 'Hi Pat\n\nIt is 12 months\n\nAny questions just ask\n\nACX Ebikes' } });
     const s = await sync(['gmail']);
-    expect(s.data.jobs[0]!.parts).toEqual(['Hi Pat', 'It is 12 months']);
+    expect(s.data.jobs[0]!.parts).toEqual(['Hi Pat\n\nIt is 12 months\n\nAny questions just ask\n\nACX Ebikes']);
     expect(s.data.jobs[0]!.target.email).toBe('pat@example.com');
     await finish(s.data.jobs[0]!.id);
   });

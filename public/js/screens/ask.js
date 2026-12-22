@@ -5,6 +5,7 @@
 // The chat is saved by day (GET and PUT /api/ask/chat), so it is still there when the screen opens again, and
 // earlier days can be read back. Reading saved chat costs no AI credit: the agent is only sent the last few turns.
 import { get, post, put } from '../api.js';
+import { hold } from '../jarvis.js';
 import { $, html, icon, raw, setHTML, toast, friendly } from '../ui.js';
 
 const MAX_PICS = 12;
@@ -240,8 +241,9 @@ export default {
         input.value = r.base + said; input.dispatchEvent(new Event('input', { bubbles: true }));
       };
       r.onerror = (e) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') toast('Allow the microphone for this page to talk to the agent.'); };
-      r.onend = () => { if (rec === r) rec = null; btn.setAttribute('aria-pressed', 'false'); btn.classList.remove('btn--primary'); if (r.heard) tidy(); };
+      r.onend = () => { if (rec === r) rec = null; hold(false); btn.setAttribute('aria-pressed', 'false'); btn.classList.remove('btn--primary'); if (r.heard) tidy(); };
       btn.setAttribute('aria-pressed', 'true'); btn.classList.add('btn--primary');
+      hold(true);
       r.start();
     }
     // The owner changed the box by hand while the mic is on: keep what they left, forget what was heard before.

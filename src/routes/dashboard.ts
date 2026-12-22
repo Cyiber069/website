@@ -10,7 +10,7 @@ import { getSettings, getState, isSettingsGroup, patchSettings, secretHints, set
 import { DAY, HOUR, MIN, londonTime, nextLondonHour } from '../lib/time';
 import { cancelAgentJobs, cancelForOptOut, cancelJob, emptyTarget, enqueue } from '../pipeline/outbox';
 import { processConversation } from '../pipeline/inbound';
-import { answerUrgent, answerUrgentWithNote, dismissUrgent, sendUrgentDraft } from '../pipeline/urgent';
+import { answerUrgent, answerUrgentWithNote, approvedParts, dismissUrgent, previewUrgentAnswer, sendUrgentDraft } from '../pipeline/urgent';
 import { currentDevice, listDevices, pairingCodeRow, selectorPack } from './agent';
 import { checkDiscountPatch } from '../discounts/rules';
 import { checkVisionPatch } from '../vision';
@@ -330,6 +330,12 @@ export function register(r: Router): void {
     return json({ ok: true, parts: res.parts, learned: res.learned, status: res.urgent.status, knowledge_locked: kb.knowledge_locked });
   });
 
+  // Jarvis: the reply the agent would write from the owner's words, read out before anything is sent.
+  r.post('/api/urgent/:id/preview', 'owner', async (c) => {
+    const body = await c.body<{ answer?: unknown }>();
+    return json({ text: await previewUrgentAnswer(c.env, c.params.id!, str(body.answer, 'answer', { max: 2000 })) });
+  });
+
   // "Tell the agent what's going on": the agent writes and sends the reply itself from the owner's note.
   r.post('/api/urgent/:id/note', 'owner', async (c) => {
     const body = await c.body<{ note?: unknown; remember?: unknown }>();
@@ -357,7 +363,7 @@ export function register(r: Router): void {
     const row = await one<OutboxRow>(c.db, `SELECT * FROM outbox WHERE id = ? AND status = 'review'`, c.params.id!);
     if (!row) throw new HttpError(404, 'not_found', 'That draft is gone');
     let parts = parseJson<string[]>(row.parts, []);
-    if (typeof body.text === 'string' && body.text.trim()) parts = body.text.split('\n').map((p) => p.trim()).filter(Boolean).slice(0, 3);
+    if (typeof body.text === 'string' && body.text.trim()) parts = approvedParts(row.channel, body.text);
     if (!parts.length) throw bad('empty_message', 'Nothing to send');
     // Like a message typed on the dashboard: if the laptop cannot send it within a day it is dropped, not sent late.
     await run(c.db, `UPDATE outbox SET status = 'pending', source = 'review', parts = ?, not_before = ?, pacing = ?, expires_at = ? WHERE id = ? AND status = 'review'`,

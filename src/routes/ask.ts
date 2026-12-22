@@ -101,7 +101,7 @@ Help them: answer questions about products, orders and rules from the knowledge 
 
 export function register(r: Router): void {
   r.post('/api/ask', 'owner', async (c) => {
-    const body = await c.body<{ messages?: unknown; images?: unknown; sound?: unknown }>(12_000_000);
+    const body = await c.body<{ messages?: unknown; images?: unknown; sound?: unknown; spoken?: unknown }>(12_000_000);
     if (!Array.isArray(body.messages) || !body.messages.length) throw bad('missing_field', 'messages is required', { field: 'messages' });
     const turns = body.messages.slice(-MAX_TURNS).map((raw) => {
       const m = (raw ?? {}) as { from?: unknown; text?: unknown };
@@ -167,7 +167,7 @@ export function register(r: Router): void {
     const res = await callJson<AskAnswer>(c.env, {
       purpose: 'ask', choice, schema: SCHEMA, maxTokens: 2000, images, ...(images.length ? { fallback: false } : {}),
       system: light ? [{ text: RULES }] : [{ text: `${RULES}\n\n# Knowledge\n${kb.stable}`, cache: true }, ...(kb.retrieved ? [{ text: kb.retrieved }] : [])],
-      user: `${facts ? `${facts}\n\n# Your chat with the owner\n` : ''}${talk}\n\nAnswer the owner's last message.`,
+      user: `${facts ? `${facts}\n\n# Your chat with the owner\n` : ''}${talk}\n\nAnswer the owner's last message.${body.spoken === true ? ' The owner spoke it and your reply is read out loud: a few words may be misheard, and reply must be at most 3 short plain sentences with no list and no link. A message drafted for a customer keeps its full length.' : ''}`,
       // Test mode: "make the code X" asks for the code, anything else is echoed.
       mock: () => { const m = /\bmake\s+([A-Za-z0-9._-]{3,30})\s+a\s+(?:discount\s+)?code/i.exec(last.text) || /\bcode\s+([A-Za-z0-9._-]{3,30})\b/i.exec(last.text); const lm = /^learn this:\s*(.+)$/i.exec(last.text.trim()); return { reply: m ? 'Making it now.' : `Mock answer to: ${last.text.slice(0, 80)}${images.length ? ` (${images.length} pictures)` : ''}`, customer_reply: '', code: m ? m[1] : '', amount: Number(/£\s?(\d+)/.exec(last.text)?.[1] ?? 0), learn_title: lm ? lm[1]!.slice(0, 60) : '', learn_content: lm ? lm[1]! : '', ...(!order && chats.length && /\b(reply|message|text|tell)\b/i.test(last.text) ? { send_channel: '', send_subject: '', send_message: `Mock message to ${chats[0]!.name}: ${last.text}` } : order && /\b(send|email|message|text|tell)\b/i.test(last.text) ? { send_channel: /whatsapp/i.test(last.text) ? 'whatsapp' : 'email', send_subject: `About your order ${order.name}`, send_message: `Hi ${order.first_name ?? 'there'}, about your order ${order.name}. ${last.text}` } : { send_channel: '', send_subject: '', send_message: '' }) }; },
     }).catch((err) => { if (images.length && err instanceof LlmError && (err.code === 'billing' || err.code === 'auth')) return null; throw err; });

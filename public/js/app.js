@@ -18,6 +18,7 @@ import ask from './screens/ask.js';
 import report from './screens/report.js';
 import { isStale, nextRefreshIn, refreshOnWake } from './poll.js';
 import { paintPeople } from './people.js';
+import { mountJarvis, unmountJarvis } from './jarvis.js';
 
 const SCREENS = { live, ask, report, urgent, inbox, knowledge, voice, recovery, sales, comments, discounts, connections, health, more };
 const NAV = [
@@ -84,7 +85,7 @@ async function boot() {
 }
 
 function showAuth(mode, note) {
-  stopPolling();
+  stopPolling(); unmountJarvis();
   if (state.current?.destroy) state.current.destroy();
   state.current = null; state.shell = false; state.overview = null; state.overviewAt = 0;
   document.title = 'ACX Agent';
@@ -127,6 +128,7 @@ function renderShell() {
     </nav>
   </div>`);
   $('#side-agent').addEventListener('change', (e) => setAgent(e.target.checked));
+  mountJarvis(ctx, $('.app'));
 }
 
 function paintTitle() {

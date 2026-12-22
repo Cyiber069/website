@@ -948,3 +948,13 @@ A video the owner adds is cut in the browser (`public/js/screens/ask.js`): one f
 
 ## Weekly report and shipped message
 `GET /api/reports/weekly` (`src/routes/reports.ts`) counts a London week from the live tables. `src/shopify/shipped.ts` runs from cron every 30 minutes and queues a `new_chat` job (`ref_id` `shipped:<order>`) on WhatsApp, or Gmail when there is no phone. It also queues one thank you per new order (`thanks:<order>`). It looks back to the last look Shopify answered (`shipped_ok`), so a failed look loses nothing, and a sent order message saves the order number on the contact (`contacts.order_name`). The outbox swaps a recovery or shipped job to Gmail when WhatsApp reports `not_on_whatsapp`.
+
+## Jarvis (voice on the dashboard)
+`public/js/jarvis.js` (microphone, voice, what is done) and `public/js/jarvis-words.js` (what the words mean and what is said, no browser in it). A button on every dashboard screen at laptop size. It uses the browser's own `SpeechRecognition` and `speechSynthesis`: no app, no extension change, no AI cost for listening or talking. Chrome sends the microphone sound to Google for speech to text, also while it waits for its name.
+* Asleep it only reacts to its name ("Hey Jarvis" and the ways Chrome mishears it). It sleeps again 45 seconds after the last words, 4 minutes when a customer is open. It never listens while it talks. Pressing the button cuts it off.
+* "Morning routine": `/api/overview` and `/api/urgent`, no AI. Money back cards first, then the longest wait, then drafts waiting for an OK.
+* A reply: `POST /api/urgent/:id/preview` writes it in the customer's tone and queues nothing. It is read back. Only a clear yes sends it, through `send-draft` (or `/api/review/:id/approve`), so what goes out is exactly what was read. Nothing said by voice is saved to Knowledge.
+* Anything else goes to `POST /api/ask` with `spoken: true` (three short sentences). A message it drafts for an order or a chat is read back the same way.
+* "Open ...": dashboard screens, the pinned lane tabs (through the extension), Shopify, and web pages (`place`).
+* `approvedParts` (`src/pipeline/urgent.ts`): an email the owner approves goes out whole. Before, only its first three lines were sent.
+* Checks: `test/unit/jarvis.test.ts`, `node test/e2e/jarvis.e2e.mjs` (stand in microphone and voice).

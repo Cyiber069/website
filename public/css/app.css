@@ -463,3 +463,17 @@ button.conv:hover { background: var(--surface-1); }
 .tabdot--inline { position: static; }
 @media (hover: none), (pointer: coarse) { .tabdot { width: 44px; height: 44px; top: 0; right: 0; } }
 @media (prefers-reduced-motion: reduce) { .tabdot[aria-busy="true"]::before { animation: none; opacity: 0.6; } }
+
+/* Jarvis (public/js/jarvis.js): the voice button on every screen, laptop size only. */
+.jarvis { position: fixed; right: var(--sp-4); bottom: var(--sp-4); z-index: 40; display: grid; justify-items: end; gap: var(--sp-2); }
+.jarvis__btn { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--accent-strong); color: var(--accent-contrast); font: inherit; font-weight: 600; cursor: pointer; box-shadow: var(--glow-accent); }
+.jarvis[data-state="off"] .jarvis__btn, .jarvis[data-state="asleep"] .jarvis__btn, .jarvis[data-state="held"] .jarvis__btn { background: var(--surface-3); color: var(--text-1, inherit); }
+.jarvis__btn svg { width: 20px; height: 20px; flex: none; }
+.jarvis[data-state="listening"] .jarvis__btn svg, .jarvis[data-state="thinking"] .jarvis__btn svg { animation: acx-breathe 1.6s ease-in-out infinite; }
+.jarvis__panel { width: 360px; max-height: 60vh; overflow-y: auto; display: grid; gap: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--border-strong); border-radius: var(--r-lg); background: var(--surface-2); box-shadow: 0 12px 40px rgb(0 0 0 / 45%); }
+.jarvis__panel[hidden] { display: none; }
+.jarvis__panel p { margin: 0; overflow-wrap: anywhere; }
+.jarvis__head { display: flex; align-items: center; justify-content: space-between; }
+.jarvis__draft { white-space: pre-wrap; padding: var(--sp-2); border-radius: var(--r-xs); background: var(--surface-1); }
+@media (max-width: 767px) { .jarvis { display: none; } }
+@media (prefers-reduced-motion: reduce) { .jarvis .jarvis__btn svg { animation: none; } }

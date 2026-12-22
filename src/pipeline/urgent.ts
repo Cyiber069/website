@@ -40,6 +40,33 @@ async function queueAnswer(db: D1Database, urgent: UrgentRow, conv: Conversation
   return id;
 }
 
+/** The owner's rough answer as a proper reply in the customer's tone. Nothing is queued or saved. */
+async function polished(env: Env, urgent: UrgentRow, conv: ConversationRow, contact: ContactRow, ownerAnswer: string, now: number) {
+  const rows = await all<MessageRow>(
+    env.DB, 'SELECT * FROM (SELECT * FROM messages WHERE conversation_id = ? ORDER BY ts DESC, created_at DESC LIMIT 20) ORDER BY ts ASC, created_at ASC', conv.id,
+  );
+  const history: HistoryMessage[] = rows.map((m) => ({ direction: m.direction, author: m.author, body: m.body, kind: m.kind, ts: m.ts }));
+  const result = await polishOwnerAnswer(env, {
+    channel: conv.channel, contact_name: contact.display_name || null, question: urgent.question, owner_answer: ownerAnswer, history, now,
+  });
+  if (!result.parts.length) throw new HttpError(502, 'polish_failed', 'Could not write the reply. Try again.');
+  return result;
+}
+
+/** The reply as it would go out, for the owner to hear or read first (Jarvis). It is sent with sendUrgentDraft. */
+export async function previewUrgentAnswer(env: Env, urgentId: string, ownerAnswer: string): Promise<string> {
+  const { urgent, conv, contact } = await loadContext(env.DB, urgentId);
+  if (urgent.status !== 'open') throw new HttpError(409, 'not_open', 'This question was already handled');
+  return (await polished(env, urgent, conv, contact, ownerAnswer, Date.now())).parts.join('\n');
+}
+
+/** Text the owner approved, as message parts. An email goes out whole. A chat is one message a line, three at most, with no line lost. */
+export function approvedParts(channel: string, text: string): string[] {
+  if (channel === 'gmail') return text.trim() ? [text.trim()] : [];
+  const lines = text.split('\n').map((p) => p.trim()).filter(Boolean);
+  return lines.length > 3 ? [lines[0]!, lines[1]!, lines.slice(2).join(' ')] : lines;
+}
+
 /**
  * The owner typed a rough answer. Turn it into a proper reply in the customer's tone, queue it for the
  * laptop to send, and remember the fact so the agent never has to ask again.
@@ -50,14 +77,7 @@ export async function answerUrgent(env: Env, urgentId: string, ownerAnswer: stri
   if (urgent.status !== 'open') throw new HttpError(409, 'not_open', 'This question was already handled');
   const now = Date.now();
 
-  const rows = await all<MessageRow>(
-    db, 'SELECT * FROM (SELECT * FROM messages WHERE conversation_id = ? ORDER BY ts DESC, created_at DESC LIMIT 20) ORDER BY ts ASC, created_at ASC', conv.id,
-  );
-  const history: HistoryMessage[] = rows.map((m) => ({ direction: m.direction, author: m.author, body: m.body, kind: m.kind, ts: m.ts }));
-  const result = await polishOwnerAnswer(env, {
-    channel: conv.channel, contact_name: contact.display_name || null, question: urgent.question, owner_answer: ownerAnswer, history, now,
-  });
-  if (!result.parts.length) throw new HttpError(502, 'polish_failed', 'Could not write the reply. Try again.');
+  const result = await polished(env, urgent, conv, contact, ownerAnswer, now);
 
   const outboxId = await queueAnswer(db, urgent, conv, contact, result.parts);
   let kbDocId: string | null = null;
@@ -86,7 +106,7 @@ export async function sendUrgentDraft(env: Env, urgentId: string, editedText?: s
   if (urgent.status !== 'open') throw new HttpError(409, 'not_open', 'This question was already handled');
   const text = (editedText ?? urgent.polished_answer ?? '').trim();
   if (!text) throw new HttpError(400, 'no_draft', 'There is no draft to send');
-  const parts = text.split('\n').map((p) => p.trim()).filter(Boolean).slice(0, 3);
+  const parts = approvedParts(conv.channel, text);
   const now = Date.now();
   const outboxId = await queueAnswer(db, urgent, conv, contact, parts);
   await run(db, `UPDATE urgent SET status = 'answered', polished_answer = ?, outbox_id = ?, answered_at = ? WHERE id = ?`, parts.join('\n'), outboxId, now, urgent.id);
