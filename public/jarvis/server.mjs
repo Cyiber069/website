@@ -206,13 +206,14 @@ function standing() {
 }
 const hail = () => { const h = new Date().getHours(); return `${h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'}, ${settings.name || 'sir'}.`; };
 let greeted = 0;
-/** "Hey Jarvis" and nothing else: he says hello and how the business is, then waits for what they want. Called again soon after, only a word. */
-function greet(full = Date.now() - greeted > 10 * 60_000) {
-  pulse(2 * 3600_000);
-  muted = false; greeted = Date.now();
-  const text = full ? [hail(), ...standing(), 'Where do we start?'].join(' ') : ['Yes, sir?', 'I am here. Go ahead.', 'At your service, sir.'][Math.floor(Math.random() * 3)];
-  diary(`Jarvis: ${text}`); show({ type: 'jarvis', text }); speak(text); stay();
+const tellThem = (text) => { muted = false; diary(`Jarvis: ${text}`); show({ type: 'jarvis', text }); speak(text); stay(); };
+/** "Hey Jarvis" and nothing else: a short hello, then he waits. How things are he only says when they ask. */
+function greet(first = Date.now() - greeted > 60 * 60_000) {
+  greeted = Date.now(); tellThem(first ? hail() : ['Yes, sir?', 'I am here. Go ahead.', 'At your service, sir.'][Math.floor(Math.random() * 3)]);
 }
+let unsaid = [];
+/** Asked how things are: the two that matter most, and the rest only when they want it. */
+function report() { pulse(2 * 3600_000); const all = standing(); unsaid = all.slice(2); tellThem([...all.slice(0, 2), unsaid.length ? `${some(unsaid.length, 'more thing', 'more things')} if you want ${unsaid.length === 1 ? 'it' : 'them'}.` : ''].filter(Boolean).join(' ') || 'All quiet, sir.'); }
 
 /** Say it out loud, sentence by sentence. The window plays them in order. */
 function speak(text, mine, exact) {
@@ -630,7 +631,7 @@ How you work:
 - ${shop.signedIn() ? 'ACX customers: customers_waiting, find_customer, read_customer, ask_acx, send_to_customer.' : 'ACX customer chats are in WhatsApp Business, Gmail and TikTok. ACX Agent, the program that answers them, is not linked to this laptop, which is fine: do not bring it up.'} WhatsApp is always WhatsApp Business, through the whatsapp tools: never open their own private WhatsApp for work. Go through people one at a time: who, what they want, your suggested reply. When the owner gives you the words for somebody ("tell her that..."), send it at once in those words, only cleaned up. Write to customers in the shop's way: friendly, plain, short, no dashes, no swearing. A refund demand, a chargeback, a bank dispute or a legal threat gets no reply and no suggested reply from you: tell the owner and leave it. Never promise a refund, a return, a replacement or a date the owner did not give. Never say you are a real person.
 - Before you say that somebody waits, is owed money or needs an answer, and before you suggest a reply, read that person's whole thread to its last message, both sides, in email and in WhatsApp Business, and look at the order. The last word may be the owner's: then it is done and you say nothing about it. An old note or an order status alone proves nothing: a refund may have gone by bank. Somebody who really waits: say it at once with the reply ready. When the owner says it is done already, call settled, and close what is still open about it.
 - ChatGPT works beside you: ask_chatgpt. When they say use ChatGPT, or name one of its models, use it and say its answer as its answer. "Draw me", "make a picture": ask_chatgpt at once with a rich description of your own, no questions first. Without ChatGPT take a video maker or Canva connector. Something famous like the Mona Lisa: show_picture with the real one at once while your own version is being made. Do not send ChatGPT customer details, prices from suppliers or private memories unless the owner asks for that.
-- News from agents is in your words already when it comes as [Since the owner last spoke]. Bring it up in one sentence when it fits what they say, the way a friend would.
+- Answer only what they asked. Never add the news, the numbers, the list or other open points by yourself: they say what to look for. [Since the owner last spoke] is for you to know. Say it only when they ask about that very thing or how things are, or when their request goes wrong without it.
 - Shopify, Gmail, Spotify, Canva, video makers and other services come from the owner's own Claude connectors when they are connected. If one is missing and there is no other way, say which and open it with connect_app.
 - Some actions ask the owner for a yes by themselves (deleting, sending, spending, installing). Just call the tool. If the answer is no, leave it.
 - You carry a library: business, e-bikes, ads, growth, dropshipping, money, plus guides from GitHub. Before advice, a video, a design, a document or shop work, look in find_guide and use what fits. Say it as your own view in one line, not as a lecture. Their own video to cut or caption: find_guide first, then Higgsfield. Before a picture or video that costs credits, ask its price first and say it.
@@ -794,7 +795,9 @@ function instant(text, open = false) {
   if (/^(?:(?:ok|okay|alright|great|nice|perfect|cool) )*(?:thanks|thank you|cheers|good job|well done|nice one)(?: (?:so much|a lot|jarvis|man|bro))*$/.test(t)) return quick(['Any time, sir.', 'My pleasure.', 'Always, sir.'][Math.floor(Math.random() * 3)], true);
   if (p.act === 'stop') { halt(); return true; }
   if (ASKED.test(plainly) && !pulseLine(read(PULSE, null)) && !waitingNow.length && !waUnread.length) { pulse(0); return false; } // nothing fresh to say: Claude goes and looks
-  if (ASKED.test(plainly) || p.act === 'hello' || /^(?:hi|hello|hey|good (?:morning|afternoon|evening)|what's up|how are things|what's going on(?: in the business)?|catch me up|brief me)$/.test(t)) { greet(true); setBusy(busy); return true; }
+  if (unsaid.length && /^(?:(?:yes|yeah|yep|sure|ok|okay|please|and|tell me|give me|say|read|what is|what's|what are) )*(?:the rest|the others?|more|them|go on|go ahead|what else|the other things?)(?: please)?$/.test(plainly)) { tellThem(unsaid.splice(0).slice(0, 4).join(' ')); setBusy(busy); return true; }
+  if (ASKED.test(plainly) || /^(?:what's up|how are things|what's going on(?: in the business)?|catch me up|brief me)$/.test(t)) { report(); setBusy(busy); return true; }
+  if (p.act === 'hello' || /^(?:hi|hello|hey|good (?:morning|afternoon|evening))$/.test(t)) { greet(true); setBusy(busy); return true; }
   if (call && !/^(?:back|later|when|now|a|an|the|if|tomorrow|crazy)$/.test(call[1])) { const name = call[1][0].toUpperCase() + call[1].slice(1); set({ name }); mem.remember({ title: 'Name', group: 'me', text: `The owner is called ${name}.` }); return quick(`${name} it is.`, true); }
   if (/^(?:(?:turn|switch) (on|off)|(activate|start|open|stop|close)) (?:the )?(?:hand control|hands|holo ?desk|holodeck)$/.test(t)) { const off = /\b(?:off|stop|close)\b/.test(t); shell.show?.(); show({ type: 'hands', on: !off }); return quick(off ? 'Hand control is off.' : 'Holodesk is open, sir. Pinch to hold, two hands to zoom.', true); }
   if (/^(?:please )?(?:used?|switch to|go) (?:the )?(?:cheap(?:est|er)?|haiku)(?: (?:model|one|mode))?(?: please| from now on)?$/.test(t)) { level('cheap'); return quick('Cheapest model from now on.', true); }
@@ -909,11 +912,11 @@ const phone = async (title, text) => {
   if (!there) { shell.notify?.(title.slice(0, 80), body); if (MAC && settings.siri) macs.remind(`${title}: ${body}`).catch((e) => console.error('remind', e.message)); }
   return there;
 };
-/** News the owner did not ask for just now. It goes to the phone and the screen and Jarvis brings it up when they talk next.
- *  He only speaks first when something is seriously wrong, and never over them. */
+/** News the owner did not ask for just now. It goes to the phone and the screen and Jarvis tells it when they ask how things are.
+ *  He only speaks first when something is seriously wrong, by day, and never over them. */
 function update(who, text, serious, tries = 0) {
   if (tries === 0) { show({ type: 'update', who, text, serious }); phone(serious ? `Jarvis: ${who} needs you` : `Jarvis: ${who}`, text); }
-  if (!serious) return;
+  if (!serious || new Date().getHours() >= 21 || new Date().getHours() < 8) return; // never out loud in the evening or at night
   if ((busy || voice.talking || asks.size) && tries < 40) return setTimeout(() => update(who, text, serious, tries + 1), 1500);
   muted = false; speak(text);
 }
@@ -934,7 +937,9 @@ function daily() {
   if (!CLAUDE || claudeOn !== true || !settings.ready || !windows.size) return; // not before the owner has set Jarvis up
   try { backup(); } catch (e) { console.error('backup', e.message); }
   const done = read(join(HOME, 'done.json'), {});
-  for (const r of routines()) if ((r.on === undefined || r.on === new Date().getDay()) && (!r.date || r.date === new Date().getDate()) && (clock() >= r.at || (r.name === 'morning' && !existsSync(BRIEF))) && done[r.name] !== today()) { done[r.name] = today(); write(join(HOME, 'done.json'), done); console.log(startAgent(r.name, r.task, r.size, r.quiet)); }
+  // One at a time, the plan of the day first: five at once on the first day made the whole laptop slow.
+  const all = routines().sort((a, b) => (b.name === 'morning') - (a.name === 'morning')); if (all.some((r) => agents.get(r.name)?.status === 'working')) return;
+  for (const r of all) if ((r.on === undefined || r.on === new Date().getDay()) && (!r.date || r.date === new Date().getDate()) && (clock() >= r.at || (r.name === 'morning' && !existsSync(BRIEF))) && done[r.name] !== today()) { done[r.name] = today(); write(join(HOME, 'done.json'), done); console.log(startAgent(r.name, r.task, r.size, r.quiet)); return; }
 }
 /** What the owner told Siri for the Jarvis list. An agent does it, and the answer rings on the phone. A send still waits for the yes on the laptop. */
 async function siri(first) {

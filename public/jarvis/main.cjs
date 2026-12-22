@@ -75,6 +75,9 @@ app.whenReady().then(async () => {
   locked(win, address);
   win.on('close', (e) => { if (!leaving) { e.preventDefault(); win.hide(); } }); // closing the window leaves Jarvis listening
   win.loadURL(address);
+  // The sky is only drawn while the owner looks at it. It took the whole graphics chip, also behind other apps and with the window closed.
+  const front = (on) => win.webContents.executeJavaScript(`dispatchEvent(new CustomEvent('front', { detail: ${on} }))`).catch(() => {});
+  win.on('focus', () => front(true)); for (const e of ['blur', 'hide', 'minimize']) win.on(e, () => front(false)); win.webContents.on('did-finish-load', () => front(win.isFocused()));
 
   // While the owner works in something else: a blue light around the whole screen, that no click ever lands on.
   const full = screen.getPrimaryDisplay().bounds;

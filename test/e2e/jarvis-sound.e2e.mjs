@@ -63,8 +63,8 @@ async function main() {
   await until('a wish with a pause in it', () => level('best'), 20_000);
   const long = events.filter((e) => e.type === 'you').at(-1).text; assert.match(long, /now use the.*strongest/i); console.log(`PASS waited for the end: "${long}"`);
   await until('the end of the talk', () => events.findLast((e) => e.type === 'awake')?.on === false, 15_000); const over = events.length; console.log('PASS ended with that is all');
-  await until('hello', () => events.find((e, i) => i > over && e.type === 'jarvis' && /Where do we start/.test(e.text)), 30_000);
-  assert.ok(!events.slice(over).some((e) => e.type === 'you'), 'after the end nothing is for him'); console.log('PASS Hey Jarvis: hello and how things are');
+  await until('hello', () => events.find((e, i) => i > over && e.type === 'jarvis' && /^(?:Good \w+|Up late), \S+$/.test(e.text)), 30_000);
+  assert.ok(!events.slice(over).some((e) => e.type === 'you'), 'after the end nothing is for him'); console.log('PASS Hey Jarvis: a short hello and nothing else');
   await until('the wish while he says hello', () => level('auto', over), 20_000); assert.ok(events.slice(over).some((e) => e.type === 'hush')); console.log('PASS can be talked over');
   const got = events.filter((e) => e.type === 'you').map((e) => e.text); assert.equal(got.length, 4, JSON.stringify(got)); console.log('PASS ignored all that was not said to him');
 }

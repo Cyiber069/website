@@ -82,7 +82,7 @@ export function library(REPOS) {
   /** Brings in what is not there yet, one after the other. */
   async function fill() {
     if (filling) return; filling = true;
-    for (const [repo, commit] of LIBRARY) { const mark = join(REPOS, repo.replace('/', '__'), '.version'); if (!existsSync(mark) || readFileSync(mark, 'utf8') !== commit) await get(repo, commit).then(console.log, (e) => console.error('repo', repo, e.message)); }
+    for (const [repo, commit] of LIBRARY) { const mark = join(REPOS, repo.replace('/', '__'), '.version'); if (!existsSync(mark) || readFileSync(mark, 'utf8') !== commit) await get(repo, commit).then(console.log, (e) => console.error('repo', repo, e.message)).then(() => new Promise((r) => setTimeout(r, 5000))); } // unhurried: the laptop is in use
     filling = false;
   }
   function build() {

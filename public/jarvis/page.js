@@ -285,7 +285,7 @@ function say(v = shownV) { shownV = v; const c = document.body.classList; c.togg
 function quietNow() { sky.level(0); say(0); talkButton(); clearTimeout(quietNow.t); quietNow.t = setTimeout(() => { if (!playing) post('/talking', { on: false }); }, 250); }
 function hush() { line_ = []; const p = playing; playing = null; hold(false); try { p?.src?.stop(); } catch { /* not started */ } quietNow(); }
 const wave = new Uint8Array(512);
-(function pulse() { requestAnimationFrame(pulse); if (!playing || !scope) return; scope.getByteTimeDomainData(wave); let s = 0; for (const v of wave) s += (v - 128) ** 2; const v = Math.min(1, Math.sqrt(s / wave.length) / 26); sky.level(v); if (Math.abs(v - shownV) > 0.03) say(v); })();
+setInterval(() => { if (!playing || !scope) return; scope.getByteTimeDomainData(wave); let s = 0; for (const v of wave) s += (v - 128) ** 2; const v = Math.min(1, Math.sqrt(s / wave.length) / 26); sky.level(v); if (Math.abs(v - shownV) > 0.03) say(v); }, 40);
 /** Small sounds made here: a soft tone when he starts to listen, a deep one when the sky opens. */
 function tone(kind) { try { const c = speaker(), t = c.currentTime, g = c.createGain(); g.connect(c.destination); const o = c.createOscillator(); o.connect(g); if (kind === 'boom') { o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(28, t + 1.5); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.55, t + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + 2.1); o.start(t); o.stop(t + 2.2); } else { o.frequency.setValueAtTime(kind === 'done' ? 880 : 620, t); o.frequency.exponentialRampToValueAtTime(kind === 'done' ? 1180 : 930, t + 0.09); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.07, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2); o.start(t); o.stop(t + 0.22); } } catch { /* no sound */ } }
 
@@ -335,7 +335,8 @@ const on = {
 };
 function connect() { const es = new EventSource(`/events?k=${encodeURIComponent(key)}`); es.onmessage = (e) => { const m = JSON.parse(e.data); on[m.type]?.(m); }; }
 connect();
-document.addEventListener('visibilitychange', () => sky.hide(document.hidden));
+// The window never says it is hidden, because he has to hear in the background. So main.cjs says when it is not the one in front, and then nothing is drawn.
+addEventListener('front', (e) => { sky.hide(!e.detail); });
 
 sky.open(matchMedia('(prefers-reduced-motion: reduce)').matches || location.search.includes('still'), () => { tone('boom'); setTimeout(() => document.body.classList.remove('opening'), 600); }).then(() => document.body.classList.remove('opening'));
 if (!navigator.webdriver || location.search.includes('mic')) listen(true); else mic();

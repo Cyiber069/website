@@ -42,5 +42,12 @@ async function main() {
 
   await post('/schedule', { add: 'Dentist', at: '09:00' }); await post('/schedule', { add: 'dentist', at: '11:30' });
   const list = JSON.parse(readFileSync(join(home, 'schedule.json'), 'utf8')); assert.deepEqual(list.map((x) => x.at), ['11:30']); console.log('PASS an appointment moved');
+
+  // Called by name he only says hello. How things are comes when they ask, the two that matter most, and the rest after that.
+  await until('quiet', () => events.findLast((e) => e.type === 'busy')?.busy === false); await post('/schedule', { add: 'Pay the courier' }); await post('/schedule', { add: 'late call', at: '23:59' });
+  writeFileSync(join(home, 'pulse.json'), JSON.stringify({ day: new Date().toDateString(), at: '09:00', time: Date.now(), line: 'ACX had 4 orders yesterday.' }));
+  const answer = async (act) => { const k = events.length; await act(); return (await until('an answer', () => events.slice(k).find((e) => e.type === 'jarvis'))).text; };
+  const hi = await answer(() => talk('Hey Jarvis.')); assert.match(hi, /^(?:(?:Good \w+|Up late), [^.]+\.|Yes, sir\?|I am here\. Go ahead\.|At your service, sir\.)$/); console.log(`PASS only a hello: ${hi}`);
+  const how = await answer(() => post('/say', { text: 'how is the business doing' })); assert.match(how, /4 orders yesterday/); assert.ok(how.length < 260, how); console.log(`PASS asked, he tells: ${how}`);
 }
 main().then(() => console.log('ALL PASSED'), (e) => { console.error('FAIL', e.message); console.error(errors.slice(-900)); process.exitCode = 1; }).finally(() => { jarvis.kill(); setTimeout(() => process.exit(), 300); });

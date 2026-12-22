@@ -289,20 +289,21 @@ export function space(canvas, { onPick, onCore, onHover, labels, steady }) {
   canvas.addEventListener('pointerleave', () => { mouse = null; });
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoom(Math.exp(e.deltaY * 0.0011)); }, { passive: false });
 
-  let quality = 1, wh = [0, 0], slow = 0;
+  let quality = 1, wh = [0, 0], slow = 0, n = 0; // quality: the share of pixels, less on a laptop that has a hard time with it
+  const SHARP = 1.25, MAX_MS = 12; // a glowing picture needs no more pixels than this, and the drawing may take a third of the graphics chip, not all of it: the rest of the laptop needs it
   function fit() {
-    const w = canvas.clientWidth, h = canvas.clientHeight, px = Math.min(devicePixelRatio, 2) * quality;
+    const w = canvas.clientWidth, h = canvas.clientHeight, px = Math.min(devicePixelRatio, steady ? 2 : SHARP) * quality;
     if (wh[0] === w && wh[1] === h && wh[2] === px) return; wh = [w, h, px];
     renderer.setPixelRatio(px); renderer.setSize(w, h, false); composer.setPixelRatio(px); composer.setSize(w, h);
     cam.aspect = w / h; cam.updateProjectionMatrix(); u.uPx.value = (h * px) / (2 * Math.tan((cam.fov * Math.PI) / 360)); holeU.uSteps.value = quality >= 1 ? 120 : 75;
   }
-  let last = performance.now(), hidden = false;
+  let last = performance.now(), hidden = false, cost = 0, drawn = 0; const gl = renderer.getContext(), one = new Uint8Array(4);
   function frame(now) {
-    const dt = Math.min(0.05, (now - last) / 1000), real = now - last; last = now;
-    if (hidden) return;
+    // Thirty pictures a second, more only while the owner turns it. None at all while they work in another app.
+    if (hidden && !intro && drawn > 2) { last = now; return; }
+    if (now - last < (intro || drag ? 14 : 31)) return;
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
     fit(); u.uTime.value += calm ? dt * 0.2 : dt;
-    // A slow laptop gets fewer pixels instead of a stutter.
-    if (!intro && !steady && real > 40) { if (++slow > 45 && quality > 0.5) { quality -= 0.25; slow = 0; } } else slow = Math.max(0, slow - 1);
     const k = 1 - Math.exp(-dt * 3.2);
     if (intro) playIntro(dt); else at.dist += (at.wantDist - at.dist) * k;
     at.form += (at.wantForm - at.form) * (1 - Math.exp(-dt * 1.9)); at.line += (at.wantLine - at.line) * (1 - Math.exp(-dt * 1.9)); at.look.lerp(at.wantLook, k); at.level += (at.wantLevel - at.level) * (1 - Math.exp(-dt * 14)); at.busy += (at.wantBusy - at.busy) * k;
@@ -318,7 +319,12 @@ export function space(canvas, { onPick, onCore, onHover, labels, steady }) {
     comets.forEach(({ o, l, head }, i) => { l.rotation.y -= dt * Math.abs(o.userData.v) * (1 + at.busy * 2); head.rotation.y = l.rotation.y; l.material.opacity = head.material.opacity = on * at.show * (i % 2 ? 0.55 : 0.8); });
     cam.position.set(Math.sin(at.yaw) * Math.cos(at.pitch), Math.sin(at.pitch), Math.cos(at.yaw) * Math.cos(at.pitch)).multiplyScalar(at.dist).add(at.look); cam.lookAt(at.look); cam.updateMatrixWorld();
     hole.quaternion.copy(cam.quaternion);
-    composer.render(dt);
+    // Now and then it waits for the graphics chip to finish, to see what a picture really costs. Twice in a row too much: fewer pixels.
+    const look = !steady && !intro && ++n > 5 && (n < 24 || n % 20 === 0);
+    if (look) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one);
+    const clean = look && performance.now();
+    composer.render(dt); drawn += 1;
+    if (look) { gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one); cost = performance.now() - clean; slow = cost > MAX_MS ? slow + 1 : 0; if (slow > 1 && quality > 0.55) { quality = Math.max(0.55, quality * 0.8); slow = 0; } }
     if (!intro) names(now);
   }
   renderer.setAnimationLoop(frame);
@@ -348,6 +354,6 @@ export function space(canvas, { onPick, onCore, onHover, labels, steady }) {
     group(g) { at.group = GROUPS.indexOf(g); if (at.group < 0) return this.view(at.wantForm ? 'brain' : at.wantLine ? 'time' : 'universe'); if (!at.wantForm && !at.wantLine) { at.wantLook.copy(centre[at.group]); at.wantDist = 19; } },
     focus(title) { const i = map.stars.findIndex((s) => s.title.toLowerCase() === title.toLowerCase()); if (i < 0) return; lit.set(i, performance.now() + 9000); at.wantLook.copy(where(i, w3)); at.wantDist = at.wantForm ? 15 : 12; },
     light(titles) { for (const t of titles) { const i = map.stars.findIndex((s) => s.title.toLowerCase() === t.toLowerCase()); if (i >= 0) lit.set(i, performance.now() + 9000); } },
-    level(v) { at.wantLevel = Math.min(1, v); }, busy(v) { at.wantBusy = v ? 1 : 0; }, hide(v) { hidden = v; },
+    level(v) { at.wantLevel = Math.min(1, v); }, busy(v) { at.wantBusy = v ? 1 : 0; }, hide(v) { hidden = v; }, cost: () => ({ ms: Math.round(cost), quality, frames: drawn }),
   };
 }
