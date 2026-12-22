@@ -1,0 +1,51 @@
+// The Jarvis app with real sound: made up voices go in through Chromium's microphone, the voice that comes out is checked by
+// the same ears. No AI cost: only what Jarvis answers by itself.
+//   JARVIS_APP=<copy with npm install> JARVIS_VOICE=<folder with the voice files, no me.json> node test/e2e/jarvis-sound.e2e.mjs
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+const { chromium } = createRequire(import.meta.url)('playwright');
+
+const APP = process.env.JARVIS_APP, FROM = process.env.JARVIS_VOICE, PORT = 7798, RATE = 16000;
+const sherpa = createRequire(join(APP, 'x.js'))('sherpa-onnx-node');
+const home = mkdtempSync(join(tmpdir(), 'jarvis-sound-')), voice = mkdtempSync(join(tmpdir(), 'jarvis-voice-'));
+for (const f of readdirSync(FROM)) if (/^(sherpa|vits|kokoro|silero|wespeaker)/.test(f)) symlinkSync(join(FROM, f), join(voice, f));
+const K = join(FROM, 'kokoro-int8-en-v0_19');
+const kokoro = new sherpa.OfflineTts({ model: { kokoro: { model: join(K, 'model.int8.onnx'), voices: join(K, 'voices.bin'), tokens: join(K, 'tokens.txt'), dataDir: join(K, 'espeak-ng-data') }, numThreads: 4, provider: 'cpu' }, maxNumSentences: 1 });
+const OWNER = 6, OTHER = 5;
+const quiet = (s) => new Float32Array(RATE * s);
+const line = (text, sid) => { const a = kokoro.generate({ text, sid, speed: 1, enableExternalBuffer: false }); return new sherpa.LinearResampler(a.sampleRate, RATE).resample(a.samples, true); };
+const reading = readFileSync(join(APP, 'page.js'), 'utf8').match(/const READ = (\[.*?\]);/s)[1].match(/'([^']+)'/g).map((s) => s.slice(1, -1));
+const track = [quiet(9), ...reading.flatMap((t) => [line(t, OWNER), quiet(1.2)]), quiet(4), line('Hey Jarvis, what time is it?', OTHER), quiet(3), line('Hey Jarvis, what time is it?', OWNER), quiet(5), line('Use the cheapest model.', OWNER), quiet(4)];
+const all = new Float32Array(track.reduce((n, t) => n + t.length, 0)); { let i = 0; for (const t of track) { all.set(t, i); i += t.length; } }
+const wav = join(home, 'mic.wav'); sherpa.writeWave(wav, { samples: all, sampleRate: RATE });
+
+const jarvis = spawn(process.execPath, [join(APP, 'server.mjs')], { env: { ...process.env, JARVIS_HOME: home, JARVIS_PORT: PORT, JARVIS_VOICE: voice, JARVIS_CLAUDE: '/bin/false', JARVIS_DASHBOARD: 'http://127.0.0.1:9' }, stdio: 'inherit' });
+const events = []; let browser;
+async function main() {
+  const local = `http://127.0.0.1:${PORT}`;
+  for (let i = 0; i < 80 && !(await fetch(local).then((r) => r.ok).catch(() => false)); i++) await new Promise((r) => setTimeout(r, 200));
+  const key = readFileSync(join(home, '.key'), 'utf8');
+  fetch(`${local}/events?k=${key}`).then(async (r) => { let buf = ''; for await (const c of r.body) { buf += Buffer.from(c).toString(); const list = buf.split('\n\n'); buf = list.pop(); for (const e of list) events.push({ ...JSON.parse(e.slice(6)), at: Date.now() }); } }).catch(() => {});
+  const until = async (what, find, ms) => { const end = Date.now() + ms; for (;;) { const e = find(); if (e) return e; if (Date.now() > end) throw new Error(`${what} never happened: ${JSON.stringify(events.slice(-12)).slice(0, 1500)}`); await new Promise((r) => setTimeout(r, 50)); } };
+  await until('ears', () => events.find((e) => e.type === 'ears' || (e.type === 'hello' && e.ears)), 30_000);
+  browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${wav}%noloop`, '--autoplay-policy=no-user-gesture-required', '--disable-gpu'] });
+  const page = await browser.newPage(); page.on('pageerror', (e) => console.log('PAGE', e.message));
+  await page.route('**/space.js', (r) => r.fulfill({ contentType: 'text/javascript', body: 'export const COLORS = {}; export const space = () => new Proxy({ groups: [] }, { get: (t, k) => t[k] ?? (k === "open" ? async () => {} : () => {}) });' })); // sound only: no drawing on a slow machine
+  await page.goto(`${local}/?mic#${key}`);
+  await page.getByRole('listitem').filter({ hasText: 'Pair your voice' }).getByRole('button').click();
+  await until('pairing', () => events.find((e) => e.type === 'ears' && e.paired), 45_000); console.log('PASS paired from the microphone');
+  await until('the other person', () => events.find((e) => e.type === 'stranger'), 20_000);
+  assert.ok(!events.some((e) => e.type === 'you'), 'somebody else is not obeyed'); console.log('PASS the other voice was ignored');
+  const you = await until('the owner', () => events.find((e) => e.type === 'you'), 20_000); assert.match(you.text, /what time is it/i);
+  const said = await until('an answer', () => events.find((e) => e.type === 'voice' && e.at >= you.at && !e.none), 10_000);
+  const stop = events.findLast((e) => e.type === 'sound' && !e.on && e.at <= you.at + 50);
+  console.log(`PASS answered: heard after ${you.at - stop.at} ms, sound ready after ${said.at - stop.at} ms`);
+  const pcm = Buffer.from(await (await fetch(`${local}/sound?id=${said.id}&k=${key}`)).arrayBuffer()); assert.ok(pcm.length > 20_000 && pcm.toString('ascii', 0, 4) === 'RIFF');
+  await until('the next line without the name', () => events.find((e) => e.type === 'settings' && e.settings.level === 'cheap'), 20_000); console.log('PASS went on without saying the name again');
+  assert.equal(await page.textContent('#level'), 'Cheapest');
+}
+main().then(() => console.log('ALL PASSED'), (e) => { console.error('FAIL', e.message); process.exitCode = 1; }).finally(async () => { await browser?.close(); jarvis.kill(); });

@@ -1,0 +1,198 @@
+// The window: the sky, what is heard and said, the cards and the notes. The microphone is sent to voice.cjs on this same
+// laptop, and what Jarvis says comes back as sound to play here, so the browser can take his own voice out of the microphone.
+import { COLORS, space } from '/space.js';
+
+const key = location.hash.slice(1);
+const $ = (id) => document.getElementById(id);
+const post = (path, data = {}) => fetch(path, { method: 'POST', headers: { 'x-jarvis': key }, body: data instanceof Blob || data instanceof ArrayBuffer ? data : JSON.stringify(data) }).then(async (r) => { const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || 'That did not work.'); return d; });
+const get = (path) => fetch(path, { headers: { 'x-jarvis': key } }).then((r) => (r.ok ? r.json() : null));
+const el = (tag, text, props = {}) => Object.assign(document.createElement(tag), text === undefined ? {} : { textContent: text }, props);
+const toast = (t) => { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { $('toast').hidden = true; }, 6000); };
+let state = { settings: {}, asks: new Map(), plan: null, services: [], customers: [], agents: [], graph: { stars: [], links: [] } };
+
+// ---- The sky -------------------------------------------------------------------------------------------------------
+const sky = space($('sky'), { steady: location.search.includes('still'), labels: $('labels'), onHover: () => {}, onCore: () => home(), onPick: (s) => (s.chat ? openChat(s) : openNote(s.title)) });
+let view = 'universe';
+function go(name) {
+  view = name; for (const b of document.querySelectorAll('.views button')) b.classList.toggle('on', b.dataset.view === name);
+  for (const b of $('groups').querySelectorAll('button')) b.classList.remove('on');
+  if (name === 'home') home(); else { shut(); sky.view(name); }
+}
+document.querySelector('.views').addEventListener('click', (e) => e.target.dataset.view && go(e.target.dataset.view));
+async function loadMap() {
+  const g = await get('/map'); if (!g) return;
+  const same = JSON.stringify(g) === JSON.stringify(state.graph); state.graph = g; if (!same) sky.setMap(g);
+  const n = sky.groups.map((x) => [x, g.stars.filter((s) => s.group === x).length]);
+  $('groups').replaceChildren(...n.map(([x, c]) => { const li = el('li'), b = el('button'); b.append(el('i'), x, el('span', c)); b.style.setProperty('--c', COLORS[x]); b.onclick = () => { const on = !b.classList.contains('on'); go(['brain', 'time'].includes(view) ? view : 'universe'); b.classList.toggle('on', on); sky.group(on ? x : ''); }; li.append(b); return li; }));
+  $('count').textContent = `${g.stars.length} memories, ${g.links.length} links`;
+}
+
+// ---- Notes, home ------------------------------------------------------------------------------------------------------
+function panel(...nodes) { $('inside').replaceChildren(...nodes); $('panel').hidden = false; $('panel').scrollTop = 0; $('cards').hidden = true; }
+function shut() { $('panel').hidden = true; $('cards').hidden = false; if (view === 'home') { view = 'universe'; for (const b of document.querySelectorAll('.views button')) b.classList.toggle('on', b.dataset.view === view); } }
+$('shut').onclick = () => { shut(); sky.group(''); };
+addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (document.body.classList.contains('opening')) sky.skip(); else if (!$('panel').hidden) $('shut').click(); });
+/** Text with [[links]] to other memories. Always as text, never as code: a chat can hold anything. */
+function rich(text) {
+  const box = el('div'); box.className = 'text';
+  for (const line of text.split(/\n+/)) { if (!line.trim()) continue; const p = el('p'); line.split(/(\[\[[^\]]+\]\])/).forEach((x) => { const m = /^\[\[([^\]|#]+).*\]\]$/.exec(x); if (!m) return p.append(x); p.append(el('a', m[1], { onclick: () => openNote(m[1]) })); }); box.append(p); }
+  return box;
+}
+function shown(n) {
+  const meta = el('p'); meta.className = 'meta'; const g = el('b', n.group); g.style.setProperty('--c', COLORS[n.group] ?? COLORS.other);
+  meta.append(g, [n.date && `, ${n.date}`, n.source && `. From: ${n.source}`].filter(Boolean).join(''));
+  const back = state.graph.links.flatMap(([a, b]) => { const s = state.graph.stars; return s[b]?.title === n.title ? [s[a].title] : []; });
+  const more = back.length ? [el('h3', 'Also in'), ...back.slice(0, 12).map((t) => { const p = el('p'); p.append(el('a', t, { onclick: () => openNote(t) })); return p; })] : [];
+  panel(el('h1', n.title), meta, rich(n.body), ...more); sky.focus(n.title);
+}
+async function openNote(title) { const n = await get(`/note?title=${encodeURIComponent(title)}`); if (n) shown(n); else toast(`There is no memory called ${title} yet.`); }
+async function connectGpt() { toast('Sign in to ChatGPT in your browser. I will wait here.'); try { await post('/chatgpt'); toast('ChatGPT is connected.'); } catch (e) { toast(e.message); } setup(); }
+function picture(file) { const src = `/made?file=${encodeURIComponent(file)}&k=${encodeURIComponent(key)}`; panel(el('h1', 'Made by ChatGPT'), el('img', undefined, { src, alt: 'The picture ChatGPT made' }), Object.assign(el('p', `Saved in Jarvis, work, ${file}`), { className: 'meta' })); }
+async function openChat(s) { const n = await get(`/chat?id=${encodeURIComponent(s.chat)}`); if (n) shown({ ...n, title: s.title, date: s.date }); }
+function tick(text, small, on, save) { const l = el('label'), i = el('input', undefined, { type: 'checkbox', checked: on, onchange: () => save(i.checked) }), t = el('span', text); l.className = 'switch'; t.append(el('small', small)); l.append(i, t); return l; }
+function home() {
+  view = 'home'; for (const b of document.querySelectorAll('.views button')) b.classList.toggle('on', b.dataset.view === 'home');
+  const h = new Date().getHours(), p = state.plan, fresh = p?.day === new Date().toLocaleDateString('en-CA');
+  const nums = el('div'); nums.className = 'nums';
+  for (const [n, t] of [[state.customers.length, 'people waiting'], [state.agents.filter((a) => a.status === 'working').length, 'agents working'], [state.graph.stars.length, 'memories']]) { const d = el('div'); d.append(el('b', n), el('span', t)); nums.append(d); }
+  const out = [el('h1', h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'), Object.assign(el('p', p ? `${fresh ? '' : `From ${p.day}. `}${p.headline}` : 'Your plan shows up here every morning, once the morning agent has been through everything.'), { className: 'meta' }), nums];
+  if (p?.items?.length) { const ul = el('ul'); ul.className = 'plan'; for (const x of p.items) { const li = el('li', x.what); if (x.why) li.append(el('small', x.why)); if (x.reply) { li.append(el('q', x.reply)); li.append(el('button', 'Go with this', { onclick: () => { post('/say', { text: `About "${x.what}": go with the reply you planned: ${x.reply}` }); shut(); } })); } ul.append(li); } out.push(el('h3', 'The plan'), ul); }
+  if (p?.word) out.push(el('h3', `Word of the day: ${p.word.word}`), el('p', `${p.word.means} ${p.word.example}`));
+  if (p?.songs?.length) { out.push(el('h3', 'Songs you might like'), ...p.songs.map((s) => el('p', s))); }
+  if (state.services.length) { const c = el('div'); c.className = 'chips'; c.append(...state.services.map((s) => el('span', s.ok ? s.name : `${s.name}, sign in needed`, { className: s.ok ? 'yes' : '' }))); out.push(el('h3', 'Connected through Claude'), c); }
+  const row = el('div'); row.className = 'row'; row.append(el('button', 'Add chats or memories', { onclick: () => $('file').click() }), el('button', 'Pair my voice again', { onclick: pair }), el('button', 'ACX sign in', { onclick: signIn }), el('button', state.chatgpt ? 'ChatGPT is connected' : 'Connect ChatGPT', { onclick: connectGpt }));
+  out.push(el('h3', 'Settings'), tick('Talk out loud', 'Off: Jarvis only writes.', state.settings.speak !== false, (v) => post('/settings', { speak: v })), tick('Learn my day', 'Counts the minutes in each app, by name only. Stays on this laptop.', state.settings.learnDay !== false, (v) => post('/settings', { learnDay: v })), row);
+  out.push(Object.assign(el('p', 'Galaxies: ESA/Hubble and NASA. Sky: NASA Deep Star Maps.'), { className: 'meta credit' }));
+  panel(...out); sky.view('universe');
+}
+
+// ---- Search, typing, files ------------------------------------------------------------------------------------------------
+let finding;
+$('find').oninput = () => { clearTimeout(finding); const q = $('find').value.trim(); $('found').hidden = !q; $('groups').hidden = Boolean(q); if (!q) return; finding = setTimeout(async () => { const hits = (await get(`/search?q=${encodeURIComponent(q)}`)) ?? []; $('found').replaceChildren(...(hits.length ? hits.map((n) => { const li = el('li'), b = el('button', n.title, { onclick: () => openNote(n.title) }); b.append(el('small', n.text)); li.append(b); return li; }) : [el('li', 'Nothing about that yet.')])); sky.light(hits.slice(0, 5).map((n) => n.title)); }, 120); };
+$('bar').onsubmit = (e) => { e.preventDefault(); const t = $('type').value.trim(); $('type').value = ''; if (t) post('/say', { text: t }).catch((x) => toast(x.message)); };
+$('stop').onclick = () => post('/stop');
+const NAMES = { cheap: 'Cheapest', auto: 'Auto', best: 'Opus' };
+$('level').onclick = () => post('/settings', { level: { auto: 'cheap', cheap: 'best', best: 'auto' }[state.settings.level ?? 'auto'] });
+$('yes').onclick = () => answer(true); $('no').onclick = () => answer(false);
+function answer(yes) { const [id] = state.asks.keys(); if (id) post('/answer', { id, yes }); }
+async function take(file) { if (!file) return; toast(`Reading ${file.name}. This can take a minute.`); try { const r = await post('/import', file); toast(`${r.took} are in.`); state.imported = true; await loadMap(); setup(); } catch (e) { toast(e.message); } }
+$('file').onchange = () => { take($('file').files[0]); $('file').value = ''; };
+addEventListener('dragover', (e) => { e.preventDefault(); document.body.classList.add('over'); });
+addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.body.classList.remove('over'); });
+addEventListener('drop', (e) => { e.preventDefault(); document.body.classList.remove('over'); take(e.dataTransfer.files[0]); });
+
+// ---- First time ------------------------------------------------------------------------------------------------------------
+const READ = ['Hey Jarvis, good morning. Tell me what is going on in the business today.', 'Send that customer a message and say the battery ships on Friday, thanks for waiting.', 'Open my chat about payments and give me the best idea you can find in there.', 'Work on the new video while I finish this, and let me know when it is done.'];
+let pairing = false;
+function setup() {
+  if (state.settings.ready || pairing) return void ($('setup').hidden = !pairing);
+  const steps = [['Allow the microphone', micOn, () => listen(true)], ['Pair your voice', state.paired, pair], ['Sign in to ACX', state.shop, signIn], ['Connect ChatGPT', state.chatgpt, connectGpt], ['Add your chats and memories', state.imported || state.graph.stars.length > 0, () => $('file').click()]];
+  const ul = el('ul'); ul.className = 'steps';
+  for (const [t, ok, fn] of steps) { const li = el('li', t); li.append(ok ? Object.assign(el('span', 'Done'), { className: 'ok' }) : el('button', 'Do it', { onclick: fn })); ul.append(li); }
+  $('setup').replaceChildren(el('h2', 'Five quick things'), ul, Object.assign(el('button', steps.every((s) => s[1]) ? 'Start' : 'Start without the rest', { onclick: async () => { await post('/settings', { ready: true }); $('setup').hidden = true; } }), { className: steps.every((s) => s[1]) ? 'main' : '' }));
+  $('setup').hidden = false;
+}
+let line = 0;
+async function pair() {
+  if (!state.voice) return toast('The voice files are not on this laptop. Run the install line again.');
+  if (!micOn && !(await listen(true))) return;
+  if (!$('panel').hidden) shut(); pairing = true; line = 0; post('/pair', { on: true });
+  const m = el('div'); m.className = 'meter'; m.append(el('i'));
+  $('setup').replaceChildren(el('h2', 'Read this out loud, in your normal voice'), Object.assign(el('p', READ[0]), { className: 'read' }), m, Object.assign(el('p', 'Alone, in a quiet room if you can.'), { id: 'pair-note' }), el('button', 'Cancel', { onclick: () => { pairing = false; post('/pair', { on: false }); setup(); } }));
+  $('setup').hidden = false;
+}
+function signIn() {
+  if (!$('panel').hidden) shut();
+  const f = el('form'), i = el('input', undefined, { type: 'password', placeholder: 'ACX dashboard password', autocomplete: 'off', required: true }); f.className = 'row'; i.style.flex = '1'; i.setAttribute('aria-label', 'ACX dashboard password');
+  f.append(i, Object.assign(el('button', 'Sign in'), { className: 'main' })); f.onsubmit = async (e) => { e.preventDefault(); try { await post('/signin', { password: i.value }); state.shop = true; toast('Signed in to ACX.'); setup(); } catch (x) { toast(x.message); } i.value = ''; };
+  $('setup').replaceChildren(el('h2', 'Sign in to ACX'), el('p', 'The same password as the ACX dashboard. It is not saved, only the sign in is.'), f, el('button', 'Back', { onclick: () => { $('setup').hidden = true; setup(); } })); $('setup').hidden = false; i.focus();
+}
+
+// ---- Microphone -------------------------------------------------------------------------------------------------------------
+let micOn = false, stream = null, audio = null;
+async function listen(on) {
+  if (!on) { stream?.getTracks().forEach((t) => t.stop()); await audio?.close().catch(() => {}); stream = audio = null; micOn = false; mic(); return false; }
+  try {
+    // Jarvis's own voice comes out of the speakers: taken out of the microphone here, so the owner can talk over him.
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+    audio = new AudioContext({ sampleRate: 16000 });
+    await audio.audioWorklet.addModule('/mic.js');
+    const src = audio.createMediaStreamSource(stream), node = new AudioWorkletNode(audio, 'm'), quiet = audio.createGain(); quiet.gain.value = 0;
+    let chain = Promise.resolve(), late = 0;
+    node.port.onmessage = ({ data }) => { meter(data); if (late > 20) return; late += 1; chain = chain.then(() => post('/mic', data)).catch(() => {}).finally(() => { late -= 1; }); }; // in order, and never a long line behind
+    src.connect(node).connect(quiet).connect(audio.destination);
+    // Headphones pulled out or a new microphone: start again with what is there.
+    stream.getTracks()[0].onended = () => { listen(false).then(() => setTimeout(() => listen(true), 1500)); };
+    micOn = true;
+  } catch (e) { console.error('microphone', e); micOn = false; toast('Jarvis has no microphone. Allow it for Jarvis in the privacy settings of this laptop.'); }
+  mic(); setup(); return micOn;
+}
+function mic() { document.body.classList.toggle('deaf', !micOn); $('mic').setAttribute('aria-label', micOn ? 'Listening. Click to switch it off.' : 'Not listening. Click to switch it on.'); $('type').placeholder = micOn ? 'Say hey Jarvis, or type' : 'The microphone is off. Type here'; }
+$('mic').onclick = () => (micOn && !document.body.classList.contains('awake') && state.paired !== undefined ? listen(false) : micOn ? post('/wake') : listen(true));
+let loud = 0;
+function meter(buf) { const a = new Int16Array(buf); let s = 0; for (let i = 0; i < a.length; i += 4) s += a[i] * a[i]; loud = Math.min(1, Math.sqrt(s / (a.length / 4)) / 5200); const bars = $('mic').children; for (let i = 0; i < 5; i++) bars[i].style.height = `${5 + loud * 17 * [0.5, 0.8, 1, 0.75, 0.45][i]}px`; if (!playing) sky.level(document.body.classList.contains('awake') ? loud * 0.55 : 0); }
+
+// ---- Talking ------------------------------------------------------------------------------------------------------------------
+let line_ = [], playing = null, out = null, scope = null;
+function speaker() { if (!out) { out = new AudioContext(); scope = out.createAnalyser(); scope.fftSize = 512; scope.connect(out.destination); } if (out.state === 'suspended') out.resume(); return out; }
+/** The sentences in the order they were written, each as soon as its sound is ready. */
+async function next() {
+  if (playing || !line_.length || line_[0].ready === undefined) return;
+  const x = line_.shift(); if (!x.ready) return next();
+  playing = { id: x.id }; const mine = playing; post('/talking', { on: true }); talkingTo(x);
+  try {
+    const ctx = speaker(), buf = await ctx.decodeAudioData(await (await fetch(`/sound?id=${x.id}`, { headers: { 'x-jarvis': key } })).arrayBuffer());
+    if (playing !== mine) return;
+    const s = mine.src = ctx.createBufferSource(); s.buffer = buf; s.connect(scope);
+    await new Promise((done) => { s.onended = done; s.start(); });
+  } catch (e) { console.error(e); }
+  if (playing !== mine) return;
+  playing = null; if (line_.length) next(); else quietNow();
+}
+function quietNow() { sky.level(0); clearTimeout(quietNow.t); quietNow.t = setTimeout(() => { if (!playing) post('/talking', { on: false }); }, 250); }
+function hush() { line_ = []; const p = playing; playing = null; try { p?.src?.stop(); } catch { /* not started */ } quietNow(); }
+const wave = new Uint8Array(512);
+(function pulse() { requestAnimationFrame(pulse); if (!playing || !scope) return; scope.getByteTimeDomainData(wave); let s = 0; for (const v of wave) s += (v - 128) ** 2; sky.level(Math.min(1, Math.sqrt(s / wave.length) / 26)); })();
+/** Small sounds made here: a soft tone when he starts to listen, a deep one when the sky opens. */
+function tone(kind) { try { const c = speaker(), t = c.currentTime, g = c.createGain(); g.connect(c.destination); const o = c.createOscillator(); o.connect(g); if (kind === 'boom') { o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(28, t + 1.5); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.55, t + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + 2.1); o.start(t); o.stop(t + 2.2); } else { o.frequency.setValueAtTime(kind === 'done' ? 880 : 620, t); o.frequency.exponentialRampToValueAtTime(kind === 'done' ? 1180 : 930, t + 0.09); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.07, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2); o.start(t); o.stop(t + 0.22); } } catch { /* no sound */ } }
+
+// ---- Captions --------------------------------------------------------------------------------------------------------------------
+let clearing;
+function caption(text, who) { clearTimeout(clearing); const c = $('caption'); c.className = who; c.textContent = text; if (who !== 'you') clearing = setTimeout(() => { if (!playing) c.textContent = ''; }, 12_000); }
+let lines = new Map();
+function talkingTo(x) { const c = $('caption'); if (c.className !== 'talk' || !lines.has(x.id)) { c.className = 'talk'; c.replaceChildren(); lines = new Map(); } for (const y of [x, ...line_]) if (!lines.has(y.id)) { const s = el('span', `${y.text} `); lines.set(y.id, s); c.append(s); } for (const [id, s] of lines) s.classList.toggle('now', id === x.id); lines.get(x.id).scrollIntoView({ block: 'nearest' }); clearTimeout(clearing); clearing = setTimeout(() => { if (!playing) c.replaceChildren(); }, 14_000 + x.text.length * 70); }
+
+// ---- What comes in ------------------------------------------------------------------------------------------------------------------
+const cards = {
+  ask() { const a = [...state.asks.values()][0]; $('ask').hidden = !a; if (!a) return; $('ask-what').textContent = `${a.who === 'Jarvis' ? '' : `${a.who}: `}${a.what[0].toUpperCase()}${a.what.slice(1)}?`; $('ask-text').textContent = a.text; if (!$('panel').hidden) shut(); },
+  agents() { $('agents').hidden = !state.agents.length; $('agents').querySelector('ul').replaceChildren(...[...state.agents].reverse().slice(0, 6).map((a) => { const li = el('li'), b = el('b', a.name), d = el('i'); d.className = `dot ${a.status}`; li.append(d, b, el('small', a.status === 'working' ? a.task : a.result || a.status)); return li; })); },
+  people() { $('people').hidden = !state.customers.length; $('people').querySelector('ul').replaceChildren(...state.customers.slice(0, 5).map((c) => { const li = el('li'); li.append(el('b', c.customer), el('small', c.text)); return li; })); },
+};
+const on = {
+  hello(m) {
+    Object.assign(state, { settings: m.settings, plan: m.plan, services: m.services, agents: m.agents, paired: m.paired, shop: m.shop, chatgpt: m.chatgpt, voice: m.voice, asks: new Map(m.asks.map((a) => [a.id, a])) });
+    $('level').textContent = NAMES[m.settings.level] ?? 'Auto'; document.body.classList.toggle('awake', m.awake); on.busy(m); cards.ask(); cards.agents(); loadMap().then(setup);
+    if (!m.claude) toast('Claude Code is not on this laptop yet. Run the install line again.');
+  },
+  you(m) { caption(m.text, 'you'); $('from').hidden = true; },
+  hearing(m) { caption(m.text, 'you'); },
+  jarvis(m) { if (m.text.startsWith('~')) { caption(m.text.slice(1).trim(), 'show'); tone('done'); } else if (state.settings.speak === false || !state.voice) caption(m.text, 'show'); },
+  line(m) { line_.push(m); }, voice(m) { const x = line_.find((y) => y.id === m.id); if (x) x.ready = !m.none; else if (!m.none) line_.push({ id: m.id, text: 'In your voice.', ready: true }); next(); }, hush,
+  update(m) { toast(`${m.who[0].toUpperCase()}${m.who.slice(1)}: ${m.text}`); }, problem(m) { caption(m.text, 'show'); },
+  busy(m) { sky.busy(m.busy); $('stop').hidden = !m.busy; document.body.classList.toggle('busy', m.busy); }, doing(m) { if (!playing) caption(m.what, 'show'); },
+  awake(m) { if (m.on && !document.body.classList.contains('awake')) tone('hi'); document.body.classList.toggle('awake', m.on); }, chime() { tone('hi'); caption('Yes?', 'show'); },
+  ask(m) { state.asks.set(m.id, m); cards.ask(); }, asked(m) { state.asks.delete(m.id); cards.ask(); },
+  agents(m) { state.agents = m.agents; cards.agents(); }, customers(m) { state.customers = m.customers; cards.people(); }, services(m) { state.services = m.services; },
+  chatgpt(m) { state.chatgpt = m.on; setup(); }, picture(m) { picture(m.file); },
+  settings(m) { state.settings = m.settings; $('level').textContent = NAMES[m.settings.level] ?? 'Auto'; }, plan(m) { state.plan = m.plan; toast('Your plan for today is ready.'); },
+  source(m) { sky.light(m.titles); $('from').replaceChildren('From ', ...m.titles.flatMap((t, i) => [i ? ', ' : '', el('a', t, { onclick: () => openNote(t) })])); $('from').hidden = false; },
+  remembered(m) { toast(`Saved in ${m.title}`); setTimeout(() => sky.light([m.title]), 900); }, map() { loadMap(); }, view(m) { go(m.view); },
+  ears(m) { state.paired = m.paired; if (m.paired && pairing) { pairing = false; toast('Your voice is paired.'); } setup(); },
+  pairing(m) { if (!pairing) return; $('setup').querySelector('.meter i').style.width = `${Math.min(100, (m.secs / 14) * 100)}%`; if (m.problem) $('pair-note').textContent = m.problem; else { line = (line + 1) % READ.length; $('setup').querySelector('.read').textContent = READ[line]; } },
+};
+function connect() { const es = new EventSource(`/events?k=${encodeURIComponent(key)}`); es.onmessage = (e) => { const m = JSON.parse(e.data); on[m.type]?.(m); }; }
+connect();
+document.addEventListener('visibilitychange', () => sky.hide(document.hidden));
+
+sky.open(matchMedia('(prefers-reduced-motion: reduce)').matches || location.search.includes('still'), () => { tone('boom'); setTimeout(() => document.body.classList.remove('opening'), 600); }).then(() => document.body.classList.remove('opening'));
+if (!navigator.webdriver || location.search.includes('mic')) listen(true); else mic();

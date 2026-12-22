@@ -195,6 +195,12 @@ describe('connections', () => {
       expect(body[20]).toBe(65);
       expect(body.toString('latin1')).not.toContain('Notifications are working');
 
+      // Jarvis on the owner's laptop sends its news the same way, only when signed in and only with something to say.
+      expect((await api('/api/push/send', { body: { title: 'Jarvis: morning', body: 'Two orders came in.' } })).data).toMatchObject({ ok: true, sent: 1 });
+      expect(seen).toHaveLength(2);
+      expect((await api('/api/push/send', { body: { title: 'x', body: '' } })).status).toBe(400);
+      expect((await fetch(`${BASE()}/api/push/send`, { method: 'POST', body: '{}' })).status).toBe(401);
+
       // The VAPID header carries our public key and a token signed by it for this push service.
       const m = /^vapid t=([\w-]+\.[\w-]+\.[\w-]+), k=([\w-]+)$/.exec(String(req.headers.authorization));
       expect(m).not.toBeNull();

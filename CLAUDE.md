@@ -9,3 +9,4 @@ Customer service agent for ACX Ebikes (Shopify, acxebikes.com). Read `docs/ARCHI
 * The three live sites were never tested from a cloud session. When the owner reports a broken channel, read the `diagnostics` table, then fix selectors in `extension/selectors/<channel>.json` or as an override through `PUT /api/selectors`.
 * Owner copy rules apply to everything a customer or the owner reads: no em or en dashes, few commas, short, plain words.
 * The recovery message is only ever approved by the owner (Recovery screen or `PUT /api/recovery/template`).
+* `public/jarvis/` is the owner's laptop app (own software, see the last part of `docs/ARCHITECTURE.md`). It is public: no private facts in it.

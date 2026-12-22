@@ -239,6 +239,13 @@ export function register(r: Router): void {
     return json({ ok: true, subscriptions: await pushSubscriptionCount(c.db) });
   });
 
+  // Jarvis, the owner's own app on their laptop, tells their phone what its agents found.
+  r.post('/api/push/send', 'owner', async (c) => {
+    const body = await c.body<{ title?: unknown; body?: unknown }>();
+    const sent = await notifyOwner(c.env, { title: str(body.title, 'title', { max: 80 }), body: str(body.body, 'body', { max: 300 }), url: '/#/live', tag: uid('jarvis') });
+    return json({ ok: sent > 0, sent });
+  });
+
   r.post('/api/push/test', 'owner', async (c) => {
     const subscriptions = await pushSubscriptionCount(c.db);
     if (!subscriptions) return json({ ok: false, sent: 0, error: 'No phone is subscribed yet. Turn on notifications first.' });

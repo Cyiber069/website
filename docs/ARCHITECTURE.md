@@ -958,3 +958,15 @@ A video the owner adds is cut in the browser (`public/js/screens/ask.js`): one f
 * "Open ...": dashboard screens, the pinned lane tabs (through the extension), Shopify, and web pages (`place`).
 * `approvedParts` (`src/pipeline/urgent.ts`): an email the owner approves goes out whole. Before, only its first three lines were sent.
 * Checks: `test/unit/jarvis.test.ts`, `node test/e2e/jarvis.e2e.mjs` (stand in microphone and voice).
+
+## Jarvis on the laptop (`public/jarvis/`)
+The owner's own app, separate from the dashboard Jarvis and from the extension. These files are public on the internet: never put a name, an address, a price or a memory in them. `install.sh` (Mac) and `install.ps1` (Windows) put everything in `~/Jarvis`: Node, the app files, the voices (sha256 checked by `get.mjs`), Claude Code and an Electron app that only runs `~/Jarvis/app/main.cjs`. Running the line again updates the files and keeps memory, voice and permissions.
+* `server.mjs` is the brain: the Claude Agent SDK on the owner's own Claude sign in, a local page on 127.0.0.1:7717 behind a key, the agents and the daily jobs (librarian, memory, morning). Levels: cheap, auto, best.
+* `voice.cjs` hears, checks that it is the owner's voice and speaks, all on the laptop. `gpt.mjs` runs ChatGPT through Codex with the owner's ChatGPT sign in.
+* `memory.mjs`: plain notes in `~/Jarvis/memory/<group>/`, searched on the laptop. `chats.mjs`: Claude and ChatGPT exports, and the Claude Code sessions on the laptop.
+* `guard.mjs`: sending, deleting, paying and publishing wait for a yes. A customer message goes through `acx.mjs` to `/api/urgent` and `/api/ask`, so the ACX rules hold.
+* News from agents goes to the phone (`POST /api/push/send`, owner sign in) and the screen. Only an agent message that starts with `!` is spoken without being asked.
+* `space.js`: Hubble pictures of M51, M101, M74 and M83 (ESA/Hubble and NASA, CC BY 4.0, credited in the app) and NASA's Deep Star Maps 2020. `arms.bin` holds the bright spots, so memories sit on the arms.
+* `LIBRARY` in `server.mjs`: GitHub projects with guides for Claude, downloaded after Start, never run by themselves. `find_guide` searches them with no AI cost.
+* Checks: `test/unit/jarvis-app.test.ts`, `test/e2e/jarvis-app.e2e.mjs` (real model; `DAILY=1` runs the daily agents), `test/e2e/jarvis-sound.e2e.mjs`. Both need `JARVIS_APP=<a copy of public/jarvis plus public/js/jarvis-words.js with npm install done>`; the sound one also `JARVIS_VOICE=<the voice files>`.
+* Never tested on a real Mac or Windows laptop, a real microphone, a signed in ChatGPT or a real phone. The log is `~/Jarvis/jarvis.log`.

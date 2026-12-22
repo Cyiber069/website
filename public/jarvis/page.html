@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jarvis</title>
+<link rel="stylesheet" href="/node_modules/@fontsource-variable/geist/index.css">
+<link rel="stylesheet" href="/node_modules/@fontsource/instrument-serif/index.css">
+<link rel="stylesheet" href="/page.css">
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+<script type="module" src="/page.js"></script>
+</head>
+<body data-state="off" class="opening">
+<canvas id="sky" aria-label="Your memories as stars. Drag to turn, scroll to zoom, click a star to open it."></canvas>
+<div id="labels" aria-hidden="true"></div>
+<div id="drag"></div>
+
+<nav id="side" aria-label="Memory">
+  <p class="brand">Jarvis</p>
+  <div class="views" role="group" aria-label="View"><button data-view="home">Home</button><button data-view="universe" class="on">Universe</button><button data-view="brain">Brain</button><button data-view="time">Timeline</button></div>
+  <input id="find" type="search" placeholder="Search your memory" aria-label="Search your memory" autocomplete="off">
+  <ul id="found" hidden></ul>
+  <ul id="groups"></ul>
+  <p id="count"></p>
+</nav>
+
+<aside id="cards" aria-label="Now">
+  <section id="ask" hidden aria-live="assertive"><h2 id="ask-what"></h2><p id="ask-text"></p><div class="row"><button id="yes" class="main">Yes</button><button id="no">No</button></div></section>
+  <section id="setup" hidden></section>
+  <section id="people" hidden><h2>Need you</h2><ul></ul></section>
+  <section id="agents" hidden><h2>Agents</h2><ul></ul></section>
+</aside>
+
+<article id="panel" hidden aria-label="Details"><button id="shut" aria-label="Close">Close</button><div id="inside"></div></article>
+
+<footer id="foot">
+  <p id="from" hidden></p>
+  <p id="caption" aria-live="polite"></p>
+  <form id="bar"><button type="button" id="mic" aria-label="Listening. Click to switch it off."><i></i><i></i><i></i><i></i><i></i></button><input id="type" placeholder="Say hey Jarvis, or type" aria-label="Type to Jarvis" autocomplete="off"><button type="button" id="stop" hidden>Stop</button><button type="button" id="level" title="Which Claude model does the work"></button></form>
+</footer>
+<input id="file" type="file" accept=".zip" hidden>
+<p id="toast" role="status" hidden></p>
+</body>
+</html>

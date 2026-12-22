@@ -50,6 +50,7 @@ describe('jarvis words', () => {
   it('says things the way they should sound', () => {
     expect(speakable('Order #21020 is **ready** 🙏 https://x.com/a')).toBe('Order 2 1 0 2 0 is ready a link');
     expect(pieces(`One. ${'word '.repeat(90)}`).every((p: string) => p.length <= 180)).toBe(true);
+    expect(pieces('Saved keep-me.txt for you. It said "done." Next?')).toEqual(['Saved keep-me.txt for you.', 'It said "done."', 'Next?']);
     const q = queueOf({ urgent: [{ id: 'a', category: 'other', created_at: 1, customer: 'Jo', channel: 'gmail' }, { id: 'b', category: 'refund_return', created_at: 2, customer: 'Al', channel: 'whatsapp', customer_message: 'I want my money back', question: 'Refund?' }], review: [{ id: 'r', customer: 'Pat', parts: ['Hi', 'There'], channel: 'gmail' }] });
     expect(q.map((u: any) => u.id)).toEqual(['b', 'a', 'r']);
     const all = [briefing({ counts: { inbound_today: 4, auto_today: 3 }, agent: { enabled: true }, device: { online: true } }, q, 9), cardLine(q[0], 3_600_002), cardLine(q[2], 60_000)].join(' ');

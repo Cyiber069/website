@@ -92,13 +92,13 @@ export function speakable(text) {
     .replace(/https?:\/\/\S+|\bwww\.\S+/g, 'a link')
     .replace(/\p{Extended_Pictographic}|\u200d|\ufe0f/gu, '')
     .replace(/(#|\border (?:number )?#?)(\d{4,7})\b/gi, (_, w, n) => `${w === '#' ? 'order ' : w.replace('#', '')}${[...n].join(' ')}`)
-    .replace(/[*_`#>]+/g, ' ').replace(/\s*\n+\s*/g, '. ').replace(/([.!?,])\s*\.(?=\s|$)/g, '$1').replace(/\s+/g, ' ').trim();
+    .replace(/[*_`#>]+/g, ' ').replace(/\s*\n+\s*/g, '. ').replace(/([.!?,:])\s*\.(?=\s|$)/g, '$1').replace(/\s+/g, ' ').trim();
 }
 
 /** Short pieces at sentence ends: Chrome goes silent in the middle of one long piece. */
 export function pieces(text, max = 180) {
   const out = [];
-  for (const s of text.match(/[^.!?]+[.!?]*\s*|[.!?]+\s*/g) || []) {
+  for (const s of text.split(/(?<=[.!?]["')]?)\s+/)) {
     let rest = s.trim();
     while (rest.length > max) { const at = rest.lastIndexOf(' ', max); const cut = at > 40 ? at : max; out.push(rest.slice(0, cut)); rest = rest.slice(cut).trim(); }
     if (rest) out.push(rest);
