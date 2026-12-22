@@ -14,7 +14,9 @@ Updated 2026-12-22. Keep this short: what is live, decisions, next action. Priva
 - One "Hey Jarvis" opens a whole conversation, he never cuts the owner off, and a button ends it. No shop password: he uses the connectors in the owner's Claude. Two people share the Claude account: the MacBook is not the South African laptop.
 - Jarvis never speaks out of the blue. News goes to the phone, only bad news is spoken first.
 - Jarvis sends at once when the owner gave the words and the name. What he wrote himself, and deleting, paying and publishing, wait for a yes.
-- No yellow, no pop ups: a blue glow while he talks. Short answers with proof. He runs the company with the owner and says when an idea is bad. Customers are on WhatsApp Business.
+- The look stays as it was (warm black hole, old side panel). Only the text is new, and a blue glow while he talks. No pop ups.
+- Before anybody is called "still waiting" the whole thread is read, and the owner's "it is done" closes it for good.
+- Short answers with proof. He runs the company with the owner and says when an idea is bad. Customers are on WhatsApp Business.
 - No family and no personal details in his memory.
 - Credits are short: cheapest model for small work.
 
