@@ -57,3 +57,25 @@ export function frontApp() {
   if (platform() === 'win32') return run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `Add-Type 'using System;using System.Runtime.InteropServices;public class F{[DllImport("user32.dll")]public static extern IntPtr GetForegroundWindow();[DllImport("user32.dll")]public static extern int GetWindowThreadProcessId(IntPtr h,out int p);}'; $p=0; [void][F]::GetWindowThreadProcessId([F]::GetForegroundWindow(),[ref]$p); (Get-Process -Id $p).ProcessName`]).then((o) => o.trim()).catch(() => '');
   return Promise.resolve('');
 }
+
+const TERMINAL = ['on run argv', 'tell application "Terminal"', 'activate', 'if (count of windows) > 0 then', 'if (item 2 of argv is "answer") or not (busy of selected tab of front window) then', 'do script (item 1 of argv) in front window', 'return', 'end if', 'end if', 'do script (item 1 of argv)', 'end tell', 'end run'];
+/** Runs a command in a Terminal window the owner sees, waits and gives back the end of what is in it. */
+export async function terminal(command, wait = 3, answer = false) {
+  const pause = new Promise((r) => setTimeout(r, Math.max(0, wait) * 1000));
+  if (platform() === 'darwin') {
+    try {
+      if (command) await run('osascript', [...TERMINAL.flatMap((l) => ['-e', l]), command, answer ? 'answer' : 'new']);
+      await pause;
+      return String(await run('osascript', ['-e', 'tell application "Terminal" to get contents of selected tab of front window'])).trimEnd().slice(-4000) || 'The window is empty.';
+    } catch (err) {
+      if (/not allowed|-1743|not authori[sz]ed/i.test(err.message)) throw new Error('The Mac has not allowed Jarvis to use Terminal yet. Open System Settings, Privacy and Security, Automation and switch Terminal on under Jarvis.');
+      throw err;
+    }
+  }
+  if (platform() === 'win32') {
+    if (!command) return 'On Windows look at the screen to read the window.';
+    await run('cmd.exe', ['/c', 'start', 'Jarvis', 'powershell.exe', '-NoExit', '-EncodedCommand', Buffer.from(command, 'utf16le').toString('base64')]);
+    await pause; return 'It runs in a new window. Look at the screen to read it.';
+  }
+  throw new Error('This works on a Mac or Windows laptop.');
+}

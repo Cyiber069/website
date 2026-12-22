@@ -23,9 +23,12 @@ const enough = (secs) => (secs >= 1.5 ? 0.45 : secs >= 0.9 ? 0.4 : 0.34);
 function ears() {
   const P = 'sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8';
   const rec = new sherpa.OfflineRecognizer({ featConfig: { sampleRate: RATE, featureDim: 80 }, modelConfig: { transducer: { encoder: at(P, 'encoder.int8.onnx'), decoder: at(P, 'decoder.int8.onnx'), joiner: at(P, 'joiner.int8.onnx') }, tokens: at(P, 'tokens.txt'), numThreads: threads, provider: 'cpu', modelType: 'nemo_transducer' } });
-  const vad = new sherpa.Vad({ sileroVad: { model: at('silero_vad.onnx'), threshold: 0.5, minSpeechDuration: 0.2, minSilenceDuration: 0.4, maxSpeechDuration: 25, windowSize: 512 }, sampleRate: RATE, numThreads: 1, provider: 'cpu' }, 40);
+  const int16 = (s) => { const b = Buffer.from(s, 'base64'), f = new Float32Array(b.length >> 1); for (let i = 0; i < f.length; i++) f[i] = b.readInt16LE(i * 2) / 32768; return f; };
+  const ear = () => new sherpa.Vad({ sileroVad: { model: at('silero_vad.onnx'), threshold: 0.5, minSpeechDuration: 0.2, minSilenceDuration: 0.4, maxSpeechDuration: 25, windowSize: 512 }, sampleRate: RATE, numThreads: 1, provider: 'cpu' }, 40);
+  const vad = ear();
   const ex = new sherpa.SpeakerEmbeddingExtractor({ model: at('wespeaker_en_voxceleb_resnet34_LM.onnx'), numThreads: 2, provider: 'cpu' });
-  const words = (samples) => { const st = rec.createStream(); st.acceptWaveform({ samples, sampleRate: RATE }); rec.decode(st); return rec.getResult(st).text.trim(); };
+  const read = (samples) => { const st = rec.createStream(); st.acceptWaveform({ samples, sampleRate: RATE }); rec.decode(st); return rec.getResult(st).text.trim(); };
+  const words = (samples) => read(samples) || read(join32([new Float32Array(4800), samples, new Float32Array(4800)])); // two short words can come out empty without some quiet around them
   const print = (samples) => { const st = ex.createStream(); st.acceptWaveform({ samples, sampleRate: RATE }); st.inputFinished(); return ex.isReady(st) ? unit([...ex.compute(st, false)]) : null; };
 
   let me = existsSync(at('me.json')) ? JSON.parse(readFileSync(at('me.json'), 'utf8')) : null; // the owner's voice print
@@ -86,7 +89,8 @@ function ears() {
   }
 
   process.on('message', (m) => {
-    if (m.audio) { const b = Buffer.from(m.audio, 'base64'), f = new Float32Array(b.length >> 1); for (let i = 0; i < f.length; i++) f[i] = b.readInt16LE(i * 2) / 32768; listen(f); }
+    if (m.file) { const x = int16(m.audio), v = ear(), out = []; for (let i = 0; i + 512 <= x.length; i += 512) { v.acceptWaveform(x.subarray(i, i + 512)); while (!v.isEmpty()) { out.push(words(v.front(false).samples)); v.pop(); } } v.flush(); while (!v.isEmpty()) { out.push(words(v.front(false).samples)); v.pop(); } return send({ type: 'file', id: m.file, text: out.filter(Boolean).join(' ') }); }
+    if (m.audio) { listen(int16(m.audio)); }
     if ('awake' in m) awake = m.awake;
     if ('pair' in m) { pairing = m.pair ? [] : null; vad.reset(); live = []; }
   });
@@ -95,25 +99,28 @@ function ears() {
 
 function mouth() {
   const cfg = (model) => ({ model: { ...model, numThreads: threads, provider: 'cpu' }, maxNumSentences: 1 });
-  const A = 'vits-piper-en_GB-alan-medium', K = 'kokoro-int8-en-v0_19', M = 'sherpa-onnx-pocket-tts-int8-2026-01-26';
+  const A = 'vits-piper-en_GB-alan-medium', K = 'kokoro-multi-lang-v1_0', M = 'sherpa-onnx-pocket-tts-int8-2026-01-26';
   const alan = new sherpa.OfflineTts(cfg({ vits: { model: at(A, 'en_GB-alan-medium.onnx'), tokens: at(A, 'tokens.txt'), dataDir: at(A, 'espeak-ng-data') } }));
-  let george = null, mine = null, queue = [];
+  let better = null, mine = null, queue = [];
+  // Free British voices. deep: played a little lower and slower, which makes him calm and grown up.
+  const VOICES = { jarvis: { sid: 26, deep: 0.89 }, daniel: { sid: 24, deep: 0.95 }, lewis: { sid: 27, deep: 1 }, fable: { sid: 25, deep: 0.95 } };
+  let who = 'jarvis';
   const plain = (tts, sid) => (text) => tts.generate({ text, sid, speed: 1.06, enableExternalBuffer: false });
+  const kokoro = (text) => { const v = VOICES[who], a = better.generate({ text, sid: v.sid, speed: 1.04 / v.deep, enableExternalBuffer: false }); return { samples: a.samples, sampleRate: Math.round(a.sampleRate * v.deep) }; };
   let voice = plain(alan, 0);
 
-  // George sounds more human but needs a fast laptop. Measured once, on the laptop itself.
+  // The good voices need some speed, measured on the laptop itself: Alan is only for a laptop that cannot keep up. Too slow is
+  // measured again at each start, because the laptop may just have been busy.
   function pickVoice() {
-    if (!existsSync(at(K, 'model.int8.onnx'))) return;
-    let speed = existsSync(at('speed.json')) ? JSON.parse(readFileSync(at('speed.json'), 'utf8')).george : null;
-    if (speed !== null && speed > 0.3) return;
-    george = new sherpa.OfflineTts(cfg({ kokoro: { model: at(K, 'model.int8.onnx'), voices: at(K, 'voices.bin'), tokens: at(K, 'tokens.txt'), dataDir: at(K, 'espeak-ng-data') } }));
-    if (speed === null) {
-      plain(george, 9)('Warming up.');
-      const t = Date.now(), a = plain(george, 9)('Morning. Two customers need you, and the rest is quiet.');
-      speed = (Date.now() - t) / 1000 / (a.samples.length / a.sampleRate);
-      save(at('speed.json'), JSON.stringify({ george: speed }));
+    if (!existsSync(at(K, 'model.onnx'))) return;
+    better = new sherpa.OfflineTts(cfg({ kokoro: { model: at(K, 'model.onnx'), voices: at(K, 'voices.bin'), tokens: at(K, 'tokens.txt'), dataDir: at(K, 'espeak-ng-data'), lexicon: at(K, 'lexicon-gb-en.txt'), lang: 'en' } }));
+    kokoro('Warming up.');
+    if (existsSync(at('fast'))) { voice = kokoro; return; }
+    for (let i = 0; i < 3; i++) {
+      const t = Date.now(), a = kokoro('Morning. Two customers need you.');
+      if ((Date.now() - t) / 1000 / (a.samples.length / a.sampleRate) <= 0.9) { save(at('fast'), ''); voice = kokoro; return; }
     }
-    if (speed <= 0.3) voice = plain(george, 9); else george = null;
+    better = null;
   }
 
   /** The owner's own voice, from what they read when they paired it. */
@@ -130,7 +137,7 @@ function mouth() {
     if (!j) { going = false; return; }
     going = true;
     try {
-      const a = j.mine ? own(j.text) : voice(j.text);
+      const a = j.mine && !j.plain ? own(j.text) : voice(j.text);
       const pcm = Buffer.alloc(a.samples.length * 2);
       for (let i = 0; i < a.samples.length; i++) pcm.writeInt16LE(Math.round(Math.max(-1, Math.min(1, a.samples[i])) * 32767), i * 2);
       send({ type: 'sound', id: j.id, rate: a.sampleRate, pcm: pcm.toString('base64') });
@@ -138,11 +145,12 @@ function mouth() {
     setImmediate(next); // lets a "stop" in between two sentences
   }
   process.on('message', (m) => {
+    if (VOICES[m.voice]) who = m.voice;
     if (m.hush) queue = queue.filter((j) => j.mine);
     if (m.text) { queue.push(m); if (!going) { going = true; setImmediate(next); } }
   });
+  try { pickVoice(); } catch (err) { console.error('voice', err.message); }
   send({ type: 'ready' });
-  setTimeout(() => { try { pickVoice(); } catch (err) { console.error('george', err.message); } }, 4000);
 }
 
 process.on('disconnect', () => process.exit(0));

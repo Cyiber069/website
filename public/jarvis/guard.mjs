@@ -24,7 +24,7 @@ const WRITES = /send|reply|forward|publish|create|update|edit|delete|remove|(?:^
 
 /** Why a tool call needs the owner's yes, in plain words. '' when it does not. */
 export function needsYes(tool, input = {}, home = '') {
-  if (/^(?:Bash|PowerShell|Monitor)$/.test(tool)) return SHELL.find(([re]) => re.test(String(input.command ?? '')))?.[1] ?? '';
+  if (/^(?:Bash|PowerShell|Monitor|mcp__jarvis__terminal)$/.test(tool)) return SHELL.find(([re]) => re.test(String(input.command ?? '')))?.[1] ?? '';
   const file = String(input.file_path ?? input.notebook_path ?? input.path ?? '');
   if (/^(?:Read|Grep|Glob|Write|Edit|NotebookEdit)$/.test(tool)) {
     if (SECRET.test(file)) return 'open saved logins';

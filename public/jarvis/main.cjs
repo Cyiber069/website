@@ -9,6 +9,8 @@ const HOME = process.env.JARVIS_HOME || join(homedir(), 'Jarvis');
 mkdirSync(HOME, { recursive: true });
 const log = createWriteStream(join(HOME, 'jarvis.log'), { flags: 'a', mode: 0o600 });
 for (const k of ['log', 'error']) console[k] = (...a) => log.write(`${new Date().toISOString()} ${a.join(' ')}\n`);
+// Whatever goes wrong is written down and Jarvis stays on, without a box full of code on the screen.
+for (const k of ['uncaughtException', 'unhandledRejection']) process.on(k, (err) => console.error(k, err?.stack ?? err));
 // An app opened from the dock does not know where the owner's own commands are.
 process.env.PATH = [join(homedir(), '.local', 'bin'), process.env.PATH, ...(process.platform === 'win32' ? [] : ['/usr/local/bin', '/opt/homebrew/bin', '/usr/bin', '/bin'])].filter(Boolean).join(process.platform === 'win32' ? ';' : ':');
 

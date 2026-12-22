@@ -52,13 +52,11 @@
   # The voice needs a part of Windows that most laptops have and some do not.
   if (-not (Test-Path "$env:SystemRoot\System32\msvcp140_1.dll")) { Write-Host '   Windows asks if it may install a Microsoft part. Say yes.'; & winget install --id "Microsoft.VCRedist.2015+.$arch" -e --silent --accept-source-agreements --accept-package-agreements | Out-Null }
 
-  Write-Host "`n3 of 5. His ears and his voice. 750 MB, so this one takes a while"
+  Write-Host "`n3 of 5. His ears and his voice. 1 GB, so this one takes a while"
   & $exe (Join-Path $app 'get.mjs') (Join-Path $homeDir 'voice'); Check 'Getting the voice'
 
   Write-Host "`n4 of 5. Claude"
   if (-not (Get-Command claude -ErrorAction SilentlyContinue)) { Invoke-RestMethod https://claude.ai/install.ps1 | Invoke-Expression }
-  & claude auth status *> $null
-  if ($LASTEXITCODE -ne 0) { Write-Host '   Your browser opens now. Sign in to Claude there.'; & claude auth login }
 
   Write-Host "`n5 of 5. Making the app"
   $made = Join-Path $homeDir "Jarvis-win32-$arch\Jarvis.exe"; $mark = Join-Path $homeDir 'shell\made'
@@ -70,5 +68,5 @@
   }
   $s = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath('Desktop')) 'Jarvis.lnk')); $s.TargetPath = $made; $s.Save()
   Start-Process $made
-  Write-Host "`nDone. Jarvis is on your desktop and opens by itself with the laptop. Allow the microphone and follow the five quick things on the right."
+  Write-Host "`nDone. Jarvis is on your desktop and opens by itself with the laptop. Press Sign in to Claude first, then allow the microphone."
 }

@@ -46,6 +46,12 @@ function shown(n) {
   panel(el('h1', n.title), meta, rich(n.body), ...more); sky.focus(n.title);
 }
 async function openNote(title) { const n = await get(`/note?title=${encodeURIComponent(title)}`); if (n) shown(n); else toast(`There is no memory called ${title} yet.`); }
+async function signClaude(again) {
+  state.signing = { url: '' }; setup();
+  try { await post('/claude', { again: again === true }); toast('You are in. Now your chats and your voice.'); } catch (e) { toast(e.message); }
+  state.signing = null; setup();
+}
+async function bringChats() { await post('/chats', { open: true }); state.fetching = true; toast('Press Export data on that page, then the link in the email from Claude. I take the file in by myself.'); setup(); }
 async function connectGpt() { toast('Sign in to ChatGPT in your browser. I will wait here.'); try { await post('/chatgpt'); toast('ChatGPT is connected.'); } catch (e) { toast(e.message); } setup(); }
 function picture(file) { const src = `/made?file=${encodeURIComponent(file)}&k=${encodeURIComponent(key)}`; panel(el('h1', 'Made by ChatGPT'), el('img', undefined, { src, alt: 'The picture ChatGPT made' }), Object.assign(el('p', `Saved in Jarvis, work, ${file}`), { className: 'meta' })); }
 async function openChat(s) { const n = await get(`/chat?id=${encodeURIComponent(s.chat)}`); if (n) shown({ ...n, title: s.title, date: s.date }); }
@@ -60,8 +66,8 @@ function home() {
   if (p?.word) out.push(el('h3', `Word of the day: ${p.word.word}`), el('p', `${p.word.means} ${p.word.example}`));
   if (p?.songs?.length) { out.push(el('h3', 'Songs you might like'), ...p.songs.map((s) => el('p', s))); }
   if (state.services.length) { const c = el('div'); c.className = 'chips'; c.append(...state.services.map((s) => el('span', s.ok ? s.name : `${s.name}, sign in needed`, { className: s.ok ? 'yes' : '' }))); out.push(el('h3', 'Connected through Claude'), c); }
-  const row = el('div'); row.className = 'row'; row.append(el('button', 'Add chats or memories', { onclick: () => $('file').click() }), el('button', 'Pair my voice again', { onclick: pair }), el('button', 'ACX sign in', { onclick: signIn }), el('button', state.chatgpt ? 'ChatGPT is connected' : 'Connect ChatGPT', { onclick: connectGpt }));
-  out.push(el('h3', 'Settings'), tick('Talk out loud', 'Off: Jarvis only writes.', state.settings.speak !== false, (v) => post('/settings', { speak: v })), tick('Learn my day', 'Counts the minutes in each app, by name only. Stays on this laptop.', state.settings.learnDay !== false, (v) => post('/settings', { learnDay: v })), row);
+  const row = el('div'); row.className = 'row'; row.append(el('button', 'Bring in my Claude chats', { onclick: bringChats }), el('button', 'Add a file', { onclick: () => $('file').click() }), el('button', 'Pair my voice again', { onclick: pair }), el('button', 'Change his voice', { onclick: () => post('/settings', { nextVoice: true }) }), el('button', 'ACX sign in', { onclick: signIn }), el('button', 'Sign in to Claude again', { onclick: () => { shut(); state.claudeOn = false; signClaude(); } }), el('button', state.chatgpt ? 'ChatGPT is connected' : 'Connect ChatGPT', { onclick: connectGpt }));
+  out.push(el('h3', 'Settings'), tick('Talk out loud', 'Off: Jarvis only writes.', state.settings.speak !== false, (v) => post('/settings', { speak: v })), tick('Learn my day', 'Counts the minutes in each app, by name only. Stays on this laptop.', state.settings.learnDay !== false, (v) => post('/settings', { learnDay: v })), tick('Hand control', 'Move the stars with your hands in front of the camera. The picture stays in this window.', Boolean(closeHands), handControl), row);
   out.push(Object.assign(el('p', 'Galaxies: ESA/Hubble and NASA. Sky: NASA Deep Star Maps.'), { className: 'meta credit' }));
   panel(...out); sky.view('universe');
 }
@@ -75,7 +81,26 @@ const NAMES = { cheap: 'Cheapest', auto: 'Auto', best: 'Opus' };
 $('level').onclick = () => post('/settings', { level: { auto: 'cheap', cheap: 'best', best: 'auto' }[state.settings.level ?? 'auto'] });
 $('yes').onclick = () => answer(true); $('no').onclick = () => answer(false);
 function answer(yes) { const [id] = state.asks.keys(); if (id) post('/answer', { id, yes }); }
-async function take(file) { if (!file) return; toast(`Reading ${file.name}. This can take a minute.`); try { const r = await post('/import', file); toast(`${r.took} are in.`); state.imported = true; await loadMap(); setup(); } catch (e) { toast(e.message); } }
+/** Any sound or video as what the ears want: one line of whole numbers, 16000 a second. */
+async function toPcm(data) {
+  const buf = await new OfflineAudioContext(1, 1, 16000).decodeAudioData(data), ctx = new OfflineAudioContext(1, Math.max(1, Math.ceil(buf.duration * 16000)), 16000), s = ctx.createBufferSource();
+  s.buffer = buf; s.connect(ctx.destination); s.start(); const x = (await ctx.startRendering()).getChannelData(0), out = new Int16Array(x.length);
+  for (let i = 0; i < x.length; i++) out[i] = Math.max(-1, Math.min(1, x[i])) * 32767;
+  return out.buffer;
+}
+let closeHands = null, opening = false;
+async function handControl(on) {
+  if (!on) { closeHands?.(); closeHands = null; return; }
+  if (closeHands || opening) return; opening = true;
+  try {
+    const { hands } = await import('/hands.js'); go('universe');
+    closeHands = await hands({ ...sky, at: (list) => { for (const n of [0, 1]) { const d = $(`hand${n}`), h = list[n]; d.hidden = !h; if (h) { d.style.transform = `translate(${h.x}px, ${h.y}px)`; d.classList.toggle('pinch', h.pinch); } } } });
+    toast('Pinch and move to turn. A quick pinch opens a star. Two hands to zoom.');
+  } catch (e) { console.error('hands', e); toast(/NotAllowed|NotFound/.test(e.name) ? 'I have no camera. Allow it for Jarvis in the privacy settings of this laptop.' : 'Hand control did not start. Run the install line again.'); } finally { opening = false; }
+}
+async function take(file) {
+  if (!file) return;
+  if (/^(?:audio|video)\//.test(file.type) || /\.(?:ogg|opus|m4a|mp3|wav|aac)$/i.test(file.name)) { toast('Listening to it.'); try { await post(`/note-in?name=${encodeURIComponent(file.name)}`, await toPcm(await file.arrayBuffer())); } catch (e) { toast(/decode/i.test(e.message) ? 'I cannot open that kind of sound.' : e.message); } return; } toast(`Reading ${file.name}. This can take a minute.`); try { const r = await post('/import', file); toast(`${r.took} are in.`); state.imported = true; await loadMap(); setup(); } catch (e) { toast(e.message); } }
 $('file').onchange = () => { take($('file').files[0]); $('file').value = ''; };
 addEventListener('dragover', (e) => { e.preventDefault(); document.body.classList.add('over'); });
 addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.body.classList.remove('over'); });
@@ -83,14 +108,28 @@ addEventListener('drop', (e) => { e.preventDefault(); document.body.classList.re
 
 // ---- First time ------------------------------------------------------------------------------------------------------------
 const READ = ['Hey Jarvis, good morning. Tell me what is going on in the business today.', 'Send that customer a message and say the battery ships on Friday, thanks for waiting.', 'Open my chat about payments and give me the best idea you can find in there.', 'Work on the new video while I finish this, and let me know when it is done.'];
-let pairing = false;
+let pairing = false, form = false;
+/** First Claude and nothing else, then the rest. Never over the voice reading or a password that is being typed. */
 function setup() {
-  if (state.settings.ready || pairing) return void ($('setup').hidden = !pairing);
-  const steps = [['Allow the microphone', micOn, () => listen(true)], ['Pair your voice', state.paired, pair], ['Sign in to ACX', state.shop, signIn], ['Connect ChatGPT', state.chatgpt, connectGpt], ['Add your chats and memories', state.imported || state.graph.stars.length > 0, () => $('file').click()]];
-  const ul = el('ul'); ul.className = 'steps';
-  for (const [t, ok, fn] of steps) { const li = el('li', t); li.append(ok ? Object.assign(el('span', 'Done'), { className: 'ok' }) : el('button', 'Do it', { onclick: fn })); ul.append(li); }
-  $('setup').replaceChildren(el('h2', 'Five quick things'), ul, Object.assign(el('button', steps.every((s) => s[1]) ? 'Start' : 'Start without the rest', { onclick: async () => { await post('/settings', { ready: true }); $('setup').hidden = true; } }), { className: steps.every((s) => s[1]) ? 'main' : '' }));
-  $('setup').hidden = false;
+  if (pairing || form) return;
+  const box = $('setup'), claude = state.claudeOn === true;
+  box.hidden = state.claudeOn === undefined || (claude && state.settings.ready === true); document.body.classList.toggle('first', !box.hidden && !claude && !state.settings.ready);
+  if (box.hidden) return;
+  if (!claude) {
+    const out = [el('h1', 'First, your Claude'), el('p', state.signing ? 'Your browser is open. Sign in, press Authorize, and come back here.' : 'Sign in once and I can think, talk and work for you.')];
+    if (!state.signing) out.push(Object.assign(el('button', 'Sign in to Claude', { onclick: () => signClaude() }), { className: 'main' }));
+    else {
+      const f = el('form'), i = el('input', undefined, { placeholder: 'Only if the page gives you a code: paste it here', autocomplete: 'off' }); f.className = 'row'; i.style.flex = '1'; i.setAttribute('aria-label', 'Code from the Claude page');
+      f.append(i, el('button', 'Go')); f.onsubmit = (e) => { e.preventDefault(); if (i.value.trim()) post('/claude', { code: i.value }).catch((x) => toast(x.message)); i.value = ''; };
+      const row = el('div'); row.className = 'row'; if (state.signing.url) row.append(el('button', 'Open the page again', { onclick: () => window.open(state.signing.url) })); row.append(el('button', 'Start over', { onclick: () => signClaude(true) }));
+      out.push(f, row);
+    }
+    return box.replaceChildren(...out);
+  }
+  const steps = [['Allow the microphone', micOn, () => listen(true)], ['Pair your voice', state.paired, pair], ['Bring in your Claude chats', state.imported || state.graph.stars.some((s) => s.group === 'chats' && !s.chat?.startsWith('code_')), bringChats, state.fetching && 'Waiting for the file'], ['Sign in to ACX', state.shop, signIn], ['Connect ChatGPT', state.chatgpt, connectGpt]];
+  const ul = el('ul'), all = steps.every((s) => s[1]); ul.className = 'steps';
+  for (const [t, ok, fn, wait] of steps) { const li = el('li', t); li.append(ok ? Object.assign(el('span', 'Done'), { className: 'ok' }) : el('button', wait || 'Do it', { onclick: fn })); ul.append(li); }
+  box.replaceChildren(el('h2', 'Five quick things'), ul, Object.assign(el('button', all ? 'Start' : 'Start without the rest', { onclick: async () => { await post('/settings', { ready: true }); state.settings.ready = true; setup(); post('/hello'); } }), { className: all ? 'main' : '' }));
 }
 let line = 0;
 async function pair() {
@@ -102,10 +141,10 @@ async function pair() {
   $('setup').hidden = false;
 }
 function signIn() {
-  if (!$('panel').hidden) shut();
+  if (!$('panel').hidden) shut(); form = true;
   const f = el('form'), i = el('input', undefined, { type: 'password', placeholder: 'ACX dashboard password', autocomplete: 'off', required: true }); f.className = 'row'; i.style.flex = '1'; i.setAttribute('aria-label', 'ACX dashboard password');
-  f.append(i, Object.assign(el('button', 'Sign in'), { className: 'main' })); f.onsubmit = async (e) => { e.preventDefault(); try { await post('/signin', { password: i.value }); state.shop = true; toast('Signed in to ACX.'); setup(); } catch (x) { toast(x.message); } i.value = ''; };
-  $('setup').replaceChildren(el('h2', 'Sign in to ACX'), el('p', 'The same password as the ACX dashboard. It is not saved, only the sign in is.'), f, el('button', 'Back', { onclick: () => { $('setup').hidden = true; setup(); } })); $('setup').hidden = false; i.focus();
+  f.append(i, Object.assign(el('button', 'Sign in'), { className: 'main' })); f.onsubmit = async (e) => { e.preventDefault(); try { await post('/signin', { password: i.value }); state.shop = true; form = false; toast('Signed in to ACX.'); setup(); } catch (x) { toast(x.message); } i.value = ''; };
+  $('setup').replaceChildren(el('h2', 'Sign in to ACX'), el('p', 'The same password as the ACX dashboard. It is not saved, only the sign in is.'), f, el('button', 'Back', { onclick: () => { form = false; setup(); } })); $('setup').hidden = false; i.focus();
 }
 
 // ---- Microphone -------------------------------------------------------------------------------------------------------------
@@ -170,7 +209,7 @@ const cards = {
 };
 const on = {
   hello(m) {
-    Object.assign(state, { settings: m.settings, plan: m.plan, services: m.services, agents: m.agents, paired: m.paired, shop: m.shop, chatgpt: m.chatgpt, voice: m.voice, asks: new Map(m.asks.map((a) => [a.id, a])) });
+    Object.assign(state, { settings: m.settings, plan: m.plan, services: m.services, agents: m.agents, paired: m.paired, shop: m.shop, chatgpt: m.chatgpt, claudeOn: m.claudeOn, voice: m.voice, asks: new Map(m.asks.map((a) => [a.id, a])) });
     $('level').textContent = NAMES[m.settings.level] ?? 'Auto'; document.body.classList.toggle('awake', m.awake); on.busy(m); cards.ask(); cards.agents(); loadMap().then(setup);
     if (!m.claude) toast('Claude Code is not on this laptop yet. Run the install line again.');
   },
@@ -183,7 +222,8 @@ const on = {
   awake(m) { if (m.on && !document.body.classList.contains('awake')) tone('hi'); document.body.classList.toggle('awake', m.on); }, chime() { tone('hi'); caption('Yes?', 'show'); },
   ask(m) { state.asks.set(m.id, m); cards.ask(); }, asked(m) { state.asks.delete(m.id); cards.ask(); },
   agents(m) { state.agents = m.agents; cards.agents(); }, customers(m) { state.customers = m.customers; cards.people(); }, services(m) { state.services = m.services; },
-  chatgpt(m) { state.chatgpt = m.on; setup(); }, picture(m) { picture(m.file); },
+  claude(m) { state.claudeOn = m.on; setup(); }, signing(m) { state.signing = { url: m.url }; setup(); }, imported() { state.imported = true; loadMap().then(setup); }, hands(m) { handControl(m.on); },
+  async decode(m) { let pcm = new ArrayBuffer(0); try { pcm = await toPcm(await (await fetch(`/tohear?id=${m.id}`, { headers: { 'x-jarvis': key } })).arrayBuffer()); } catch (e) { console.error('sound', e); } post(`/decoded?id=${m.id}`, pcm); }, chatgpt(m) { state.chatgpt = m.on; setup(); }, picture(m) { picture(m.file); },
   settings(m) { state.settings = m.settings; $('level').textContent = NAMES[m.settings.level] ?? 'Auto'; }, plan(m) { state.plan = m.plan; toast('Your plan for today is ready.'); },
   source(m) { sky.light(m.titles); $('from').replaceChildren('From ', ...m.titles.flatMap((t, i) => [i ? ', ' : '', el('a', t, { onclick: () => openNote(t) })])); $('from').hidden = false; },
   remembered(m) { toast(`Saved in ${m.title}`); setTimeout(() => sky.light([m.title]), 900); }, map() { loadMap(); }, view(m) { go(m.view); },

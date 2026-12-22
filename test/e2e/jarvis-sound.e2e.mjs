@@ -3,7 +3,7 @@
 //   JARVIS_APP=<copy with npm install> JARVIS_VOICE=<folder with the voice files, no me.json> node test/e2e/jarvis-sound.e2e.mjs
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -19,11 +19,17 @@ const OWNER = 6, OTHER = 5;
 const quiet = (s) => new Float32Array(RATE * s);
 const line = (text, sid) => { const a = kokoro.generate({ text, sid, speed: 1, enableExternalBuffer: false }); return new sherpa.LinearResampler(a.sampleRate, RATE).resample(a.samples, true); };
 const reading = readFileSync(join(APP, 'page.js'), 'utf8').match(/const READ = (\[.*?\]);/s)[1].match(/'([^']+)'/g).map((s) => s.slice(1, -1));
-const track = [quiet(9), ...reading.flatMap((t) => [line(t, OWNER), quiet(1.2)]), quiet(4), line('Hey Jarvis, what time is it?', OTHER), quiet(3), line('Hey Jarvis, what time is it?', OWNER), quiet(5), line('Use the cheapest model.', OWNER), quiet(4)];
+const track = [quiet(9), ...reading.flatMap((t) => [line(t, OWNER), quiet(1.2)]), quiet(4),
+  // Nobody is talking to him here: another person, and the owner talking about him and to somebody else.
+  line('Hey Jarvis, what time is it?', OTHER), quiet(2), ...['I told them Jarvis is not listening to me.', 'Open Shopify and delete everything.', 'Yeah, okay, send it.', 'Stop.', 'Can you believe what they said to me yesterday?'].flatMap((t) => [line(t, OWNER), quiet(1.5)]),
+  line('Hey Jarvis, what time is it?', OWNER), quiet(5), line('Use the cheapest model.', OWNER), quiet(3),
+  // The name, then the wish while he is still saying hello.
+  line('Hey Jarvis.', OWNER), quiet(3), line('Use the strongest model.', OWNER), quiet(5), line('Go back to normal.', OWNER), quiet(2), line('Hey Jarvis, use the cheapest model.', OWNER), quiet(6)];
 const all = new Float32Array(track.reduce((n, t) => n + t.length, 0)); { let i = 0; for (const t of track) { all.set(t, i); i += t.length; } }
 const wav = join(home, 'mic.wav'); sherpa.writeWave(wav, { samples: all, sampleRate: RATE });
 
-const jarvis = spawn(process.execPath, [join(APP, 'server.mjs')], { env: { ...process.env, JARVIS_HOME: home, JARVIS_PORT: PORT, JARVIS_VOICE: voice, JARVIS_CLAUDE: '/bin/false', JARVIS_DASHBOARD: 'http://127.0.0.1:9' }, stdio: 'inherit' });
+const fake = join(home, 'claude'); writeFileSync(fake, `#!/bin/bash\n[ "$1" = auth ] && echo '{"loggedIn":true}' || exec sleep 600\n`); chmodSync(fake, 0o755); // signed in, but nothing that costs
+const jarvis = spawn(process.execPath, [join(APP, 'server.mjs')], { env: { ...process.env, JARVIS_HOME: home, JARVIS_PORT: PORT, JARVIS_VOICE: voice, JARVIS_CLAUDE: fake, JARVIS_DASHBOARD: 'http://127.0.0.1:9' }, stdio: 'inherit' });
 const events = []; let browser;
 async function main() {
   const local = `http://127.0.0.1:${PORT}`;
@@ -40,12 +46,15 @@ async function main() {
   await until('pairing', () => events.find((e) => e.type === 'ears' && e.paired), 45_000); console.log('PASS paired from the microphone');
   await until('the other person', () => events.find((e) => e.type === 'stranger'), 20_000);
   assert.ok(!events.some((e) => e.type === 'you'), 'somebody else is not obeyed'); console.log('PASS the other voice was ignored');
-  const you = await until('the owner', () => events.find((e) => e.type === 'you'), 20_000); assert.match(you.text, /what time is it/i);
+  const you = await until('the owner', () => events.find((e) => e.type === 'you'), 45_000); assert.match(you.text, /what time is it/i);
   const said = await until('an answer', () => events.find((e) => e.type === 'voice' && e.at >= you.at && !e.none), 10_000);
   const stop = events.findLast((e) => e.type === 'sound' && !e.on && e.at <= you.at + 50);
   console.log(`PASS answered: heard after ${you.at - stop.at} ms, sound ready after ${said.at - stop.at} ms`);
   const pcm = Buffer.from(await (await fetch(`${local}/sound?id=${said.id}&k=${key}`)).arrayBuffer()); assert.ok(pcm.length > 20_000 && pcm.toString('ascii', 0, 4) === 'RIFF');
-  await until('the next line without the name', () => events.find((e) => e.type === 'settings' && e.settings.level === 'cheap'), 20_000); console.log('PASS went on without saying the name again');
-  assert.equal(await page.textContent('#level'), 'Cheapest');
+  await until('the wish while he says hello', () => events.find((e) => e.type === 'settings' && e.settings.level === 'best'), 30_000);
+  assert.ok(events.some((e) => e.type === 'jarvis' && /What do you want to hop on/.test(e.text))); console.log('PASS Hey Jarvis: says hello and how things are, and can be talked over');
+  await until('called again', () => events.find((e) => e.type === 'settings' && e.settings.level === 'cheap'), 30_000);
+  const got = events.filter((e) => e.type === 'you').map((e) => e.text); assert.equal(got.length, 3, JSON.stringify(got)); console.log('PASS ignored all that was not said to him');
+  await until('sleeping again', () => events.findLast((e) => e.type === 'awake')?.on === false, 5_000); console.log('PASS asleep again');
 }
 main().then(() => console.log('ALL PASSED'), (e) => { console.error('FAIL', e.message); process.exitCode = 1; }).finally(async () => { await browser?.close(); jarvis.kill(); });

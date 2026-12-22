@@ -38,7 +38,8 @@
   <p id="caption" aria-live="polite"></p>
   <form id="bar"><button type="button" id="mic" aria-label="Listening. Click to switch it off."><i></i><i></i><i></i><i></i><i></i></button><input id="type" placeholder="Say hey Jarvis, or type" aria-label="Type to Jarvis" autocomplete="off"><button type="button" id="stop" hidden>Stop</button><button type="button" id="level" title="Which Claude model does the work"></button></form>
 </footer>
-<input id="file" type="file" accept=".zip" hidden>
+<input id="file" type="file" accept=".zip,audio/*" hidden>
+<div id="hand0" class="hand" hidden></div><div id="hand1" class="hand" hidden></div>
 <p id="toast" role="status" hidden></p>
 </body>
 </html>

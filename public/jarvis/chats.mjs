@@ -64,6 +64,22 @@ export function importChats(home, from) {
   } finally { if (tmp) rmSync(tmp, { recursive: true, force: true }); }
 }
 
+/** What else is in a Claude export: what Claude itself remembers and the projects. As notes for the memory. */
+export function extras(dir) {
+  const out = [], open = (name) => { const f = readdirSync(dir, { recursive: true }).map(String).find((x) => x.split(/[\\/]/).pop() === name); try { return f ? [JSON.parse(readFileSync(join(dir, f), 'utf8'))].flat() : []; } catch { return []; } };
+  const names = new Map();
+  for (const p of open('projects.json')) {
+    if (!p?.name || p.is_starter_project) continue; names.set(p.uuid, p.name);
+    const text = [p.description, p.prompt_template, ...(p.docs || []).map((d) => `File ${d.filename}: ${String(d.content ?? '').slice(0, 1500)}`)].filter(Boolean).join('\n').slice(0, 6000);
+    if (text.trim()) out.push({ title: `Project ${p.name}`, group: 'business', text });
+  }
+  for (const m of open('memories.json')) {
+    if (typeof m?.conversations_memory === 'string' && m.conversations_memory.trim()) out.push({ title: 'What Claude knows about me', group: 'me', text: m.conversations_memory.slice(0, 8000) });
+    for (const [id, text] of Object.entries(m?.project_memories ?? {})) if (typeof text === 'string' && text.trim()) out.push({ title: `Claude on ${names.get(id) ?? `project ${id.slice(0, 8)}`}`, group: 'business', text: text.slice(0, 6000) });
+  }
+  return out;
+}
+
 const words = (q) => [...new Set(String(q).toLowerCase().match(/[\p{L}\p{N}]{2,}/gu) || [])];
 /** How well a chat fits the words: its name counts most, then how many of the words are in it. */
 function score(ws, title, body) {

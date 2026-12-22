@@ -2,11 +2,18 @@
 // message is sent only on a clear yes, never on a half sentence, a no or somebody talking in the room.
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain JS dashboard module
-import { briefing, cardLine, parse, pieces, queueOf, speakable, wake } from '../../public/js/jarvis-words.js';
+import { briefing, called, cardLine, parse, pieces, queueOf, speakable, wake } from '../../public/js/jarvis-words.js';
 
 const act = (t: string, mode = 'idle') => parse(t, mode).act;
 
 describe('jarvis words', () => {
+  it('the laptop app only answers to Hey Jarvis', () => {
+    expect(called('Hey Jarvis, open Shopify.')).toBe('open Shopify.');
+    expect(called('So yeah, that is it. Hey, Jarvis.')).toBe('');
+    expect(called('Hey Claude open the inbox')).toBe('open the inbox');
+    for (const t of ['Hey Javis.', 'A. Javis.', 'Kay Jarvis', 'Hay Javis', 'Hey Jarvis']) expect(called(t)).toBe('');
+    for (const t of ['Is a Jarvis app any good', 'that is a Javis', 'Hey Java is slow', 'Jarvis is not listening to me', 'I told Jarvis to do it', 'open Shopify', 'the customer service was great']) expect(called(t)).toBeNull();
+  });
   it('wakes on its name only', () => {
     expect(wake("Hey Jarvis, can you check my morning routine")).toBe('can you check my morning routine');
     expect(wake('hey Travis')).toBe('');

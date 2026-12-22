@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 // @ts-expect-error plain JS
-import { findChats, importChats, readChat } from '../../public/jarvis/chats.mjs';
+import { extras, findChats, importChats, readChat } from '../../public/jarvis/chats.mjs';
 // @ts-expect-error plain JS
 import { memory } from '../../public/jarvis/memory.mjs';
 // @ts-expect-error plain JS
@@ -23,6 +23,7 @@ describe('asks first', () => {
     expect(needsYes('Read', { file_path: '/Users/a/Jarvis/.acx' })).not.toBe('');
   });
   it('and not for everyday work', () => {
+    expect(needsYes('mcp__jarvis__terminal', { command: 'brew install ffmpeg' })).not.toBe(''); expect(needsYes('mcp__jarvis__terminal', { command: 'ls' })).toBe('');
     for (const c of ['open -a "Google Chrome" https://acxebikes.com', 'ls ~/Downloads', 'mkdir -p ~/Desktop/ads && mv ~/Downloads/a.mp4 ~/Desktop/ads/', 'git log --format=%h', "osascript -e 'set volume 3'", 'curl -s https://acxebikes.com']) expect(needsYes('Bash', { command: c }), c).toBe('');
     for (const t of ['mcp__Shopify__graphql_query', 'mcp__claude_ai_Gmail__search_threads', 'mcp__jarvis__find_chats', 'mcp__jarvis__start_agent', 'WebSearch']) expect(needsYes(t, {}), t).toBe('');
     expect(needsYes('Write', { file_path: join(home, 'new.txt') })).toBe('');
@@ -48,6 +49,16 @@ describe('past chats', () => {
     expect(await readChat(home, '../../etc/passwd', 1, sdk)).toContain('no chat');
     expect(await readChat(home, 'code_s1', 1, sdk)).toContain('OWNER: hello');
     expect(() => importChats(home, join(home, 'nope.zip'))).toThrow('no file');
+  });
+});
+
+describe('Claude export', () => {
+  it('brings in what Claude remembers and the projects', () => {
+    const dir = join(home, 'export'); mkdirSync(join(dir, 'data-1'), { recursive: true });
+    writeFileSync(join(dir, 'data-1', 'projects.json'), JSON.stringify([{ uuid: 'p1', name: 'Bikes', prompt_template: 'Be short' }, { uuid: 'p2', name: 'Empty' }]));
+    writeFileSync(join(dir, 'data-1', 'memories.json'), JSON.stringify([{ conversations_memory: 'Likes amapiano.', project_memories: { p1: 'Launch in January.' } }]));
+    expect(extras(dir).map((n: any) => [n.title, n.group, n.text])).toEqual([['Project Bikes', 'business', 'Be short'], ['What Claude knows about me', 'me', 'Likes amapiano.'], ['Claude on Bikes', 'business', 'Launch in January.']]);
+    writeFileSync(join(dir, 'data-1', 'memories.json'), '{"something": "else"}'); expect(extras(dir)).toHaveLength(1);
   });
 });
 

@@ -263,16 +263,21 @@ export function space(canvas, { onPick, onCore, onHover, labels, steady }) {
     return best;
   }
   const inCore = (x, y) => { if (flatView() > 0.5) return false; const p = flat(v3.set(0, 0, 0)); return p && Math.hypot(p.x - x, p.y - y) < (canvas.clientHeight * 4.1) / cam.position.length(); };
-  canvas.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, moved: 0 }; canvas.setPointerCapture(e.pointerId); });
-  canvas.addEventListener('pointermove', (e) => {
-    mouse = { x: e.offsetX, y: e.offsetY };
+  // The same three for the mouse and for a hand in front of the camera.
+  const press = (x, y) => { drag = { x, y, moved: 0 }; };
+  const zoom = (k) => { at.wantDist = THREE.MathUtils.clamp(at.wantDist * k, 6, 110); };
+  function glide(x, y) {
+    mouse = { x, y };
     if (!drag) return;
-    const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
+    const dx = x - drag.x, dy = y - drag.y; drag.x = x; drag.y = y; drag.moved += Math.abs(dx) + Math.abs(dy);
     at.yaw -= dx * 0.005; at.pitch = THREE.MathUtils.clamp(at.pitch + dy * 0.004, -1.3, 1.3);
-  });
-  canvas.addEventListener('pointerup', (e) => { const click = drag && drag.moved < 6; drag = null; if (!click) return; if (intro) return endIntro(); const i = nearest(e.offsetX, e.offsetY); if (i >= 0) onPick(map.stars[i]); else if (inCore(e.offsetX, e.offsetY)) onCore(); });
+  }
+  function lift(x, y, slack = 6) { const click = drag && drag.moved < slack; drag = null; if (!click) return; if (intro) return endIntro(); const i = nearest(x, y); if (i >= 0) onPick(map.stars[i]); else if (inCore(x, y)) onCore(); }
+  canvas.addEventListener('pointerdown', (e) => { press(e.offsetX, e.offsetY); canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointermove', (e) => glide(e.offsetX, e.offsetY));
+  canvas.addEventListener('pointerup', (e) => lift(e.offsetX, e.offsetY));
   canvas.addEventListener('pointerleave', () => { mouse = null; });
-  canvas.addEventListener('wheel', (e) => { e.preventDefault(); at.wantDist = THREE.MathUtils.clamp(at.wantDist * Math.exp(e.deltaY * 0.0011), 6, 110); }, { passive: false });
+  canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoom(Math.exp(e.deltaY * 0.0011)); }, { passive: false });
 
   let quality = 1, wh = [0, 0], slow = 0;
   function fit() {
@@ -325,7 +330,7 @@ export function space(canvas, { onPick, onCore, onHover, labels, steady }) {
   }
 
   return {
-    setMap, open, skip: endIntro, groups: GROUPS,
+    press, glide, lift, zoom, setMap, open, skip: endIntro, groups: GROUPS,
     view(name) { at.wantForm = name === 'brain' ? 1 : 0; at.wantLine = name === 'time' ? 1 : 0; at.group = -1; at.wantLook.set(0, name === 'brain' ? -2.6 : 0, 0); at.wantDist = name === 'brain' ? 43 : name === 'time' ? 48 : 58; if (name === 'brain') at.yaw = 0.62; if (name === 'time') at.yaw = -0.12; at.sway = 0; at.pitch = name === 'universe' ? 0.3 : 0.08; },
     group(g) { at.group = GROUPS.indexOf(g); if (at.group < 0) return this.view(at.wantForm ? 'brain' : at.wantLine ? 'time' : 'universe'); if (!at.wantForm && !at.wantLine) { at.wantLook.copy(centre[at.group]); at.wantDist = 19; } },
     focus(title) { const i = map.stars.findIndex((s) => s.title.toLowerCase() === title.toLowerCase()); if (i < 0) return; lit.set(i, performance.now() + 9000); at.wantLook.copy(where(i, w3)); at.wantDist = at.wantForm ? 15 : 12; },

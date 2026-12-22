@@ -11,12 +11,13 @@ Updated 2026-12-22. Keep this short: what is live, decisions, next action. Priva
 - Refunds, chargebacks, bank disputes and legal threats: no reply, only a flag.
 - The agent never changes orders or refunds. Discount codes are the one thing it makes in Shopify.
 - Recovery message is only ever approved by the owner.
+- Jarvis wakes only on "Hey Jarvis". Two people share the Claude account: the MacBook is not the South African laptop.
 - Jarvis never speaks out of the blue. News goes to the phone, only bad news is spoken first.
 - Jarvis sends, deletes, pays and publishes only after a yes.
 - Credits are short: cheapest model for small work.
 
 ## Waiting for the owner
-- Install the laptop app and pair their voice. First real run on a real laptop: read `~/Jarvis/jarvis.log` if something fails.
+- Paste the install line again on the MacBook (update of 2026-12-22 evening), sign in to Claude in the window, pair the voice, bring in the chats. If something fails read `~/Jarvis/jarvis.log`.
 - Switch on notifications on the phone (dashboard) for Jarvis alerts. Keep the dashboard Jarvis off when the app is on.
 - Extension 0.7.7 on every laptop. The four taps on the Recovery screen.
 

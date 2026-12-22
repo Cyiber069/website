@@ -9,6 +9,14 @@ export function wake(text) {
   return m ? text.slice(m.index + m[0].length).replace(/^[\s,.!?]+/, '').trim() : null;
 }
 
+// The laptop's ears often write "Hey Javis", "A. Javis" or "Kay Jarvis" for it. The odd ones count only at the very start.
+const HEY = /(?:\b(?:hey|hay|hi|ok|okay|yo|hello|good morning|morning)|^\W*(?:a|eh|[ktp]ay))[\s,.]+(?:j[aeu]r?v[aeiou][sz]+|jarvi|charvis|gervais|(?<=\b(?:hey|hay|hi|ok|okay)[\s,.]+)(?:travis|claude|claud))\b/i;
+/** The same for the laptop app, which hears the owner all day: only "Hey Jarvis" counts, never the bare name in a talk about it. */
+export function called(text) {
+  const m = HEY.exec(text);
+  return m ? text.slice(m.index + m[0].length).replace(/^[\s,.!?]+/, '').trim() : null;
+}
+
 const YES = /^(?:(?:yes|yeah|yep|yup|sure|ok|okay|perfect|great|good|please|now|just|and|go ahead|send (?:it|that|this|the draft|the message|the reply|your reply|your draft)|send|do it|go for it|that's (?:good|fine|perfect)|(?:looks|sounds) good)\s*)+$/;
 const CHANGE = /^(?:(?:no|nah|actually|wait|yeah|but|please|can you|let's)[\s,]+)*(?:change|redo|rewrite|try again|write it again|say it again differently)\b(?:\s+(?:it|that|this|the message|the reply))?(?:\s+to(?:\s+say)?\b)?\s*(.*)$/i;
 const NO = /^(?:no|nope|nah|cancel|never ?mind|do not send|don't send|don't|forget it|leave it|not that)\b/;
