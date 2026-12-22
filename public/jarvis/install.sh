@@ -13,8 +13,14 @@ case "$(uname -m)" in arm64) ARCH=arm64;; *) ARCH=x64; [ "$(sysctl -n sysctl.pro
 say "1 of 5. Getting Jarvis"
 osascript -e 'if application id "com.acx.jarvis" is running then tell application id "com.acx.jarvis" to quit' >/dev/null 2>&1 || true
 mkdir -p "$APP" "$H/shell"
-for f in package.json main.cjs shell.cjs server.mjs voice.cjs guard.mjs chats.mjs memory.mjs screen.mjs acx.mjs gpt.mjs get.mjs page.html page.css page.js mic.js space.js mini.html mini.js hands.bin arms.bin sky.jpg galaxy1.jpg galaxy2.jpg galaxy3.jpg galaxy4.jpg icon.png icon.icns; do curl -fsSL "$FROM/jarvis/$f" -o "$APP/$f"; done
-curl -fsSL "$FROM/js/jarvis-words.js" -o "$APP/jarvis-words.js"
+# Every file is checked. For a minute after an update the internet can still hand out an old or a wrong one, so it tries again.
+N=0
+until curl -fsSL "$FROM/jarvis/sums.txt" -o "$APP/sums.txt" && grep -q ' server.mjs$' "$APP/sums.txt" && (cd "$APP" && while read -r sum f; do
+  echo "$sum  $f" | shasum -a 256 -c - >/dev/null 2>&1 && continue
+  case "$f" in jarvis-words.js) d=js;; *) d=jarvis;; esac; curl -fsSL "$FROM/$d/$f" -o "$f" || true
+done < sums.txt; shasum -a 256 -c sums.txt >/dev/null 2>&1); do
+  N=$((N + 1)); [ "$N" -lt 24 ] || { echo "The files did not come in whole. Check the internet and paste the line again."; exit 1; }; sleep 5
+done
 
 say "2 of 5. Getting what it runs on"
 if [ "$("$H/node/bin/node" -v 2>/dev/null || true)" != "$NODE_V" ]; then

@@ -11,8 +11,26 @@
   Write-Host "`n1 of 5. Getting Jarvis"
   Get-Process Jarvis -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$homeDir*" } | Stop-Process -Force
   New-Item -ItemType Directory -Force $app, (Join-Path $homeDir 'shell') | Out-Null
-  foreach ($f in 'package.json', 'main.cjs', 'shell.cjs', 'server.mjs', 'voice.cjs', 'guard.mjs', 'chats.mjs', 'memory.mjs', 'screen.mjs', 'acx.mjs', 'gpt.mjs', 'get.mjs', 'page.html', 'page.css', 'page.js', 'mic.js', 'space.js', 'mini.html', 'mini.js', 'hands.bin', 'arms.bin', 'sky.jpg', 'galaxy1.jpg', 'galaxy2.jpg', 'galaxy3.jpg', 'galaxy4.jpg', 'icon.png', 'icon.ico') { Invoke-WebRequest "$from/jarvis/$f" -OutFile (Join-Path $app $f) -UseBasicParsing }
-  Invoke-WebRequest "$from/js/jarvis-words.js" -OutFile (Join-Path $app 'jarvis-words.js') -UseBasicParsing
+  # Every file is checked. For a minute after an update the internet can still hand out an old or a wrong one, so it tries again.
+  for ($n = 0; ; $n++) {
+    $bad = 1
+    try {
+      Invoke-WebRequest "$from/jarvis/sums.txt" -OutFile (Join-Path $app 'sums.txt') -UseBasicParsing
+      $sums = @(Get-Content (Join-Path $app 'sums.txt') | Where-Object { $_ -match '^[0-9a-f]{64}  \S+$' })
+      if ($sums.Count -gt 20) {
+        $bad = 0
+        foreach ($l in $sums) {
+          $sum, $f = $l -split '  '; $to = Join-Path $app $f; $dir = if ($f -eq 'jarvis-words.js') { 'js' } else { 'jarvis' }
+          if ((Test-Path $to) -and (Get-FileHash $to -Algorithm SHA256).Hash -eq $sum) { continue }
+          Invoke-WebRequest "$from/$dir/$f" -OutFile $to -UseBasicParsing
+          if ((Get-FileHash $to -Algorithm SHA256).Hash -ne $sum) { $bad++ }
+        }
+      }
+    } catch { $bad = 1 }
+    if (-not $bad) { break }
+    if ($n -ge 24) { throw 'The files did not come in whole. Check the internet and paste the line again.' }
+    Start-Sleep 5
+  }
 
   Write-Host "`n2 of 5. Getting what it runs on"
   $exe = Join-Path $node 'node.exe'

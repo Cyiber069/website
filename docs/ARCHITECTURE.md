@@ -961,6 +961,7 @@ A video the owner adds is cut in the browser (`public/js/screens/ask.js`): one f
 
 ## Jarvis on the laptop (`public/jarvis/`)
 The owner's own app, separate from the dashboard Jarvis and from the extension. These files are public on the internet: never put a name, an address, a price or a memory in them. `install.sh` (Mac) and `install.ps1` (Windows) put everything in `~/Jarvis`: Node, the app files, the voices (sha256 checked by `get.mjs`), Claude Code and an Electron app that only runs `~/Jarvis/app/main.cjs`. Running the line again updates the files and keeps memory, voice and permissions.
+* After any change to these files or `public/js/jarvis-words.js` write the sums again, the installers check every file: `cd public/jarvis && (ls | grep -v '^install\|^sums' | xargs sha256sum; cd ../js && sha256sum jarvis-words.js) > sums.txt`.
 * `server.mjs` is the brain: the Claude Agent SDK on the owner's own Claude sign in, a local page on 127.0.0.1:7717 behind a key, the agents and the daily jobs (librarian, memory, morning). Levels: cheap, auto, best.
 * `voice.cjs` hears, checks that it is the owner's voice and speaks, all on the laptop. `gpt.mjs` runs ChatGPT through Codex with the owner's ChatGPT sign in.
 * `memory.mjs`: plain notes in `~/Jarvis/memory/<group>/`, searched on the laptop. `chats.mjs`: Claude and ChatGPT exports, and the Claude Code sessions on the laptop.

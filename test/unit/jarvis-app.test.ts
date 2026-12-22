@@ -1,5 +1,6 @@
 // The Jarvis app (public/jarvis): what it must ask about first, and finding a past chat by its name.
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -58,6 +59,15 @@ describe('ChatGPT export', () => {
     expect(importChats(home, file)).toBe(1);
     const text = readFileSync(join(home, 'chats', 'gpt-1.md'), 'utf8');
     expect(text).toMatch(/^Toy shop plan\n2025-12-17\n/); expect(text).toContain('OWNER: Plan it\n\nCHATGPT: Second try'); expect(text).not.toContain('First try');
+  });
+});
+
+describe('installer', () => {
+  it('knows the sum of every file it brings to a laptop (see docs/ARCHITECTURE.md to write them again)', () => {
+    const dir = new URL('../../public/jarvis/', import.meta.url), sum = (u: URL) => createHash('sha256').update(readFileSync(u)).digest('hex');
+    const files = readdirSync(dir).filter((f) => !/^install|^sums/.test(f)).map((f) => `${sum(new URL(f, dir))}  ${f}`);
+    files.push(`${sum(new URL('../js/jarvis-words.js', dir))}  jarvis-words.js`);
+    expect(readFileSync(new URL('sums.txt', dir), 'utf8').trim().split('\n').sort()).toEqual(files.sort());
   });
 });
 
