@@ -1,5 +1,5 @@
 // The Jarvis app: a window of its own, always on in the background, opening by itself with the laptop. The work is in server.mjs.
-const { app, BrowserWindow, Menu, Tray, desktopCapturer, globalShortcut, nativeImage, powerSaveBlocker, screen, session, shell, systemPreferences } = require('electron');
+const { app, BrowserWindow, Menu, Notification, Tray, desktopCapturer, globalShortcut, nativeImage, powerSaveBlocker, screen, session, shell, systemPreferences } = require('electron');
 const { createWriteStream, mkdirSync } = require('node:fs');
 const { homedir } = require('node:os');
 const { join } = require('node:path');
@@ -28,11 +28,23 @@ const locked = (w, address) => {
 };
 const web = { contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false };
 
+const MAC = process.platform === 'darwin';
 globalThis.jarvisShell = {
   show: showWindow,
+  /** What the Mac lets Jarvis do on the screen. Windows does not ask. */
+  may: () => ({ mac: MAC, screen: !MAC || systemPreferences.getMediaAccessStatus('screen') === 'granted', touch: !MAC || systemPreferences.isTrustedAccessibilityClient(false) }),
+  /** Puts Jarvis in the list of the Mac and opens that page, so the owner only has to switch him on. */
+  allow(what) {
+    if (!MAC) return;
+    if (what === 'touch') systemPreferences.isTrustedAccessibilityClient(true); else desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 1, height: 1 } }).catch(() => {});
+    shell.openExternal(`x-apple.systempreferences:com.apple.preference.security?${what === 'touch' ? 'Privacy_Accessibility' : 'Privacy_ScreenCapture'}`);
+  },
+  again() { app.relaunch(); app.quit(); },
+  notify(title, body) { if (!Notification.isSupported()) return; const n = new Notification({ title, body, silent: true }); n.on('click', showWindow); n.show(); },
   /** The screen the mouse is on, as a picture, and where that is in the numbers a click needs. */
   async capture() {
-    if (process.platform === 'darwin' && systemPreferences.getMediaAccessStatus('screen') === 'denied') throw new Error('The Mac has not allowed Jarvis to see the screen yet. Open System Settings, Privacy and Security, Screen Recording and switch Jarvis on.');
+    // Without the permission a Mac hands over a picture with only the wallpaper on it, which looks like an empty screen.
+    if (!this.may().screen) { if (!this.asked) { this.asked = true; this.allow('screen'); } throw new Error('The Mac does not let Jarvis see the screen yet. The right settings page was opened: the owner switches Jarvis on there, and then Jarvis has to be opened again.'); }
     const d = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()), k = Math.min(1, 1440 / d.size.width);
     const size = { width: Math.round(d.size.width * k), height: Math.round(d.size.height * k) };
     const all = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: size });
@@ -63,7 +75,7 @@ app.whenReady().then(async () => {
   locked(mini, address); mini.setAlwaysOnTop(true, 'floating'); mini.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   mini.loadURL(address.replace('/#', '/mini.html#'));
   mini.webContents.on('page-title-updated', (e, title) => { if (title === 'on' && !win.isFocused()) mini.showInactive(); else mini.hide(); }); // the strip says in its title when it has something
-  win.on('focus', () => mini.hide());
+  win.on('focus', () => mini.hide()); win.on('blur', () => { if (mini.getTitle() === 'on') mini.showInactive(); });
 
   const icon = nativeImage.createFromPath(join(__dirname, 'icon.png')).resize({ width: 18, height: 18 });
   tray = new Tray(icon); tray.setToolTip('Jarvis');

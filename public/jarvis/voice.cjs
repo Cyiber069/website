@@ -32,7 +32,7 @@ function ears() {
   const print = (samples) => { const st = ex.createStream(); st.acceptWaveform({ samples, sampleRate: RATE }); st.inputFinished(); return ex.isReady(st) ? unit([...ex.compute(st, false)]) : null; };
 
   let me = existsSync(at('me.json')) ? JSON.parse(readFileSync(at('me.json'), 'utf8')) : null; // the owner's voice print
-  let awake = false, pairing = null, rest = new Float32Array(0), live = [], liveAt = 0, liveOwner = null, was = false, learned = 0;
+  let awake = false, pairing = null, rest = new Float32Array(0), live = [], liveAt = 0, liveOwner = null, was = false, learned = 0, turn = [], turnAt = 0;
 
   function pair(samples) {
     const secs = samples.length / RATE, v = secs >= 1.2 && print(samples);
@@ -51,19 +51,24 @@ function ears() {
   function heard(samples) {
     const secs = samples.length / RATE;
     if (pairing) return pair(samples);
-    let like = 1;
+    let like = 1, said;
     if (me) {
       const v = print(samples); like = v ? cos(v, me) : 0;
       if (like < enough(secs)) {
         // "No" and "stop" are too short to be sure of. Obeying one that was not the owner's does no harm.
-        if (secs < 0.9 && like > 0.2 && /^(?:no|nope|stop|wait|cancel)\W*$/i.test(words(samples))) return send({ type: 'heard', text: 'No.', like, secs });
+        if (secs < 0.9 && like > 0.2 && /^(?:no|nope|stop|wait|cancel)\W*$/i.test(said = words(samples))) return send({ type: 'heard', text: /^no/i.test(said) ? 'No.' : 'Stop.', like, secs });
         return send({ type: 'stranger', like, secs });
       }
       // Learns how the owner sounds on a tired morning or another microphone, only from what is clearly them.
       if (like > 0.65 && secs > 2) { me = unit(me.map((x, i) => x * 0.96 + v[i] * 0.04)); if (++learned % 20 === 0) save(at('me.json'), JSON.stringify(me)); }
     }
-    const text = words(samples);
-    if (text) send({ type: 'heard', text, like, secs });
+    // A pause cuts a sentence in two, and half a sentence is heard wrong ("use the" becomes "use them"). So as long as the owner
+    // is not done, everything since they began is written down again as one piece.
+    const whole = turn.length > 0 && Date.now() - turnAt < 9000 && turn.reduce((n, x) => n + x.length, 0) + samples.length < RATE * 22;
+    turn = whole ? [...turn, new Float32Array(RATE * 0.25), samples] : [samples]; turnAt = Date.now();
+    const text = words(whole ? join32(turn) : samples);
+    if (!awake) turn = [samples];
+    if (text) send({ type: 'heard', text, whole, like, secs });
   }
 
   function listen(chunk) {
@@ -92,6 +97,7 @@ function ears() {
     if (m.file) { const x = int16(m.audio), v = ear(), out = []; for (let i = 0; i + 512 <= x.length; i += 512) { v.acceptWaveform(x.subarray(i, i + 512)); while (!v.isEmpty()) { out.push(words(v.front(false).samples)); v.pop(); } } v.flush(); while (!v.isEmpty()) { out.push(words(v.front(false).samples)); v.pop(); } return send({ type: 'file', id: m.file, text: out.filter(Boolean).join(' ') }); }
     if (m.audio) { listen(int16(m.audio)); }
     if ('awake' in m) awake = m.awake;
+    if (m.over) turn = [];
     if ('pair' in m) { pairing = m.pair ? [] : null; vad.reset(); live = []; }
   });
   send({ type: 'ready', paired: Boolean(me) });
@@ -109,18 +115,22 @@ function mouth() {
   const kokoro = (text) => { const v = VOICES[who], a = better.generate({ text, sid: v.sid, speed: 1.04 / v.deep, enableExternalBuffer: false }); return { samples: a.samples, sampleRate: Math.round(a.sampleRate * v.deep) }; };
   let voice = plain(alan, 0);
 
-  // The good voices need some speed, measured on the laptop itself: Alan is only for a laptop that cannot keep up. Too slow is
-  // measured again at each start, because the laptop may just have been busy.
+  // The good voices need some speed, measured on the laptop itself: Alan is only for a laptop that cannot keep up.
   function pickVoice() {
     if (!existsSync(at(K, 'model.onnx'))) return;
     better = new sherpa.OfflineTts(cfg({ kokoro: { model: at(K, 'model.onnx'), voices: at(K, 'voices.bin'), tokens: at(K, 'tokens.txt'), dataDir: at(K, 'espeak-ng-data'), lexicon: at(K, 'lexicon-gb-en.txt'), lang: 'en' } }));
     kokoro('Warming up.');
-    if (existsSync(at('fast'))) { voice = kokoro; return; }
-    for (let i = 0; i < 3; i++) {
+    if (existsSync(at('fast'))) { voice = kokoro; return send({ type: 'good', good: true }); }
+    measure(3);
+  }
+  /** Everything starts at the same moment, so the first look can be too slow for no reason: he looks again when it is quiet. */
+  function measure(tries, later = 0) {
+    for (let i = 0; i < tries; i++) {
       const t = Date.now(), a = kokoro('Morning. Two customers need you.');
-      if ((Date.now() - t) / 1000 / (a.samples.length / a.sampleRate) <= 0.9) { save(at('fast'), ''); voice = kokoro; return; }
+      if ((Date.now() - t) / 1000 / (a.samples.length / a.sampleRate) <= 0.95) { save(at('fast'), ''); voice = kokoro; return send({ type: 'good', good: true }); }
     }
-    better = null;
+    send({ type: 'good', good: false });
+    if (later < 6) setTimeout(() => measure(going ? 0 : 1, going ? later : later + 1), 40_000);
   }
 
   /** The owner's own voice, from what they read when they paired it. */

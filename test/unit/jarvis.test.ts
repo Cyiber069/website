@@ -2,7 +2,7 @@
 // message is sent only on a clear yes, never on a half sentence, a no or somebody talking in the room.
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain JS dashboard module
-import { briefing, called, cardLine, parse, pieces, queueOf, speakable, wake } from '../../public/js/jarvis-words.js';
+import { briefing, BYE, called, cardLine, CUT, parse, pause, pieces, queueOf, speakable, wake } from '../../public/js/jarvis-words.js';
 
 const act = (t: string, mode = 'idle') => parse(t, mode).act;
 
@@ -52,6 +52,15 @@ describe('jarvis words', () => {
     expect(parse('open order 21020').go.url).toContain('query=21020');
     expect(parse('open sky news dot com').go.url).toBe('https://skynews.com');
     expect(act('show me how today is going')).toBe('ask');
+  });
+
+  it('waits for the end of a thought, and knows a stop from a goodbye', () => {
+    for (const t of ['Open Shopify and', 'So I want to', 'Okay so now use the...', 'Like,']) expect(pause(t), t).toBeGreaterThan(3000);
+    expect(pause('Open Shopify.')).toBe(1000); expect(pause('There is this one customer who keeps on writing.')).toBe(1800); expect(pause('Yes.')).toBe(300);
+    for (const t of ["that's all", "no that's it thanks", "yeah we're done", 'ok bye', 'thanks bye']) expect(BYE.test(t), t).toBe(true);
+    for (const t of ["that's all the orders we have", 'we are done with the battery what is next', 'yes', 'stop']) expect(BYE.test(t), t).toBe(false);
+    for (const t of ['stop', 'jarvis stop', 'okay wait', 'stop talking please']) expect(CUT.test(t), t).toBe(true);
+    for (const t of ['stop the video agent', 'wait for the order to ship']) expect(CUT.test(t), t).toBe(false);
   });
 
   it('says things the way they should sound', () => {

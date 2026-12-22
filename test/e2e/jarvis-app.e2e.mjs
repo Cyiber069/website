@@ -87,7 +87,7 @@ async function main() {
   const del = await say(`delete the file keep-me.txt in ${home}`); assert.ok(del.ask);
   await say('no'); assert.ok(existsSync(join(home, 'keep-me.txt'))); log('PASS a no keeps the file');
   const did = await say(`make an empty folder called holiday pics in ${home}`);
-  assert.ok(existsSync(join(home, 'holiday pics'))); assert.equal(did.aloud, '', 'a plain job is done without talking'); log('PASS did it quietly');
+  assert.ok(existsSync(join(home, 'holiday pics'))); assert.ok(did.aloud.split(' ').length <= 14, `a word that it is done, not a speech: ${did.aloud}`); log('PASS did it and kept it short');
   await say('by the way my supplier Candy said the 48 volt battery costs us 118 dollars now');
   const all = () => readdirSync(join(home, 'memory'), { recursive: true }).filter((f) => f.endsWith('.md')).map((f) => readFileSync(join(home, 'memory', f), 'utf8')).join('\n');
   assert.match(all(), /118/); log('PASS remembered without being asked');

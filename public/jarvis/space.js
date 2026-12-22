@@ -11,6 +11,12 @@ export const COLORS = { me: '#fff1dc', people: '#ffa15e', money: '#4fe3a1', busi
 const GROUPS = Object.keys(COLORS);
 /** Spots on the arms of the four galaxies, picked where the pictures are bright: x and y from -32000 to 32000. */
 const ARMS = new Int16Array(await (await fetch('/arms.bin')).arrayBuffer()), SPOTS = 6000;
+/** How much he knows, from 0 to 1, for each group and together. Each memory adds a little less than the one before. */
+const ENOUGH = { me: 7, people: 9, money: 9, business: 10, decisions: 12, ideas: 12, routine: 7, taste: 7, chats: 60 };
+export function known(stars) {
+  const parts = Object.fromEntries(Object.entries(ENOUGH).map(([g, k]) => [g, 1 - Math.exp((-1.6 * stars.filter((s) => s.group === g).length) / k)]));
+  return { parts, all: Object.values(parts).reduce((a, b) => a + b, 0) / Object.keys(ENOUGH).length };
+}
 const GLOW = 0.42, DUST = 26_000, TAU = Math.PI * 2;
 
 /** The same numbers every time, so a memory keeps its place in the sky. */
@@ -62,14 +68,18 @@ function inBody(r, out) {
 }
 
 // ---- Shaders ------------------------------------------------------------------------------------------------------
-const STAR_V = `attribute vec3 body, line; attribute vec3 tint; attribute float size, seed, group; uniform float uForm, uLine, uTime, uPx, uPick, uShow, uBeat, uDust; varying vec3 vC; varying float vA;
+const STAR_V = `attribute vec3 body, line; attribute vec3 tint; attribute float size, seed, group; uniform float uForm, uLine, uTime, uPx, uPick, uShow, uBeat, uDust, uKnown; varying vec3 vC; varying float vA;
 void main(){ float f = clamp(uForm * 1.5 - seed * .5, 0., 1.); f = f*f*(3.-2.*f);
   float g = clamp(uLine * 1.5 - seed * .5, 0., 1.); g = g*g*(3.-2.*g); vec3 p = mix(mix(position, body, f), line, g); float s = max(sin(f*3.14159), sin(g*3.14159)); p += s * vec3(sin(seed*40.+uTime), cos(seed*31.), sin(seed*57.)) * 3.2; p *= uShow;
   p += normalize(p + .001) * uBeat * (.12 + .3 * fract(seed * 7.)) * (1. - f) * (1. - g);
   vec4 mv = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * mv;
   float tw = .72 + .28 * sin(uTime * (1. + seed * 2.4) + seed * 60.);
   float off = uPick < -.5 || abs(uPick - group) < .5 ? 1. : .1;
-  float lum = dot(tint, vec3(.4)); vec3 warm = mix(vec3(1.5, .42, .16), vec3(1.25, .98, .74), smoothstep(-3., 7., body.y)) * lum * 2.6; vC = mix(tint, mix(tint * 1.6, warm, .8), f * uDust); vA = tw * off * smoothstep(0., .25, uShow) * smoothstep(1., 5., -mv.z);
+  float lum = dot(tint, vec3(.4)); vec3 warm = mix(vec3(1.5, .42, .16), vec3(1.25, .98, .74), smoothstep(-3., 7., body.y)) * lum * 2.6; vC = mix(tint, mix(tint * 1.6, warm, .8), f * uDust); 
+  // The body is built from the brain down and out to the ends of the nerves, as far as he knows the owner. The rest is only a faint outline.
+  float when = clamp((11.3 - body.y) / 33. * .8 + abs(body.x) / 9. * .2 + fract(seed * 91.7) * .1 - .05, 0., 1.), edge = uKnown - when;
+  vC *= mix(1., mix(.09, 1., smoothstep(-.012, .012, edge)) + 1.6 * exp(-pow(edge * 34., 2.)) * step(uKnown, .995), f * uDust);
+  vA = tw * off * smoothstep(0., .25, uShow) * smoothstep(1., 5., -mv.z);
   gl_PointSize = clamp(size * (1. - f * .25) * uPx * (1. + uBeat * .35) / -mv.z, 1., 90.); }`;
 const STAR_F = `varying vec3 vC; varying float vA; uniform float uHard; void main(){ float d = length(gl_PointCoord - .5) * 2.; if (d > 1.) discard; float g = pow(1. - d, 2.4); float c = smoothstep(.34, .0, d) * uHard; gl_FragColor = vec4(vC * (g * .75 + c * 1.5) + vec3(c * .7), 1.) * vA; }`;
 const HOLE_V = 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }';
@@ -129,7 +139,7 @@ export function space(canvas, { onPick, onCore, onHover, labels, steady }) {
   const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), GLOW, 0.55, 0.3); composer.addPass(bloom); composer.addPass(new OutputPass());
 
   const dot = (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'), g = x.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, '#fff'); g.addColorStop(0.35, '#ffffffb0'); g.addColorStop(1, '#fff0'); x.fillStyle = g; x.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c); })();
-  const u = { uForm: { value: 0 }, uLine: { value: 0 }, uTime: { value: 0 }, uPx: { value: 1 }, uPick: { value: -1 }, uShow: { value: 0 }, uBeat: { value: 0 } };
+  const u = { uForm: { value: 0 }, uLine: { value: 0 }, uTime: { value: 0 }, uPx: { value: 1 }, uPick: { value: -1 }, uShow: { value: 0 }, uBeat: { value: 0 }, uKnown: { value: 0 } };
   const world = new THREE.Group(); scene.add(world);
   const c3 = new THREE.Color(), v3 = new THREE.Vector3(), t3 = new THREE.Vector3(), w3 = new THREE.Vector3();
 
@@ -161,6 +171,7 @@ export function space(canvas, { onPick, onCore, onHover, labels, steady }) {
   }
   const dustMat = mat(0), starMat = mat(1);
   const WIDE = 45;
+  const at = { yaw: 0.7, pitch: 0.3, dist: 58, wantDist: 58, look: new THREE.Vector3(), wantLook: new THREE.Vector3(), form: 0, wantForm: 0, line: 0, wantLine: 0, show: 0, group: -1, level: 0, wantLevel: 0, busy: 0, wantBusy: 0, sway: 0, known: 0 };
   let days = [], count = [], dust, stars, links, map = { stars: [], links: [] };
 
   // Rings and comets.
@@ -178,7 +189,7 @@ export function space(canvas, { onPick, onCore, onHover, labels, steady }) {
   });
 
   function setMap(next) {
-    map = next;
+    map = next; at.known = known(next.stars).all;
     for (const o of [dust, stars, links]) if (o) { world.remove(o); o.geometry.dispose(); }
     count = GROUPS.map((g) => map.stars.filter((s) => s.group === g).length); const share = count.map((c) => Math.sqrt(c + 2)), all = share.reduce((a, b) => a + b, 0);
     const r = dice(11), wide = share.map((s) => 6.4 + s * 0.55);
@@ -251,7 +262,6 @@ export function space(canvas, { onPick, onCore, onHover, labels, steady }) {
   function endIntro() { if (!intro) return; const d = intro.done; if (!intro.boom) intro.onBoom?.(); cam.remove(intro.front); intro = null; at.show = 1; holeU.uOn.value = flatView() > 0.5 ? 0 : 1; bloom.strength = GLOW; d(); }
 
   // ---- Moving about --------------------------------------------------------------------------------------------------
-  const at = { yaw: 0.7, pitch: 0.3, dist: 58, wantDist: 58, look: new THREE.Vector3(), wantLook: new THREE.Vector3(), form: 0, wantForm: 0, line: 0, wantLine: 0, show: 0, group: -1, level: 0, wantLevel: 0, busy: 0, wantBusy: 0, sway: 0 };
   const flatView = () => Math.max(at.form, at.line);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let drag = null, hover = -1, mouse = null, lit = new Map();
@@ -297,7 +307,7 @@ export function space(canvas, { onPick, onCore, onHover, labels, steady }) {
     if (intro) playIntro(dt); else at.dist += (at.wantDist - at.dist) * k;
     at.form += (at.wantForm - at.form) * (1 - Math.exp(-dt * 1.9)); at.line += (at.wantLine - at.line) * (1 - Math.exp(-dt * 1.9)); at.look.lerp(at.wantLook, k); at.level += (at.wantLevel - at.level) * (1 - Math.exp(-dt * 14)); at.busy += (at.wantBusy - at.busy) * k;
     if (!drag && !calm) at.yaw += dt * (at.wantLine ? Math.cos((at.sway += dt) * 0.2) * 0.03 : at.wantForm ? Math.cos((at.sway += dt) * 0.25) * 0.1 : 0.035) * (at.group >= 0 ? 0.35 : 1);
-    u.uForm.value = at.form; u.uLine.value = at.line; u.uShow.value = at.show; u.uPick.value = at.group; u.uBeat.value = at.level;
+    u.uKnown.value = at.wantForm ? u.uKnown.value + (at.known - u.uKnown.value) * (1 - Math.exp(-dt * 0.9)) : at.form < 0.05 ? 0 : u.uKnown.value; u.uForm.value = at.form; u.uLine.value = at.line; u.uShow.value = at.show; u.uPick.value = at.group; u.uBeat.value = at.level;
     const on = Math.max(0, 1 - flatView() * 2.2);
     if (!intro) holeU.uOn.value = on * at.show;
     holeU.uGlow.value = at.level * 0.9 + at.busy * 0.2; holeU.uSpin.value += dt * (0.5 + at.busy * 1.6 + at.level * 0.8);

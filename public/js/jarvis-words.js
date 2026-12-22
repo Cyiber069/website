@@ -17,6 +17,16 @@ export function called(text) {
   return m ? text.slice(m.index + m[0].length).replace(/^[\s,.!?]+/, '').trim() : null;
 }
 
+// The conversation of the laptop app. CUT stops what he says or does, BYE ends the talk.
+/** A sentence that is clearly not over yet. */
+const UNFINISHED = /(?:,|\b(?:and|but|or|so|because|that|the|a|an|to|with|for|of|in|on|if|then|like|um|uh|my|your|his|her|their|is|are|was|can you|i want|i need))[\s.…]*$/i;
+export const CUT = /^(?:(?:please|jarvis|ok|okay|no|hey) )*(?:stop|stop it|stop that|stop talking|shut up|be quiet|quiet|wait|hold on|pause)(?: (?:please|jarvis))*$/;
+export const BYE = /^(?:(?:ok|okay|alright|cool|no|nah|nope|yes|yeah|yep|thanks|thank you|and) )*(?:that's all(?: for now)?|that is all|that's it(?: for now)?|goodbye|bye|go to sleep|stop listening|talk (?:to you )?later|see you(?: later)?|i'm done|we're done|nothing else)(?: (?:thanks|things|thank you|jarvis|for now))*$/;
+/** How long he waits for more before he answers. Somebody in the middle of a longer story stops to think, so the more was said the
+ *  longer. Measured on 392 pauses of real people (LiveKit eot-bench): the old half a second cut off half of them, this 7 in 100, and
+ *  of those most are joined again before he says a word. */
+export const pause = (t) => (/^\W*(?:yes|yeah|no|nope|stop|send it|do it|go ahead|ok|okay)\W*$/i.test(t) ? 300 : UNFINISHED.test(t) ? 3200 : t.trim().split(/\s+/).length <= 6 ? 1000 : 1800);
+
 const YES = /^(?:(?:yes|yeah|yep|yup|sure|ok|okay|perfect|great|good|please|now|just|and|go ahead|send (?:it|that|this|the draft|the message|the reply|your reply|your draft)|send|do it|go for it|that's (?:good|fine|perfect)|(?:looks|sounds) good)\s*)+$/;
 const CHANGE = /^(?:(?:no|nah|actually|wait|yeah|but|please|can you|let's)[\s,]+)*(?:change|redo|rewrite|try again|write it again|say it again differently)\b(?:\s+(?:it|that|this|the message|the reply))?(?:\s+to(?:\s+say)?\b)?\s*(.*)$/i;
 const NO = /^(?:no|nope|nah|cancel|never ?mind|do not send|don't send|don't|forget it|leave it|not that)\b/;

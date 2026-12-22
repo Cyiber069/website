@@ -25,7 +25,7 @@ describe('asks first', () => {
   it('and not for everyday work', () => {
     expect(needsYes('mcp__jarvis__terminal', { command: 'brew install ffmpeg' })).not.toBe(''); expect(needsYes('mcp__jarvis__terminal', { command: 'ls' })).toBe('');
     for (const c of ['open -a "Google Chrome" https://acxebikes.com', 'ls ~/Downloads', 'mkdir -p ~/Desktop/ads && mv ~/Downloads/a.mp4 ~/Desktop/ads/', 'git log --format=%h', "osascript -e 'set volume 3'", 'curl -s https://acxebikes.com']) expect(needsYes('Bash', { command: c }), c).toBe('');
-    for (const t of ['mcp__Shopify__graphql_query', 'mcp__claude_ai_Gmail__search_threads', 'mcp__jarvis__find_chats', 'mcp__jarvis__start_agent', 'WebSearch']) expect(needsYes(t, {}), t).toBe('');
+    for (const t of ['mcp__Shopify__graphql_query', 'mcp__claude_ai_Shopify__use_skill', 'mcp__claude_ai_Shopify__switch-shop', 'mcp__claude_ai_Gmail__search_threads', 'mcp__jarvis__find_chats', 'mcp__jarvis__start_agent', 'WebSearch']) expect(needsYes(t, {}), t).toBe('');
     expect(needsYes('Write', { file_path: join(home, 'new.txt') })).toBe('');
     expect(needsYes('Write', { file_path: join(home, 'there.txt') }, home)).toBe('');
   });

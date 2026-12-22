@@ -19,7 +19,7 @@ const SHELL = [
   [/\bsecurity\s+(?:find|dump)|\bcmdkey\b|\.(?:ssh|aws|gnupg|env|acx|key)\b|\blogin data\b|\bcookies\b|\.credentials\b/i, 'open saved logins'],
 ];
 const SECRET = /(?:^|[\\/])(?:\.ssh|\.aws|\.gnupg|keychains?|\.acx|\.key|\.env[^\\/]*|login data|cookies|\.credentials\.json)(?:[\\/]|$)/i;
-const READS = /^(?:graphql_(?:query|schema)|get|list|search|read|query|find|fetch|show|describe|browse|preview|explore|check|count|view|balance|status|help|guide|open|store|info)/i;
+const READS = /^(?:graphql_(?:query|schema)|get|list|search|read|query|find|fetch|show|describe|browse|preview|explore|check|count|view|balance|status|help|guide|open|store|info|use_skill$|switch_shop$)/i;
 const WRITES = /send|reply|forward|publish|create|update|edit|delete|remove|(?:^|_)(?:set|add|put|post|run|move|book|share|write|pay|buy)(?:_|$)|charge|refund|cancel|launch|generate|execute|upload|archive|mutation|invite|trash|approve|dismiss|invoke|deploy|purchase|pause|resume/i;
 
 /** Why a tool call needs the owner's yes, in plain words. '' when it does not. */
