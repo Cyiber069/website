@@ -9,6 +9,8 @@ import { extras, findChats, importChats, readChat } from '../../public/jarvis/ch
 // @ts-expect-error plain JS
 import { memory } from '../../public/jarvis/memory.mjs';
 // @ts-expect-error plain JS
+import { profitSheet } from '../../public/jarvis/sheet.mjs';
+// @ts-expect-error plain JS
 import { needsYes } from '../../public/jarvis/guard.mjs';
 
 const home = mkdtempSync(join(tmpdir(), 'jarvis-test-'));
@@ -28,6 +30,30 @@ describe('asks first', () => {
     for (const t of ['mcp__Shopify__graphql_query', 'mcp__claude_ai_Shopify__use_skill', 'mcp__claude_ai_Shopify__switch-shop', 'mcp__claude_ai_Gmail__search_threads', 'mcp__jarvis__find_chats', 'mcp__jarvis__start_agent', 'WebSearch']) expect(needsYes(t, {}), t).toBe('');
     expect(needsYes('Write', { file_path: join(home, 'new.txt') })).toBe('');
     expect(needsYes('Write', { file_path: join(home, 'there.txt') }, home)).toBe('');
+  });
+});
+
+describe('private life stays out', () => {
+  it('takes the family out of old notes, by name too, and never saves it again', () => {
+    const h = mkdtempSync(join(tmpdir(), 'jarvis-test-')), m = memory(h, () => 'Sam');
+    const note = (g: string, t: string, body: string) => writeFileSync(join(h, 'memory', g, `${t}.md`), `---\ntitle: ${t}\ngroup: ${g}\ndate: 2026-12-01\n---\n${body}\n`);
+    note('people', 'Rosa', "Sam's mom. Likes tea."); note('ideas', 'Gifts', 'Buy a card for Rosa.\nBuy a bike stand.');
+    note('people', 'Supplier', 'Sends the kits. Always quick.\nOnce asked how my sister is.'); note('people', 'Customer Lee', 'Lee ordered a kit. His mother asked for the invoice.');
+    m.sweep();
+    expect(m.notes().map((n: { title: string }) => n.title).sort()).toEqual(['Customer Lee', 'Gifts', 'Supplier']);
+    expect(m.find('Gifts').body).toBe('Buy a bike stand.'); expect(m.find('Supplier').body).toBe('Sends the kits. Always quick.');
+    expect(() => m.remember({ title: 'Dinner', group: 'other', text: 'With Rosa on Sunday' })).toThrow(/family/); expect(() => m.remember({ title: 'Family', text: 'My brother lives in Leeds' })).toThrow();
+    const pack = join(h, 'pack', 'money'); mkdirSync(pack, { recursive: true }); note('money', 'Margins', 'Seventy percent.');
+    writeFileSync(join(pack, 'Margins.md'), '---\ntitle: Margins\nreplace: yes\n---\nFifteen percent.\n'); writeFileSync(join(pack, 'Gifts.md'), '---\ntitle: Gifts\ngroup: money\n---\nx\n');
+    m.take(join(h, 'pack')); expect(m.find('Margins').body).toBe('Fifteen percent.');
+    rmSync(h, { recursive: true, force: true });
+  });
+  it('reads the profit sheet the way the owner asks for it', async () => {
+    const tabs: Record<string, string> = { Summary: '"Profit"\n"Built 1 Dec"\n"Live","21","£9,876.97","£276","£8,021","£1,492","15.2%","2","£78"\n', Prices: '"2000W bundle","SW900","25ah","£619.00","£690.00","-","£619.00","615","£497.53","£21","£6","£603","£105.69","17.1%"\n"1500W kit","SW900","","£270.00"\n', Orders: '"Live","S4 #21023","A ""B"" C","kit"\n' };
+    const get = async (u: string) => new Response(tabs[new URL(u).searchParams.get('sheet') ?? ''], { headers: { 'content-type': 'text/csv' } });
+    const money = profitSheet(() => [{ body: 'https://docs.google.com/spreadsheets/d/abcdefghijklmnopqrstuvwx/edit' }], get);
+    expect(await money('')).toContain('15.2%'); const p = await money('margin on the 2000 watt bundle 25ah'); expect(p).toContain('margin: 17.1%'); expect(p).not.toContain('1500W');
+    expect(await money('order 21023')).toContain('A "B" C'); expect(await money('purple hat')).toMatch(/Do not guess/);
   });
 });
 
@@ -97,7 +123,8 @@ describe('memory', () => {
   });
   it('draws a star for every memory and chat, with a line between those that name each other', () => {
     const g = m.graph([{ id: 'c1', title: 'Old chat', date: '2026-01-01' }, { id: 'c2', title: 'Battery prices', date: '' }]);
-    expect(g.stars.map((s: any) => s.title).sort()).toEqual(['Battery prices', 'Mo the supplier', 'Old chat']); expect(g.links).toHaveLength(1);
+    expect(g.stars.filter((s: any) => s.group !== 'knowledge').map((s: any) => s.title).sort()).toEqual(['Battery prices', 'Mo the supplier', 'Old chat']);
+    const mine = (i: number) => g.stars[i].group !== 'knowledge'; expect(g.links.filter(([a, b]: number[]) => mine(a) && mine(b))).toHaveLength(1);
   });
   it('takes in a memory pack and keeps what was there', () => {
     const pack = join(home, 'pack'); mkdirSync(join(pack, 'money'), { recursive: true });

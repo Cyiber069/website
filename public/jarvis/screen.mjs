@@ -43,7 +43,7 @@ export const WIN_SCRIPT = WIN; // for the test: it must parse
 export async function touch({ act, x = 0, y = 0, text = '' }) {
   if (platform() === 'darwin') {
     try { return await run('osascript', ['-l', 'JavaScript', '-e', MAC, act, String(Math.round(x)), String(Math.round(y)), text]); } catch (err) {
-      if (/not allowed|assistive|1002|-25211/i.test(err.message)) throw new Error('The Mac has not allowed Jarvis to click and type yet. Open System Settings, Privacy and Security, Accessibility and switch Jarvis on.');
+      if (/not allowed|assistive|1002|-25211/i.test(err.message)) throw new Error('The Mac has not allowed Jarvis to click and type yet. In System Settings, Privacy and Security, the owner opens Accessibility (on macOS 27 it is called System and App Protection Override), presses plus, adds Jarvis and picks Override System Protections.');
       throw err;
     }
   }

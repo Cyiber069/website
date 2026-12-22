@@ -13,18 +13,19 @@ let state = { settings: {}, asks: new Map(), plan: null, pulse: null, schedule: 
 // ---- The sky -------------------------------------------------------------------------------------------------------
 const sky = space($('sky'), { steady: location.search.includes('still'), labels: $('labels'), onHover: () => {}, onCore: () => home(), onPick: (s) => (s.chat ? openChat(s) : openNote(s.title)) });
 let view = 'universe';
+const JOBS = { librarian: 'Sorting your old chats into my memory', memory: 'Learning what you like and how you work', morning: 'Getting your day ready', week: 'Going over the week for the company' };
 const NAMED = { me: 'about you' };
 /** One plain line under the buttons: what the owner is looking at. */
 function explain() {
   const k = known(state.graph.stars), thin = Object.entries(k.parts).sort((a, b) => a[1] - b[1]).slice(0, 2).map(([g]) => NAMED[g] ?? g);
-  $('what').textContent = { home: 'Your day, and what to look at first.', universe: 'Everything I know. Each galaxy is a subject, each star one memory. Click one to read it.', time: 'The same memories in the order they happened. Old on the left, new on the right.',
+  $('what').textContent = { home: 'Your day, and what to look at first.', universe: 'Talk to me here. Each galaxy is something I know. Click a star to read it.', chats: 'Your old Claude chats, sorted by what they are about.', time: 'What I know in the order it happened. Old on the left, new on the right.',
     brain: `${Math.round(k.all * 100)} percent built. It grows with everything I learn about you. Still thin: ${thin.join(' and ')}.` }[view];
   $('teach').hidden = view !== 'brain';
 }
 function go(name) {
   view = name; for (const b of document.querySelectorAll('.views button')) b.classList.toggle('on', b.dataset.view === name);
   for (const b of $('groups').querySelectorAll('button')) b.classList.remove('on');
-  if (name === 'home') home(); else { shut(); sky.view(name); }
+  if (name === 'home') home(); else if (name === 'chats') chats(); else { shut(); sky.view(name); }
   explain();
 }
 document.querySelector('.views').addEventListener('click', (e) => e.target.dataset.view && go(e.target.dataset.view));
@@ -38,9 +39,22 @@ async function loadMap() {
 
 // ---- Notes, home ------------------------------------------------------------------------------------------------------
 function panel(...nodes) { $('inside').replaceChildren(...nodes); $('panel').hidden = false; $('panel').scrollTop = 0; $('cards').hidden = true; }
-function shut() { $('panel').hidden = true; $('cards').hidden = false; if (view === 'home') { view = 'universe'; explain(); for (const b of document.querySelectorAll('.views button')) b.classList.toggle('on', b.dataset.view === view); } }
+function shut() { $('panel').hidden = true; $('cards').hidden = false; if (['home', 'chats'].includes(view)) { view = 'universe'; explain(); for (const b of document.querySelectorAll('.views button')) b.classList.toggle('on', b.dataset.view === view); } }
 $('shut').onclick = () => { shut(); sky.group(''); };
 addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (document.body.classList.contains('stoppable')) $('talk').click(); else if (document.body.classList.contains('opening')) sky.skip(); else if (!$('panel').hidden) $('shut').click(); });
+/** All old chats, in sections. */
+function chats() {
+  const all = state.graph.stars.filter((s) => s.group === 'chats'), parts = new Map();
+  for (const s of all) parts.set(s.part ?? 'Other', [...(parts.get(s.part ?? 'Other') ?? []), s]);
+  const out = [el('h1', 'Chats'), Object.assign(el('p', all.length ? `${all.length} chats. Click one to read it, or just ask me about it.` : 'No chats are in yet. Press the button and take the file from the email.'), { className: 'meta' })];
+  if (!all.length) out.push(el('button', 'Bring in my Claude chats', { onclick: bringChats, className: 'main' }));
+  for (const [name, list] of [...parts].sort((a, b) => (a[0] === 'Other') - (b[0] === 'Other') || b[1].length - a[1].length)) {
+    const ul = el('ul'); ul.className = 'list';
+    for (const s of list.sort((a, b) => String(b.date).localeCompare(String(a.date)))) { const li = el('li'), b = el('button', undefined, { onclick: () => (s.chat ? openChat(s) : openNote(s.title)) }); b.append(el('span', s.title), el('time', s.date ? new Date(`${s.date.slice(0, 10)}T12:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '')); li.append(b); ul.append(li); }
+    out.push(el('h3', `${name}, ${list.length}`), ul);
+  }
+  panel(...out);
+}
 /** Text with [[links]] to other memories. Always as text, never as code: a chat can hold anything. */
 function rich(text) {
   const box = el('div'); box.className = 'text';
@@ -52,7 +66,10 @@ function shown(n) {
   meta.append(g, [n.date && `, ${n.date}`, n.source && `. From: ${n.source}`].filter(Boolean).join(''));
   const back = state.graph.links.flatMap(([a, b]) => { const s = state.graph.stars; return s[b]?.title === n.title ? [s[a].title] : []; });
   const more = back.length ? [el('h3', 'Also in'), ...back.slice(0, 12).map((t) => { const p = el('p'); p.append(el('a', t, { onclick: () => openNote(t) })); return p; })] : [];
-  panel(el('h1', n.title), meta, rich(n.body), ...more); sky.focus(n.title);
+  const act = el('div'); act.className = 'row'; act.style.marginTop = '22px';
+  const once = (label, sure, path, data, said) => { const b = el('button', label); b.onclick = async () => { if (b.textContent !== sure) { b.textContent = sure; setTimeout(() => { b.textContent = label; }, 4000); return; } try { await post(path, data); toast(said); shut(); loadMap(); } catch (e) { toast(e.message); } }; return b; };
+  if (n.file !== false) act.append(once('Forget this', 'Yes, forget it', '/forget', { title: n.title }, 'Forgotten.'), once('Never keep this again', 'Yes, never again', '/never', { name: n.title }, `${n.title} is out and stays out.`));
+  panel(el('h1', n.title), meta, rich(n.body), ...more, act); sky.focus(n.title);
 }
 async function openNote(title) { const n = await get(`/note?title=${encodeURIComponent(title)}`); if (n) shown(n); else toast(`There is no memory called ${title} yet.`); }
 async function signClaude(again) {
@@ -60,25 +77,26 @@ async function signClaude(again) {
   try { await post('/claude', { again: again === true }); toast('You are in. Now your chats and your voice.'); } catch (e) { toast(e.message); }
   state.signing = null; setup();
 }
+async function linkWa() { try { await post('/wa'); toast('On your phone open WhatsApp Business, Settings, Linked devices, Link a device. Then point it at the code.'); } catch (e) { toast(e.message); } }
 async function bringChats() { await post('/chats', { open: true }); state.fetching = true; toast('Press Export data on that page, then the link in the email from Claude. I take the file in by myself.'); setup(); }
 /** The Mac's own switch for the screen or the mouse. The screen one only works after Jarvis was opened again. */
 async function allow(what) {
   if (what === 'screen') state.again = true;
-  await post('/allow', { what }); toast('Switch Jarvis on in the page that opened, then come back here.');
+  await post('/allow', { what }); toast('Switch Jarvis on in the page that opened. Is he not in the list? Press plus, add Jarvis and pick Override System Protections.');
   clearInterval(allow.t); let n = 0; allow.t = setInterval(async () => { state.may = await get('/may'); setup(); if (view === 'home') home(); if (state.may?.[what] || ++n > 90) clearInterval(allow.t); if (state.may?.[what]) toast('Thanks. That works now.'); }, 2000);
   setup(); if (view === 'home') home();
 }
 const againButton = () => (state.again && !state.may?.screen ? [el('button', 'I switched it on. Open Jarvis again', { className: 'again', onclick: () => post('/again') })] : []);
 async function connectGpt() { toast('Sign in to ChatGPT in your browser. I will wait here.'); try { await post('/chatgpt'); toast('ChatGPT is connected.'); } catch (e) { toast(e.message); } setup(); }
 function picture(file) { const src = `/made?file=${encodeURIComponent(file)}&k=${encodeURIComponent(key)}`; panel(el('h1', 'Made by ChatGPT'), el('img', undefined, { src, alt: 'The picture ChatGPT made' }), Object.assign(el('p', `Saved in Jarvis, work, ${file}`), { className: 'meta' })); }
-async function openChat(s) { const n = await get(`/chat?id=${encodeURIComponent(s.chat)}`); if (n) shown({ ...n, title: s.title, date: s.date }); }
+async function openChat(s) { const n = await get(`/chat?id=${encodeURIComponent(s.chat)}`); if (n) shown({ ...n, title: s.title, date: s.date, file: false }); }
 function tick(text, small, on, save) { const l = el('label'), i = el('input', undefined, { type: 'checkbox', checked: on, onchange: () => save(i.checked) }), t = el('span', text); l.className = 'switch'; t.append(el('small', small)); l.append(i, t); return l; }
 function home() {
   view = 'home'; for (const b of document.querySelectorAll('.views button')) b.classList.toggle('on', b.dataset.view === 'home');
   const h = new Date().getHours(), p = state.plan, fresh = p?.day === new Date().toLocaleDateString('en-CA');
   const pu = state.pulse, now = pu?.day === new Date().toLocaleDateString('en-CA'), working = state.agents.filter((a) => a.status === 'working').map((a) => a.name);
   const out = [el('h1', h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'), Object.assign(el('p', p ? `${fresh ? '' : `From ${p.day}. `}${p.headline}` : working.includes('morning') ? 'I am going through everything now. Your day is here in a few minutes.' : 'I have not gone through your day yet.'), { className: 'meta' })];
-  if (now) { out.push(el('h3', `Your shop, at ${pu.at}`), el('p', pu.line)); if (pu.facts?.length) { const f = el('div'); f.className = 'chips'; f.append(...pu.facts.map((x) => el('span', x, { className: 'yes' }))); out.push(f); } }
+  if (now) { out.push(el('h3', `Your shop, at ${pu.at}`), el('p', pu.line)); const big = [], small = []; for (const x of pu.facts ?? []) { const q = /^([£$€]?\d[\d.,]*\s?[km%]?)\s+(.+)$/i.exec(x); if (q) { const d = el('div'); d.append(el('b', q[1]), el('span', q[2])); big.push(d); } else small.push(el('span', x, { className: 'yes' })); } if (big.length) { const f = el('div'); f.className = 'nums'; f.append(...big); out.push(f); } if (small.length) { const f = el('div'); f.className = 'chips'; f.append(...small); out.push(f); } }
   if (p?.items?.length) { const ul = el('ul'); ul.className = 'plan'; for (const x of p.items) { const li = el('li', x.what); if (x.why) li.append(el('small', x.why)); if (x.reply) { li.append(el('q', x.reply)); li.append(el('button', 'Go with this', { onclick: () => { post('/say', { text: `About "${x.what}": go with the reply you planned: ${x.reply}` }); shut(); } })); } ul.append(li); } out.push(el('h3', 'Look at these first'), ul); }
   const day = el('ul'), t0 = new Date().toLocaleDateString('en-CA'), coming = state.schedule.filter((x) => x.day >= t0).slice(0, 14); day.className = 'day';
   for (const x of coming) { const li = el('li', undefined, { className: x.done ? 'over' : '' }), i = el('input', undefined, { type: 'checkbox', checked: x.done, onchange: () => post('/schedule', { id: x.id, done: i.checked }) }); i.setAttribute('aria-label', `Done: ${x.what}`); li.append(i, el('time', x.day === t0 ? x.at || 'today' : new Date(`${x.day}T12:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' })), el('span', x.day === t0 ? x.what : `${x.at ? `${x.at} ` : ''}${x.what}`)); day.append(li); }
@@ -89,7 +107,7 @@ function home() {
   if (p?.songs?.length) { out.push(el('h3', 'Songs you might like'), ...p.songs.map((s) => el('p', s))); }
   if (state.services.length) { const c = el('div'); c.className = 'chips'; c.append(...state.services.map((s) => el('span', s.ok ? s.name : s.pending ? `${s.name}, connecting` : `${s.name}, sign in on claude.ai`, { className: s.ok ? 'yes' : '' }))); out.push(el('h3', 'Connected through Claude'), c); }
   if (state.claudeOn && !state.services.some((s) => /shopify/i.test(s.name))) { const r = el('div'); r.className = 'row'; r.append(el('button', 'Connect Shopify in Claude', { onclick: () => window.open('https://claude.ai/settings/connectors') })); out.push(el('h3', 'I do not see Shopify in your Claude yet'), Object.assign(el('p', 'Connect it there once and I can read your shop without a password.'), { className: 'meta' }), r); }
-  const row = el('div'); row.className = 'row'; row.append(el('button', 'Bring in my Claude chats', { onclick: bringChats }), el('button', 'Add a file', { onclick: () => $('file').click() }), el('button', 'Pair my voice again', { onclick: pair }), el('button', 'Change his voice', { onclick: () => post('/settings', { nextVoice: true }) }), el('button', state.shop ? 'ACX Agent is linked' : 'Link ACX Agent', { onclick: signIn }), el('button', 'Sign in to Claude again', { onclick: () => { shut(); state.claudeOn = false; signClaude(); } }), el('button', state.chatgpt ? 'ChatGPT is connected' : 'Connect ChatGPT', { onclick: connectGpt }));
+  const row = el('div'); row.className = 'row'; row.append(el('button', 'Bring in my Claude chats', { onclick: bringChats }), el('button', 'Add a file', { onclick: () => $('file').click() }), el('button', 'Pair my voice again', { onclick: pair }), ...(state.wa ? [el('button', state.wa === 'on' ? 'Open WhatsApp Business' : 'Link WhatsApp Business', { onclick: () => (state.wa === 'on' ? post('/wa', { show: true }) : linkWa()) })] : []), el('button', 'Change his voice', { onclick: () => post('/settings', { nextVoice: true }) }), el('button', state.shop ? 'ACX Agent is linked' : 'Link ACX Agent', { onclick: signIn }), el('button', 'Sign in to Claude again', { onclick: () => { shut(); state.claudeOn = false; signClaude(); } }), el('button', state.chatgpt ? 'ChatGPT is connected' : 'Connect ChatGPT', { onclick: connectGpt }));
   if (state.may?.mac && !(state.may.screen && state.may.touch)) { const r = el('div'); r.className = 'row'; if (!state.may.screen) r.append(el('button', 'Let me see your screen', { onclick: () => allow('screen') })); if (!state.may.touch) r.append(el('button', 'Let me click and type', { onclick: () => allow('touch') })); r.append(...againButton()); out.push(el('h3', 'The Mac still blocks me here'), r); }
   out.push(el('h3', 'Settings'), tick('Talk out loud', 'Off: Jarvis only writes.', state.settings.speak !== false, (v) => post('/settings', { speak: v })), tick('Learn my day', 'Counts the minutes in each app, by name only. Stays on this laptop.', state.settings.learnDay !== false, (v) => post('/settings', { learnDay: v })), tick('Hand control', 'Move the stars with your hands in front of the camera. The picture stays in this window.', Boolean(closeHands), handControl), row);
   out.push(Object.assign(el('p', 'Galaxies: ESA/Hubble and NASA. Sky: NASA Deep Star Maps.'), { className: 'meta credit' }));
@@ -140,6 +158,8 @@ let pairing = false, form = false;
 function setup() {
   if (pairing || form) return;
   const box = $('setup'), claude = state.claudeOn === true;
+  const wa = claude && state.settings.ready === true && ['off', 'scan'].includes(state.wa) && !state.settings.waLater;
+  if (wa) { box.hidden = false; document.body.classList.remove('first'); const r = el('div'); r.className = 'row'; r.append(el('button', 'Show the code', { className: 'main', onclick: linkWa }), el('button', 'Later', { onclick: async () => { state.settings.waLater = true; await post('/settings', { waLater: true }); setup(); } })); return box.replaceChildren(el('h2', 'Link WhatsApp Business'), el('p', 'One time. Then I read and answer your customers and your supplier there, never in your own WhatsApp.'), r); }
   box.hidden = state.claudeOn === undefined || (claude && state.settings.ready === true); document.body.classList.toggle('first', !box.hidden && !claude && !state.settings.ready);
   if (box.hidden) return;
   if (!claude) {
@@ -177,17 +197,22 @@ function signIn() {
 }
 
 // ---- Microphone -------------------------------------------------------------------------------------------------------------
-let micOn = false, stream = null, audio = null;
+let micOn = false, stream = null, audio = null, lifeAt = 0, anyMic = false;
+// After the laptop slept, with the lid closed or with another device the microphone can go dead without a word: no sound at all, or only zeros.
+setInterval(() => { if (!micOn || Date.now() - lifeAt < 4000) return; console.error('microphone', 'went dead, starting it again'); anyMic = !anyMic; micOn = false; listen(false).then(() => listen(true)); }, 2000);
+navigator.mediaDevices.addEventListener('devicechange', () => { if (micOn && anyMic) { anyMic = false; listen(false).then(() => listen(true)); } });
 async function listen(on) {
   if (!on) { stream?.getTracks().forEach((t) => t.stop()); await audio?.close().catch(() => {}); stream = audio = null; micOn = false; mic(); return false; }
   try {
     // Jarvis's own voice comes out of the speakers: taken out of the microphone here, so the owner can talk over him.
-    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+    // The laptop's own microphone also with headphones on: one in a Bluetooth headset makes all sound on the Mac worse, and the owner's voice was paired here.
+    const own = !anyMic && (await navigator.mediaDevices.enumerateDevices()).find((d) => d.kind === 'audioinput' && !['default', 'communications'].includes(d.deviceId) && /built.?in|macbook/i.test(d.label))?.deviceId;
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { ...(own && { deviceId: { ideal: own } }), echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
     audio = new AudioContext({ sampleRate: 16000 });
     await audio.audioWorklet.addModule('/mic.js');
     const src = audio.createMediaStreamSource(stream), node = new AudioWorkletNode(audio, 'm'), quiet = audio.createGain(); quiet.gain.value = 0;
     let chain = Promise.resolve(), late = 0;
-    node.port.onmessage = ({ data }) => { meter(data); if (late > 20) return; late += 1; chain = chain.then(() => post('/mic', data)).catch(() => {}).finally(() => { late -= 1; }); }; // in order, and never a long line behind
+    lifeAt = Date.now(); node.port.onmessage = ({ data }) => { lifeAt = Date.now(); meter(data); if (late > 20) return; late += 1; chain = chain.then(() => post('/mic', data)).catch(() => {}).finally(() => { late -= 1; }); }; // in order, and never a long line behind
     src.connect(node).connect(quiet).connect(audio.destination);
     // Headphones pulled out or a new microphone: start again with what is there.
     stream.getTracks()[0].onended = () => { listen(false).then(() => setTimeout(() => listen(true), 1500)); };
@@ -198,63 +223,93 @@ async function listen(on) {
 function mic() { document.body.classList.toggle('deaf', !micOn); $('mic').setAttribute('aria-label', micOn ? 'Listening. Click to switch it off.' : 'Not listening. Click to switch it on.'); talkButton(); }
 $('mic').onclick = () => listen(!micOn);
 let loud = 0;
-function meter(buf) { const a = new Int16Array(buf); let s = 0; for (let i = 0; i < a.length; i += 4) s += a[i] * a[i]; loud = Math.min(1, Math.sqrt(s / (a.length / 4)) / 5200); const bars = $('mic').children; for (let i = 0; i < 5; i++) bars[i].style.height = `${5 + loud * 17 * [0.5, 0.8, 1, 0.75, 0.45][i]}px`; if (!playing) sky.level(document.body.classList.contains('awake') ? loud * 0.55 : 0); }
+function meter(buf) { const a = new Int16Array(buf); let s = 0; for (let i = 0; i < a.length; i += 4) s += a[i] * a[i]; loud = Math.min(1, Math.sqrt(s / (a.length / 4)) / 5200); const bars = $('mic').children; for (let i = 0; i < 5; i++) bars[i].style.height = `${5 + loud * 17 * [0.5, 0.8, 1, 0.75, 0.45][i]}px`; if (!playing) { const v = document.body.classList.contains('awake') ? loud * 0.55 : 0; sky.level(v); if (Math.abs(v - shownV) > 0.05) say(v); } }
 
 // ---- Talking ------------------------------------------------------------------------------------------------------------------
-let soundOn = 0, line_ = [], playing = null, out = null, scope = null;
-function speaker() { if (!out) { out = new AudioContext(); scope = out.createAnalyser(); scope.fftSize = 512; scope.connect(out.destination); } if (out.state === 'suspended') out.resume(); return out; }
+let soundOn = 0, line_ = [], playing = null, out = null, scope = null, vol = null, still = false;
+function speaker() { if (!out) { out = new AudioContext(); scope = out.createAnalyser(); scope.fftSize = 512; scope.connect(out.destination); vol = out.createGain(); vol.connect(scope); } if (out.state === 'suspended' && !still) out.resume(); return out; }
+/** Somebody talks while he does: at once softer, a quarter of a second later still, and he goes on from the same spot when it was nothing. */
+function hold(on) {
+  if (!out || on === still) return;
+  still = on; clearTimeout(hold.t);
+  vol.gain.cancelScheduledValues(0); vol.gain.setTargetAtTime(on ? 0.1 : 1, out.currentTime, on ? 0.015 : 0.06);
+  if (on) hold.t = setTimeout(() => out.suspend(), 250); else { out.resume(); next(); }
+}
+/** Plays speech while it is still being made: each piece is put right behind the one before. */
+async function play(res, mine, on) {
+  if (!res.ok) throw new Error(`sound ${res.status}`);
+  const ctx = speaker(), rate = Number(res.headers.get('x-rate')), read = res.body.getReader(), AHEAD = 0.08; let rest = new Uint8Array(0), at = 0, last;
+  mine.srcs = []; mine.src = { stop() { read.cancel().catch(() => {}); for (const s of mine.srcs) s.stop(); } };
+  for (;;) {
+    const { done, value } = await read.read(); if (done || !on()) break;
+    const b = new Uint8Array(rest.length + value.length); b.set(rest); b.set(value, rest.length);
+    const n = b.length >> 1; rest = b.slice(n * 2); if (!n) continue;
+    const buf = ctx.createBuffer(1, n, rate), x = buf.getChannelData(0), v = new DataView(b.buffer); for (let i = 0; i < n; i++) x[i] = v.getInt16(i * 2, true) / 32768;
+    const s = ctx.createBufferSource(); s.buffer = buf; s.connect(vol); at = Math.max(at, ctx.currentTime + AHEAD); s.start(at); at += buf.duration; mine.srcs.push(s); last = s;
+  }
+  if (last && on()) await new Promise((ok) => { last.onended = ok; if (ctx.currentTime >= at) ok(); });
+}
 /** The sentences in the order they were written, each as soon as its sound is ready. */
 async function next() {
   if (playing || !line_.length || line_[0].ready === undefined) return;
-  if (soundOn && Date.now() - soundOn < 8000) return void setTimeout(next, 250); // never over the owner
+  if (still || (soundOn && Date.now() - soundOn < 30_000)) return void setTimeout(next, 250); // never over the owner
   const x = line_.shift(); if (!x.ready) return next();
   playing = { id: x.id }; const mine = playing; talkButton(); post('/talking', { on: true }); talkingTo(x);
   try {
-    const ctx = speaker(), buf = await ctx.decodeAudioData(await (await fetch(`/sound?id=${x.id}`, { headers: { 'x-jarvis': key } })).arrayBuffer());
-    if (playing !== mine) return;
-    const s = mine.src = ctx.createBufferSource(); s.buffer = buf; s.connect(scope);
-    await new Promise((done) => { s.onended = done; s.start(); });
+    await play(await fetch(`/sound?id=${x.id}`, { headers: { 'x-jarvis': key } }), mine, () => playing === mine);
   } catch (e) { console.error(e); }
   if (playing !== mine) return;
   playing = null; if (line_.length) next(); else quietNow();
 }
-function quietNow() { sky.level(0); talkButton(); clearTimeout(quietNow.t); quietNow.t = setTimeout(() => { if (!playing) post('/talking', { on: false }); }, 250); }
-function hush() { line_ = []; const p = playing; playing = null; try { p?.src?.stop(); } catch { /* not started */ } quietNow(); }
+/** The glow in this window and the one around the whole screen (glow.html) follow his voice. */
+const air = new BroadcastChannel('jarvis');
+let shownV = 0;
+function say(v = shownV) { shownV = v; const c = document.body.classList; c.toggle('talking', Boolean(playing)); $('glow').style.setProperty('--v', v.toFixed(2)); air.postMessage({ v, talking: Boolean(playing), awake: c.contains('awake'), busy: c.contains('busy') }); }
+function quietNow() { sky.level(0); say(0); talkButton(); clearTimeout(quietNow.t); quietNow.t = setTimeout(() => { if (!playing) post('/talking', { on: false }); }, 250); }
+function hush() { line_ = []; const p = playing; playing = null; hold(false); try { p?.src?.stop(); } catch { /* not started */ } quietNow(); }
 const wave = new Uint8Array(512);
-(function pulse() { requestAnimationFrame(pulse); if (!playing || !scope) return; scope.getByteTimeDomainData(wave); let s = 0; for (const v of wave) s += (v - 128) ** 2; sky.level(Math.min(1, Math.sqrt(s / wave.length) / 26)); })();
+(function pulse() { requestAnimationFrame(pulse); if (!playing || !scope) return; scope.getByteTimeDomainData(wave); let s = 0; for (const v of wave) s += (v - 128) ** 2; const v = Math.min(1, Math.sqrt(s / wave.length) / 26); sky.level(v); if (Math.abs(v - shownV) > 0.03) say(v); })();
 /** Small sounds made here: a soft tone when he starts to listen, a deep one when the sky opens. */
 function tone(kind) { try { const c = speaker(), t = c.currentTime, g = c.createGain(); g.connect(c.destination); const o = c.createOscillator(); o.connect(g); if (kind === 'boom') { o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(28, t + 1.5); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.55, t + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + 2.1); o.start(t); o.stop(t + 2.2); } else { o.frequency.setValueAtTime(kind === 'done' ? 880 : 620, t); o.frequency.exponentialRampToValueAtTime(kind === 'done' ? 1180 : 930, t + 0.09); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.07, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2); o.start(t); o.stop(t + 0.22); } } catch { /* no sound */ } }
 
-// ---- Captions --------------------------------------------------------------------------------------------------------------------
-let clearing;
-function caption(text, who) { clearTimeout(clearing); const c = $('caption'); c.className = who; c.textContent = text; if (who !== 'you') clearing = setTimeout(() => { if (!playing) c.textContent = ''; }, 12_000); }
-let lines = new Map();
-function talkingTo(x) { const c = $('caption'); if (c.className !== 'talk' || !lines.has(x.id)) { c.className = 'talk'; c.replaceChildren(); lines = new Map(); } for (const y of [x, ...line_]) if (!lines.has(y.id)) { const s = el('span', `${y.text} `); lines.set(y.id, s); c.append(s); } for (const [id, s] of lines) s.classList.toggle('now', id === x.id); lines.get(x.id).scrollIntoView({ block: 'nearest' }); clearTimeout(clearing); clearing = setTimeout(() => { if (!playing) c.replaceChildren(); }, 14_000 + x.text.length * 70); }
+// ---- The conversation on the screen ------------------------------------------------------------------------------------------
+const spans = new Map(); // id of a sentence -> its words on the screen
+let mine = null, his = null, doingRow = null;
+function row(cls, text) { const l = $('log'), e = el('div', text, { className: cls }), low = l.scrollHeight - l.scrollTop - l.clientHeight < 90; l.append(e); while (l.childElementCount > 80) l.firstElementChild.remove(); if (low) l.scrollTop = l.scrollHeight; return e; }
+const down = () => { const l = $('log'); l.scrollTop = l.scrollHeight; };
+function yours(text, done) { if (!mine) { his = null; mine = row('you hear', text); } mine.textContent = text; if (done) { mine.className = 'you'; mine = null; } down(); }
+/** What he says, sentence by sentence. The one he is at stands out. */
+function hisLine(x) { doingNow(''); if (!his || his.dataset.whole) { if (his) { his.className = 'jarvis live'; his.textContent = ''; delete his.dataset.whole; } else his = row('jarvis live', ''); spans.clear(); } const e = el('span', `${x.text} `); spans.set(x.id, e); his.append(e); down(); }
+function hisText(text) { doingNow(''); if (his) return; his = row('jarvis', text); his.dataset.whole = '1'; down(); } // his sentences may still follow, they take its place
+function talkingTo(x) { for (const [id, e] of spans) e.classList.toggle('now', id === x.id); }
+function doingNow(text) { if (!text) { doingRow?.remove(); doingRow = null; return; } if (!doingRow) doingRow = row('doing', text); else { doingRow.textContent = text; $('log').append(doingRow); } down(); }
+function proof(file) { const src = `/made?file=${encodeURIComponent(file)}&k=${encodeURIComponent(key)}`, i = el('img', undefined, { src, alt: 'What he saw', onload: down, onclick: () => panel(el('h1', 'What I saw'), el('img', undefined, { src, alt: '' })) }); row('', '').append(i); }
 
 // ---- What comes in ------------------------------------------------------------------------------------------------------------------
 const cards = {
   ask() { const a = [...state.asks.values()][0]; $('ask').hidden = !a; if (!a) return; $('ask-what').textContent = `${a.who === 'Jarvis' ? '' : `${a.who}: `}${a.what[0].toUpperCase()}${a.what.slice(1)}?`; $('ask-text').textContent = a.text; if (!$('panel').hidden) shut(); },
-  agents() { $('agents').hidden = !state.agents.length; $('agents').querySelector('ul').replaceChildren(...[...state.agents].reverse().slice(0, 6).map((a) => { const li = el('li'), b = el('b', a.name), d = el('i'); d.className = `dot ${a.status}`; li.append(d, b, el('small', a.status === 'working' ? a.task : a.result || a.status)); return li; })); },
+  agents() { $('agents').hidden = !state.agents.some((a) => a.name !== 'shops'); $('agents').querySelector('ul').replaceChildren(...[...state.agents].reverse().filter((a) => a.name !== 'shops').slice(0, 4).map((a) => { const li = el('li'), b = el('b', a.name), d = el('i'); d.className = `dot ${a.status}`; li.append(d, b, el('small', a.status === 'working' ? JOBS[a.name] ?? a.task.slice(0, 110) : a.result || a.status)); return li; })); },
   people() { $('people').hidden = !state.customers.length; $('people').querySelector('ul').replaceChildren(...state.customers.slice(0, 5).map((c) => { const li = el('li'); li.append(el('b', c.customer), el('small', c.text)); return li; })); },
 };
 const on = {
   hello(m) {
-    Object.assign(state, { settings: m.settings, plan: m.plan, pulse: m.pulse, schedule: m.schedule ?? [], may: m.may, services: m.services, agents: m.agents, paired: m.paired, shop: m.shop, chatgpt: m.chatgpt, claudeOn: m.claudeOn, voice: m.voice, asks: new Map(m.asks.map((a) => [a.id, a])) });
-    $('level').textContent = NAMES[m.settings.level] ?? 'Auto'; document.body.classList.toggle('awake', m.awake); on.busy(m); cards.ask(); cards.agents(); loadMap().then(setup);
+    Object.assign(state, { wa: m.wa, settings: m.settings, plan: m.plan, pulse: m.pulse, schedule: m.schedule ?? [], may: m.may, services: m.services, agents: m.agents, paired: m.paired, shop: m.shop, chatgpt: m.chatgpt, claudeOn: m.claudeOn, voice: m.voice, asks: new Map(m.asks.map((a) => [a.id, a])) });
+    $('level').textContent = NAMES[m.settings.level] ?? 'Auto'; document.body.classList.toggle('awake', m.awake); on.busy(m); cards.ask(); cards.agents(); loadMap().then(setup); if (!$('log').childElementCount) for (const e of (m.log ?? []).slice(-14)) { if (e.type === 'you') row('you', e.text); if (e.type === 'jarvis') row('jarvis', e.text.replace(/^~\s*/, '')); } down();
     if (!m.claude) toast('Claude Code is not on this laptop yet. Run the install line again.');
   },
-  you(m) { caption(m.text, 'you'); $('from').hidden = true; },
-  hearing(m) { caption(m.text, 'you'); }, sound(m) { soundOn = m.on && document.body.classList.contains('awake') ? Date.now() : 0; },
-  jarvis(m) { if (m.text.startsWith('~')) { caption(m.text.slice(1).trim(), 'show'); tone('done'); } else if (state.settings.speak === false || !state.voice) caption(m.text, 'show'); },
-  line(m) { line_.push(m); }, voice(m) { const x = line_.find((y) => y.id === m.id); if (x) x.ready = !m.none; else if (!m.none) line_.push({ id: m.id, text: 'In your voice.', ready: true }); next(); }, hush,
-  update(m) { toast(`${m.who[0].toUpperCase()}${m.who.slice(1)}: ${m.text}`); }, problem(m) { caption(m.text, 'show'); },
-  busy(m) { sky.busy(m.busy); document.body.classList.toggle('busy', m.busy); talkButton(); }, doing(m) { if (!playing) caption(m.what, 'show'); },
-  awake(m) { if (m.on && !document.body.classList.contains('awake')) tone('hi'); document.body.classList.toggle('awake', m.on); talkButton(); }, chime() { tone('hi'); caption('Yes?', 'show'); },
+  you(m) { yours(m.text, true); his = null; $('from').hidden = true; },
+  hearing(m) { yours(m.text); }, sound(m) { soundOn = m.on && document.body.classList.contains('awake') ? Date.now() : 0; },
+  jarvis(m) { if (m.text.startsWith('~')) { doingNow(''); row('jarvis', m.text.slice(1).trim()); tone('done'); } else hisText(m.text); },
+  line(m) { line_.push(m); hisLine(m); }, voice(m) { const x = line_.find((y) => y.id === m.id); if (x) x.ready = !m.none; else if (!m.none) line_.push({ id: m.id, text: 'In your voice.', ready: true }); next(); }, hush, still(m) { hold(m.on); },
+  update(m) { toast(`${m.who[0].toUpperCase()}${m.who.slice(1)}: ${m.text}`); }, problem(m) { doingNow(''); his = null; row('problem', m.text); }, proof(m) { proof(m.file); },
+  busy(m) { sky.busy(m.busy); document.body.classList.toggle('busy', m.busy); if (!m.busy) doingNow(''); else his = null; talkButton(); say(); }, doing(m) { his = null; doingNow(m.what); },
+  awake(m) { if (m.on && !document.body.classList.contains('awake')) tone('hi'); document.body.classList.toggle('awake', m.on); talkButton(); say(); }, chime() { tone('hi'); },
   ask(m) { state.asks.set(m.id, m); cards.ask(); }, asked(m) { state.asks.delete(m.id); cards.ask(); },
   agents(m) { state.agents = m.agents; cards.agents(); }, customers(m) { state.customers = m.customers; cards.people(); }, services(m) { state.services = m.services; },
   claude(m) { state.claudeOn = m.on; setup(); }, signing(m) { state.signing = { url: m.url }; setup(); }, imported() { state.imported = true; loadMap().then(setup); }, hands(m) { handControl(m.on); },
   async decode(m) { let pcm = new ArrayBuffer(0); try { pcm = await toPcm(await (await fetch(`/tohear?id=${m.id}`, { headers: { 'x-jarvis': key } })).arrayBuffer()); } catch (e) { console.error('sound', e); } post(`/decoded?id=${m.id}`, pcm); }, chatgpt(m) { state.chatgpt = m.on; setup(); }, picture(m) { picture(m.file); },
-  settings(m) { state.settings = m.settings; $('level').textContent = NAMES[m.settings.level] ?? 'Auto'; }, pulse(m) { state.pulse = m.pulse; if (view === 'home') home(); }, schedule(m) { state.schedule = m.schedule; if (view === 'home') home(); }, notmine() { caption('', 'show'); }, plan(m) { state.plan = m.plan; if (view === 'home') home(); toast('Your plan for today is ready.'); },
+  wa(m) { const was = state.wa; state.wa = m.state; if (m.state === 'on' && was === 'scan') toast('WhatsApp Business is linked.'); setup(); },
+  settings(m) { state.settings = m.settings; $('level').textContent = NAMES[m.settings.level] ?? 'Auto'; }, pulse(m) { state.pulse = m.pulse; if (view === 'home') home(); }, schedule(m) { state.schedule = m.schedule; if (view === 'home') home(); }, notmine() { mine?.remove(); doingNow(''); }, plan(m) { state.plan = m.plan; if (view === 'home') home(); toast('Your plan for today is ready.'); },
   source(m) { sky.light(m.titles); $('from').replaceChildren('From ', ...m.titles.flatMap((t, i) => [i ? ', ' : '', el('a', t, { onclick: () => openNote(t) })])); $('from').hidden = false; },
   remembered(m) { toast(`Saved in ${m.title}`); setTimeout(() => sky.light([m.title]), 900); }, map() { loadMap(); }, view(m) { go(m.view); },
   ears(m) { state.paired = m.paired; if (m.paired && pairing) { pairing = false; toast('Your voice is paired.'); } setup(); },

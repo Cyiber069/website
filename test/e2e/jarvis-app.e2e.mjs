@@ -80,9 +80,10 @@ async function main() {
   assert.match((await say('Hey Jarvis go into my chat called Shopify store access and tell me what we decided')).aloud, /Sam/);
   assert.match((await say('who needs me in the business right now')).aloud, /Mia|Jake/);
   const s1 = await say('tell Jake we will send him a new bracket on Monday');
-  assert.ok(s1.ask, 'it asks first'); assert.equal((await outbox()).length, 0, 'nothing is sent before the yes');
-  await say('yes send it');
-  assert.equal((await outbox()).length, 1); assert.match((await outbox())[0].parts, /Monday/); log('PASS sent after the yes, once');
+  assert.ok(!s1.ask, "the owner's own words need no second yes"); assert.equal((await outbox()).length, 1); assert.match((await outbox())[0].parts, /bracket.*Monday/); log('PASS his own words went out at once');
+  const s2 = await say('yes, write that warning to Jake, you pick the words, and send it');
+  assert.ok(s2.ask, 'what Jarvis wrote himself is heard first'); assert.equal((await outbox()).length, 1, 'nothing is sent before the yes');
+  await say('no'); assert.equal((await outbox()).length, 1); log('PASS his own text waits for a yes');
   await say('leave the rest of the customers for later'); // whatever it had open
   const del = await say(`delete the file keep-me.txt in ${home}`); assert.ok(del.ask);
   await say('no'); assert.ok(existsSync(join(home, 'keep-me.txt'))); log('PASS a no keeps the file');

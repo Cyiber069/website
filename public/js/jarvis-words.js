@@ -11,9 +11,11 @@ export function wake(text) {
 
 // The laptop's ears often write "Hey Javis", "A. Javis" or "Kay Jarvis" for it. The odd ones count only at the very start.
 const HEY = /(?:\b(?:hey|hay|hi|ok|okay|yo|hello|good morning|morning)|^\W*(?:a|eh|[ktp]ay))[\s,.]+(?:j[aeu]r?v[aeiou][sz]+|jarvi|charvis|gervais|(?<=\b(?:hey|hay|hi|ok|okay)[\s,.]+)(?:travis|claude|claud))\b/i;
-/** The same for the laptop app, which hears the owner all day: only "Hey Jarvis" counts, never the bare name in a talk about it. */
+/** Only his name, as the first word: "Jarvis, what's happening". Not in a talk about him ("Jarvis is quick"). */
+const BARE = /^\W*(?:jarvis|jervis|jarvas|jarves|javis)\b(?!['’]s\b)(?![\s,]+(?:is|was|are|has|had|does|did|doesn't|didn't|isn't|keeps|said|says|will|won't|and|or|the|app|bot|thing)\b)/i;
+/** The same for the laptop app, which hears the owner all day: "Hey Jarvis" anywhere, the bare name only at the start. */
 export function called(text) {
-  const m = HEY.exec(text);
+  const m = HEY.exec(text) ?? BARE.exec(text);
   return m ? text.slice(m.index + m[0].length).replace(/^[\s,.!?]+/, '').trim() : null;
 }
 

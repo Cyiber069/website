@@ -28,7 +28,7 @@ async function main() {
   await until('ears', () => events.some((e) => e.type === 'hello')); await post('/wake'); await wait(300);
 
   const a = file('one.txt'), asked = await wantsGone(a); ear({ type: 'sound', on: true }); // they talk while he still works
-  const q = await asked(); await wait(100); ear({ type: 'heard', text: 'Okay, great.' }); await wait(2600);
+  const q = await asked(); await wait(100); ear({ type: 'sound', on: false }); ear({ type: 'heard', text: 'Okay, great.' }); await wait(2600);
   assert.ok(existsSync(a) && !events.some((e) => e.type === 'asked' && e.id === q.id), 'words from before the question approved it'); console.log('PASS words from before the question are no yes');
   await talk('Yes.'); await until('deleted', () => !existsSync(a)); await until('done', () => events.findLast((e) => e.type === 'busy')?.busy === false); console.log('PASS a yes after it is');
 

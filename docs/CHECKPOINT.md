@@ -13,13 +13,16 @@ Updated 2026-12-22. Keep this short: what is live, decisions, next action. Priva
 - Recovery message is only ever approved by the owner.
 - One "Hey Jarvis" opens a whole conversation, he never cuts the owner off, and a button ends it. No shop password: he uses the connectors in the owner's Claude. Two people share the Claude account: the MacBook is not the South African laptop.
 - Jarvis never speaks out of the blue. News goes to the phone, only bad news is spoken first.
-- Jarvis sends, deletes, pays and publishes only after a yes.
+- Jarvis sends at once when the owner gave the words and the name. What he wrote himself, and deleting, paying and publishing, wait for a yes.
+- No yellow, no pop ups: a blue glow while he talks. Short answers with proof. He runs the company with the owner and says when an idea is bad. Customers are on WhatsApp Business.
+- No family and no personal details in his memory.
 - Credits are short: cheapest model for small work.
 
 ## Waiting for the owner
-- Paste the install line again on the MacBook (update of 2026-12-22 evening), allow the screen and clicking once, bring in the chats. If something fails read `~/Jarvis/jarvis.log`.
+- Paste the install line again on the MacBook (version 4), scan the WhatsApp Business code once, drop the new memory pack on the window. If something fails read `~/Jarvis/jarvis.log`.
+- Shop: the four home page reviews are the same words as on another shop, six help pages open empty, the Christmas timer ends 25 December.
 - Switch on notifications on the phone (dashboard) for Jarvis alerts. Keep the dashboard Jarvis off when the app is on.
 - Extension 0.7.7 on every laptop. The four taps on the Recovery screen.
 
 ## Next action
-Fix what the first real install shows. Then: live profit from the profit sheet (Google Drive connector).
+Fix what the MacBook shows. First thing to time there: the hands against the picture tools, and talking over him through the laptop's own speakers.

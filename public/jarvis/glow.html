@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>glow</title>
+<style>
+html,body{margin:0;height:100%;background:transparent;overflow:hidden;pointer-events:none}
+/* Four soft edges of light around the whole screen. Only opacity and transform change, so it costs the laptop almost nothing. */
+#g{position:fixed;inset:0;opacity:0;transition:opacity .45s}
+#g.on{opacity:1}
+b{position:absolute;display:block;opacity:calc(.34 + var(--v,0)*.66);transition:opacity .09s linear;will-change:opacity}
+b:nth-child(1){inset:0 0 auto;height:22vh;background:linear-gradient(180deg,rgba(61,139,255,0.950) 0%,rgba(61,139,255,0.671) 12%,rgba(61,139,255,0.450) 25%,rgba(61,139,255,0.280) 38%,rgba(61,139,255,0.157) 50%,rgba(61,139,255,0.074) 62%,rgba(61,139,255,0.026) 75%,rgba(61,139,255,0.004) 88%,rgba(61,139,255,0.000) 100%);transform:scaleY(calc(.42 + var(--v,0)*.58));transform-origin:top}
+b:nth-child(2){inset:auto 0 0;height:28vh;background:linear-gradient(0deg,rgba(61,139,255,0.950) 0%,rgba(61,139,255,0.671) 12%,rgba(61,139,255,0.450) 25%,rgba(61,139,255,0.280) 38%,rgba(61,139,255,0.157) 50%,rgba(61,139,255,0.074) 62%,rgba(61,139,255,0.026) 75%,rgba(61,139,255,0.004) 88%,rgba(61,139,255,0.000) 100%);transform:scaleY(calc(.42 + var(--v,0)*.58));transform-origin:bottom}
+b:nth-child(3){inset:0 auto 0 0;width:13vw;background:linear-gradient(90deg,rgba(79,180,255,0.900) 0%,rgba(79,180,255,0.636) 12%,rgba(79,180,255,0.426) 25%,rgba(79,180,255,0.265) 38%,rgba(79,180,255,0.148) 50%,rgba(79,180,255,0.070) 62%,rgba(79,180,255,0.024) 75%,rgba(79,180,255,0.004) 88%,rgba(79,180,255,0.000) 100%);transform:scaleX(calc(.42 + var(--v,0)*.58));transform-origin:left}
+b:nth-child(4){inset:0 0 0 auto;width:13vw;background:linear-gradient(270deg,rgba(79,180,255,0.900) 0%,rgba(79,180,255,0.636) 12%,rgba(79,180,255,0.426) 25%,rgba(79,180,255,0.265) 38%,rgba(79,180,255,0.148) 50%,rgba(79,180,255,0.070) 62%,rgba(79,180,255,0.024) 75%,rgba(79,180,255,0.004) 88%,rgba(79,180,255,0.000) 100%);transform:scaleX(calc(.42 + var(--v,0)*.58));transform-origin:right}
+#g.busy{animation:w 1.5s ease-in-out infinite}@keyframes w{50%{opacity:.45}}
+@media (prefers-reduced-motion:reduce){#g.busy{animation:none}b{transform:none!important}}
+</style></head>
+<body><div id="g"><b></b><b></b><b></b><b></b></div><script type="module" src="/glow.js"></script></body></html>

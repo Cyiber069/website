@@ -14,11 +14,13 @@ for (const k of ['uncaughtException', 'unhandledRejection']) process.on(k, (err)
 // An app opened from the dock does not know where the owner's own commands are.
 process.env.PATH = [join(homedir(), '.local', 'bin'), process.env.PATH, ...(process.platform === 'win32' ? [] : ['/usr/local/bin', '/opt/homebrew/bin', '/usr/bin', '/bin'])].filter(Boolean).join(process.platform === 'win32' ? ';' : ':');
 
-let win, mini, tray, brain, leaving = false;
+if (process.platform === 'darwin') process.env.JARVIS_HANDS = join(__dirname, 'node_modules', 'agent-desktop', 'bin', `agent-desktop-darwin-${process.arch}`); // read by fingers.mjs
+
+let win, mini, glow, tray, brain, leaving = false;
 if (!app.requestSingleInstanceLock()) app.quit();
 app.on('second-instance', () => showWindow());
 app.on('activate', () => showWindow());
-app.on('before-quit', () => { leaving = true; brain?.quit(); });
+app.on('before-quit', () => { leaving = true; brain?.quit(); globalThis.jarvisShell?.wa?.quit(); });
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
 function showWindow() { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
@@ -40,6 +42,7 @@ globalThis.jarvisShell = {
     shell.openExternal(`x-apple.systempreferences:com.apple.preference.security?${what === 'touch' ? 'Privacy_Accessibility' : 'Privacy_ScreenCapture'}`);
   },
   again() { app.relaunch(); app.quit(); },
+  mouse: () => screen.getCursorScreenPoint(),
   notify(title, body) { if (!Notification.isSupported()) return; const n = new Notification({ title, body, silent: true }); n.on('click', showWindow); n.show(); },
   /** The screen the mouse is on, as a picture, and where that is in the numbers a click needs. */
   async capture() {
@@ -47,13 +50,17 @@ globalThis.jarvisShell = {
     if (!this.may().screen) { if (!this.asked) { this.asked = true; this.allow('screen'); } throw new Error('The Mac does not let Jarvis see the screen yet. The right settings page was opened: the owner switches Jarvis on there, and then Jarvis has to be opened again.'); }
     const d = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()), k = Math.min(1, 1440 / d.size.width);
     const size = { width: Math.round(d.size.width * k), height: Math.round(d.size.height * k) };
-    const all = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: size });
+    const lit = glow?.isVisible(); if (lit) { glow.hide(); await new Promise((r) => setTimeout(r, 60)); } // or the blue light is in the picture
+    const all = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: size }).finally(() => { if (lit && !glow.isDestroyed()) glow.showInactive(); });
     const pic = (all.find((s) => s.display_id === String(d.id)) ?? all[0])?.thumbnail;
     if (!pic || pic.isEmpty()) throw new Error('I could not see the screen. Allow Screen Recording for Jarvis in the system settings, then open Jarvis again.');
     const got = pic.getSize(), b = process.platform === 'win32' ? screen.dipToScreenRect(null, d.bounds) : d.bounds;
     return { jpg: pic.toJPEG(82).toString('base64'), width: got.width, height: got.height, left: b.x, top: b.y, across: b.width, down: b.height };
   },
 };
+
+/** WhatsApp Business has a hidden window and a sign in of its own, so the owner's private WhatsApp stays out of it. */
+if (app.hasSingleInstanceLock()) jarvisShell.wa = require('./wa.cjs')(require('electron'), { onState: (s) => brain?.waState?.(s), icon: join(__dirname, 'icon.png') });
 
 app.whenReady().then(async () => {
   Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }].slice(process.platform === 'darwin' ? 0 : 1)));
@@ -69,13 +76,21 @@ app.whenReady().then(async () => {
   win.on('close', (e) => { if (!leaving) { e.preventDefault(); win.hide(); } }); // closing the window leaves Jarvis listening
   win.loadURL(address);
 
-  // While the owner works in something else: a small strip in the corner with what Jarvis hears, says and asks.
+  // While the owner works in something else: a blue light around the whole screen, that no click ever lands on.
+  const full = screen.getPrimaryDisplay().bounds;
+  const panel = MAC ? { type: 'panel' } : {}; // also over an app in full screen
+  glow = new BrowserWindow({ ...full, ...panel, frame: false, transparent: true, resizable: false, movable: false, focusable: false, skipTaskbar: true, show: false, hasShadow: false, enableLargerThanScreen: true, roundedCorners: false, webPreferences: web });
+  locked(glow, address); glow.setIgnoreMouseEvents(true); glow.setAlwaysOnTop(true, 'screen-saver'); glow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true }); glow.setContentProtection(true); // not in the pictures he takes of the screen
+  glow.loadURL(address.replace(/\/#.*/, '/glow.html'));
+  const shine = () => { if (glow.getTitle() === 'on' && !win.isFocused()) { glow.setBounds(screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).bounds); glow.showInactive(); } else glow.hide(); };
+  glow.webContents.on('page-title-updated', () => setImmediate(shine));
+  // And only when he needs a yes or can be stopped: a small card at the bottom.
   const area = screen.getPrimaryDisplay().workArea;
-  mini = new BrowserWindow({ width: 380, height: 220, x: area.x + area.width - 396, y: area.y + area.height - 236, frame: false, transparent: true, resizable: false, alwaysOnTop: true, skipTaskbar: true, focusable: false, show: false, hasShadow: false, webPreferences: web });
-  locked(mini, address); mini.setAlwaysOnTop(true, 'floating'); mini.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  mini = new BrowserWindow({ ...panel, width: 440, height: 240, x: area.x + Math.round((area.width - 440) / 2), y: area.y + area.height - 252, frame: false, transparent: true, resizable: false, alwaysOnTop: true, skipTaskbar: true, focusable: false, show: false, hasShadow: false, webPreferences: web });
+  locked(mini, address); mini.setAlwaysOnTop(true, 'floating'); mini.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
   mini.loadURL(address.replace('/#', '/mini.html#'));
   mini.webContents.on('page-title-updated', (e, title) => { if (title === 'on' && !win.isFocused()) mini.showInactive(); else mini.hide(); }); // the strip says in its title when it has something
-  win.on('focus', () => mini.hide()); win.on('blur', () => { if (mini.getTitle() === 'on') mini.showInactive(); });
+  win.on('focus', () => { mini.hide(); glow.hide(); }); win.on('blur', () => { if (mini.getTitle() === 'on') mini.showInactive(); shine(); });
 
   const icon = nativeImage.createFromPath(join(__dirname, 'icon.png')).resize({ width: 18, height: 18 });
   tray = new Tray(icon); tray.setToolTip('Jarvis');

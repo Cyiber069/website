@@ -22,6 +22,16 @@ const SECRET = /(?:^|[\\/])(?:\.ssh|\.aws|\.gnupg|keychains?|\.acx|\.key|\.env[^
 const READS = /^(?:graphql_(?:query|schema)|get|list|search|read|query|find|fetch|show|describe|browse|preview|explore|check|count|view|balance|status|help|guide|open|store|info|use_skill$|switch_shop$)/i;
 const WRITES = /send|reply|forward|publish|create|update|edit|delete|remove|(?:^|_)(?:set|add|put|post|run|move|book|share|write|pay|buy)(?:_|$)|charge|refund|cancel|launch|generate|execute|upload|archive|mutation|invite|trash|approve|dismiss|invoke|deploy|purchase|pause|resume/i;
 
+const bare = (t) => String(t).toLowerCase().replace(/['’]/g, '').match(/[\p{L}\p{N}]+/gu) ?? [];
+const FILL = new Set('a an and the to it is are was be of in on at for so that this we you i me my your our us they them he she him her hi hey hello dear thanks thank please just ok okay will can do have has'.split(' '));
+/** The owner said to send it, to whom, and gave the words himself: then asking again is a waste of their time. Anything Jarvis added needs a yes. */
+export function ordered(said, to, text) {
+  const s = new Set(bare(said)), name = bare(to).filter((w) => w.length > 1), m = [...new Set(bare(text))].filter((w) => !FILL.has(w) && !name.includes(w));
+  if (!/\b(?:tell|say|send|reply|answer|message|text|write|let)\b/i.test(said) || !name.length || !name.some((w) => s.has(w)) || m.length < 2) return false;
+  if (m.some((w) => /\d/.test(w) && !s.has(w)) || /refund|money back|chargeback|dispute|lawyer|court/i.test(text)) return false; // a number they did not say, or something that is only theirs to write
+  return m.filter((w) => s.has(w)).length / m.length >= 0.7;
+}
+
 /** Why a tool call needs the owner's yes, in plain words. '' when it does not. */
 export function needsYes(tool, input = {}, home = '') {
   if (/^(?:Bash|PowerShell|Monitor|mcp__jarvis__terminal)$/.test(tool)) return SHELL.find(([re]) => re.test(String(input.command ?? '')))?.[1] ?? '';
@@ -33,7 +43,7 @@ export function needsYes(tool, input = {}, home = '') {
   }
   const mcp = /^mcp__(.+?)__(.+)$/.exec(tool);
   if (!mcp) return '';
-  if (mcp[1] === 'jarvis') return mcp[2] === 'send_to_customer' ? 'send a message to a customer' : mcp[2] === 'forget' ? 'delete a memory' : '';
+  if (mcp[1] === 'jarvis') return mcp[2] === 'send_to_customer' ? 'send a message to a customer' : mcp[2] === 'whatsapp_send' ? 'send this on WhatsApp Business' : mcp[2] === 'forget' ? 'delete a memory' : '';
   const name = mcp[2].replace(/([a-z])([A-Z])/g, '$1_$2').toLowerCase().replace(/-/g, '_');
   return READS.test(name) && !WRITES.test(name) ? '' : `use ${mcp[1].replace(/^claude_ai_/, '').replace(/_/g, ' ')} to ${name.replace(/_/g, ' ')}`;
 }
