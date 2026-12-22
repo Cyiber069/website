@@ -21,7 +21,7 @@ Updated 2026-12-22. Keep this short: what is live, decisions, next action. Priva
 - Credits are short: cheapest model for small work.
 
 ## Waiting for the owner
-- Paste the install line again on the MacBook (version 4), scan the WhatsApp Business code once, drop the new memory pack on the window. If something fails read `~/Jarvis/jarvis.log`.
+- Paste the install line again on the MacBook (version 4), scan the WhatsApp Business code once, download the new memory pack from the chat (it goes in by itself from Downloads). If something fails read `~/Jarvis/jarvis.log`.
 - Shop: the four home page reviews are the same words as on another shop, six help pages open empty, the Christmas timer ends 25 December.
 - Switch on notifications on the phone (dashboard) for Jarvis alerts. Keep the dashboard Jarvis off when the app is on.
 - Extension 0.7.7 on every laptop. The four taps on the Recovery screen.

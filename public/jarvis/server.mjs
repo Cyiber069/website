@@ -4,6 +4,7 @@
 // around it. Everything the owner keeps is in ~/Jarvis. Only this laptop can reach it.
 import { execFile, execFileSync, fork, spawn } from 'node:child_process';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { readdir } from 'node:fs/promises';
 import { appendFileSync, copyFileSync, cpSync, createReadStream, createWriteStream, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import { homedir, platform, tmpdir } from 'node:os';
@@ -982,6 +983,25 @@ function takeIn(from) {
   return [done.chats && `${done.chats} chats`, done.notes && `${done.notes} memories`].filter(Boolean).join(' and ');
 }
 const DOWNLOADS = process.env.JARVIS_DOWNLOADS || join(homedir(), 'Downloads'), looked = new Set();
+/** The owner's own memory pack, sent to them in chat, known by the print of its INDEX.md. It is private, so it is never on the site: it is taken in once from Downloads. */
+const PACK = process.env.JARVIS_PACK || 'c89970d76093a647f1ea5b29fb3d8157c4da346124e0836aa5d15a9f718597e3';
+async function watchPack() {
+  if (settings.pack === PACK || looked.has('busy')) return;
+  // The Mac asks the owner first and holds the answer back until then, so this must not hold up the rest. After a no: only at the next start.
+  looked.add('busy'); let list; try { list = await readdir(DOWNLOADS, { withFileTypes: true }); } catch (err) { console.error('pack', err.message); return; } looked.delete('busy');
+  for (const f of list) {
+    if (!/jarvis-memory-pack/i.test(f.name) || !(f.isDirectory() || /\.zip$/i.test(f.name))) continue;
+    const p = join(DOWNLOADS, f.name);
+    try {
+      const st = statSync(p), mark = `${p}|${st.mtimeMs}|${st.size}`; if (looked.has(mark)) continue; looked.add(mark);
+      const index = f.isDirectory() ? readFileSync(join(p, 'INDEX.md')) : execFileSync('tar', ['-xOf', p, 'INDEX.md'], { maxBuffer: 5e6 });
+      if (createHash('sha256').update(index).digest('hex') !== PACK) continue;
+      set({ pack: PACK });
+      const text = `${takeIn(p)} are in your memory now.`;
+      news.push(text); show({ type: 'update', who: 'memory', text }); show({ type: 'imported' }); return;
+    } catch (err) { console.error('pack', f.name, err.message); }
+  }
+}
 /** After "Bring in my chats": the export is taken in by itself when it lands in Downloads. Safari may have unpacked it already. */
 function watchDownloads() {
   if (!(settings.fetchUntil > Date.now())) return;
@@ -1105,7 +1125,7 @@ export const listening = new Promise((ok, no) => {
     if (MAC && !settings.name) execFile('id', ['-F'], (_, out) => { const n = /^[\p{L}'-]{2,20}/u.exec(String(out ?? '').trim())?.[0]; if (n) set({ name: n[0].toUpperCase() + n.slice(1) }); });
     if (MAC) setInterval(() => siri(), 60_000);
     map(); gptCheck(); wa?.state().then(waState);
-    setInterval(watchShop, 90_000); setInterval(watchWa, 5 * 60_000); setInterval(() => { const h = new Date().getHours(); if (settings.ready && windows.size && h >= 7 && h < 23) pulse(Date.now() - (last?.at ?? 0) < 2 * 3600_000 ? 30 * 60_000 : 2 * 3600_000); }, 60_000); setInterval(daily, 60_000); setInterval(remind, 20_000); setInterval(watchDownloads, 5000); setInterval(() => watchDay(WIN ? 3 : 1), WIN ? 180_000 : 60_000);
+    setInterval(watchShop, 90_000); setInterval(watchWa, 5 * 60_000); setInterval(() => { const h = new Date().getHours(); if (settings.ready && windows.size && h >= 7 && h < 23) pulse(Date.now() - (last?.at ?? 0) < 2 * 3600_000 ? 30 * 60_000 : 2 * 3600_000); }, 60_000); setInterval(daily, 60_000); setInterval(remind, 20_000); setInterval(watchDownloads, 5000); setInterval(watchPack, 5000); setInterval(() => watchDay(WIN ? 3 : 1), WIN ? 180_000 : 60_000);
     ok();
   });
 });
