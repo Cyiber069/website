@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { parseNote, words as wordsOf } from './memory.mjs';
 
-/** The projects he starts with, each at the version that was read and checked. Free to use, and about 250 MB to fetch. The small ones first. */
+/** The projects he starts with, each at the version that was read and checked. Free to use, and about 370 MB to fetch. The small ones first. */
 export const LIBRARY = [
   ['artemnovitckii/content-skills', '1c6e909c975b15d80f6ffcb0e2b60904b7da6656'],
   ['Jakeschincariol/founder-skill', 'fd9385b0cfe1b96bebce3898fbd506d73eff5a9d'],
@@ -45,6 +45,15 @@ export const LIBRARY = [
   ['wondelai/skills', 'a060189f9381540537d899f44761ed08e5e7fa53'],
   ['nextlevelbuilder/ui-ux-pro-max-skill', '9e49c6c9fe950f558a5f0806ad02ff81a6f61227'],
   ['LearnPrompt/awesome-seedance', '3d3255dabc385d840bbcae7328b0d659a621e8d6'],
+  ['Jakeschincariol/youtube-agent-skill', 'a2feb2104981a375ffd4f87ee04f4f5344ac43c6'],
+  ['social-media-skills/skills', 'f28cef2b7067ec64e79c9d85421c022c06659e03'],
+  ['charlesdove977/UGC-Factory', 'ee59beb975d5488d4d73f0c9bae8a91785dc4cb9'],
+  ['Melvynx/video-agent-skills', '537c354e2429210a93b0dba8128624556362465a'],
+  ['artemnovitckii/claude-animation-skills', 'e225238a715e5533c0c8f1579eb159a2b849760a'],
+  ['charlie947/motion-graphics-skills', '229022ebca76972e119e36ada23a1648d51665ab'],
+  ['haidrrrry/claude-remotion-skill', 'f76b998b8835f4f5a89e2485b531497dffc0c407'],
+  ['kunchenguid/reav', '47d114553590e635e307c5e730adf52bfeeb77f6'],
+  ['motiful/product-shots', '063c508b0b7f4db5cda89f10bdf20df25026dfc5'],
   ['Nutlope/hallmark', '04977e15f3dfd6ee4b74c887dac3eb52665d6c92'],
 ];
 /** Pages that are no guide: tests, other languages, what is about the project itself, and standing orders for other programs. */

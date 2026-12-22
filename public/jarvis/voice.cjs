@@ -21,8 +21,10 @@ const unit = (v) => { const n = Math.sqrt(v.reduce((s, x) => s + x * x, 0)) || 1
 const join32 = (list) => { const out = new Float32Array(list.reduce((n, a) => n + a.length, 0)); let i = 0; for (const a of list) { out.set(a, i); i += a.length; } return out; };
 /** How alike two voices must be. A short word says less about who said it, so it needs less. Measured: the same person 0.57 and up, others 0.36 and down. */
 const enough = (secs) => (secs >= 1.5 ? 0.45 : secs >= 0.9 ? 0.4 : 0.34);
-/** After a clear "Jarvis" this much is enough to talk to him. Never enough to approve something. */
-const WEAK = 0.25;
+/** In a conversation less is enough: measured on 40 people, the owner in another room or on a headset lets go of half his words with the numbers above. */
+const fine = (secs) => (secs >= 1.5 ? 0.33 : secs >= 0.9 ? 0.3 : 0.26);
+/** After a clear "Jarvis" this much. Neither of these two can ever approve something: that takes enough(). */
+const weak = (secs) => (secs >= 0.9 ? 0.25 : 0.2);
 const plain = (t) => t.toLowerCase().replace(/[.,!?]+/g, ' ').replace(/\s+/g, ' ').trim();
 
 function ears() {
@@ -30,7 +32,7 @@ function ears() {
   const rec = new sherpa.OfflineRecognizer({ featConfig: { sampleRate: RATE, featureDim: 80 }, modelConfig: { transducer: { encoder: at(P, 'encoder.int8.onnx'), decoder: at(P, 'decoder.int8.onnx'), joiner: at(P, 'joiner.int8.onnx') }, tokens: at(P, 'tokens.txt'), numThreads: threads, provider: 'cpu', modelType: 'nemo_transducer' } });
   const int16 = (s) => { const b = Buffer.from(s, 'base64'), f = new Float32Array(b.length >> 1); for (let i = 0; i < f.length; i++) f[i] = b.readInt16LE(i * 2) / 32768; return f; };
   const ear = (o) => new sherpa.Vad({ sileroVad: { model: at('silero_vad.onnx'), threshold: 0.5, minSpeechDuration: 0.2, minSilenceDuration: 0.4, maxSpeechDuration: 25, windowSize: 512, ...o }, sampleRate: RATE, numThreads: 1, provider: 'cpu' }, 40);
-  const vad = ear(), quick = ear({ threshold: 0.4, minSpeechDuration: 0.06, minSilenceDuration: 0.3 }); // quick: only notices that somebody talks while Jarvis does
+  const vad = ear(), quick = ear({ threshold: 0.3, minSpeechDuration: 0.06, minSilenceDuration: 0.2 }); // quick: only notices that somebody talks while Jarvis does
   const ex = new sherpa.SpeakerEmbeddingExtractor({ model: at('wespeaker_en_voxceleb_resnet34_LM.onnx'), numThreads: 2, provider: 'cpu' });
   const read = (samples) => { const st = rec.createStream(); st.acceptWaveform({ samples, sampleRate: RATE }); rec.decode(st); return rec.getResult(st).text.trim(); };
   const words = (samples) => read(samples) || read(join32([new Float32Array(4800), samples, new Float32Array(4800)])); // two short words can come out empty without some quiet around them
@@ -38,11 +40,11 @@ function ears() {
 
   let me = existsSync(at('me.json')) ? JSON.parse(readFileSync(at('me.json'), 'utf8')) : null; // the owner's voice print
   let awake = false, pairing = null, rest = new Float32Array(0), live = [], liveAt = 0, liveOwner = null, was = false, learned = 0, turn = [], turnAt = 0;
-  let talking = false, over = false, fed = 0, clean = 0, calm = 0, other = false, now = null; // over: somebody talks while Jarvis does. fed: all sound so far. clean: from here on Jarvis was quiet. calm: until then other people's talk does not stop him. now: how the owner sounds in this room and on this microphone
+  let talking = false, over = false, fed = 0, clean = 0, calm = 0, other = false, now = null, began = 0, own = 0; // over: somebody talks while Jarvis does. fed: all sound so far. clean: from here on Jarvis was quiet. calm: until then other people's talk does not stop him. now: how the owner sounds in this room and on this microphone. began, own: when over began, and how often in a row it was only his own voice coming back
   /** While Jarvis talks, taking his voice out of the microphone also bends the owner's: his print falls from 0.7 to 0.2. So only what came after Jarvis went quiet says who it is. */
   const after = (samples, start) => { const n = Math.max(0, clean - start); return samples.length - n >= RATE * 0.6 ? samples.slice(n) : samples; };
   const who = (samples) => { const v = print(samples), like = v ? cos(v, me) : 0; return { v, like, near: now && v ? Math.max(like, cos(v, now)) : like }; };
-  const stranger = (m) => { calm = fed + RATE * 6; over = false; send({ type: 'stranger', ...m }); };
+  const stranger = ({ bent, ...m }) => { calm = fed + RATE * (bent ? 1 : 6); over = false; send({ type: 'stranger', ...m }); };
 
   function pair(samples) {
     const secs = samples.length / RATE, v = secs >= 1.2 && print(samples);
@@ -64,18 +66,19 @@ function ears() {
     let like = 1, sure = true;
     if (me) {
       const w = who(part); like = w.like; sure = like >= enough(secs);
-      if (w.near < enough(secs)) {
-        const said = secs < 6 ? words(samples) : '', name = said && called(said) !== null;
+      if (!sure && (!(awake || talking) || w.near < fine(secs))) {
+        const said = secs < 6 && (bent || like >= 0.2) ? words(samples) : '', name = said && called(said) !== null;
         // "No" and "stop" are too short to be sure of. Obeying one that was not the owner's does no harm.
         if (/^(?:no|nope|cancel)\W*$/i.test(said) && secs < 0.9 && like > 0.2) return send({ type: 'heard', text: 'No.', like, secs });
         if (CUT.test(plain(said)) && (bent || like > 0.2)) return send({ type: 'heard', text: 'Stop.', like, secs });
-        if (!name || !(bent || like >= WEAK)) return stranger({ like, secs });
+        if (!name || !(bent || like >= weak(secs))) return stranger({ like, secs, bent });
         if (bent) return send({ type: 'heard', text: 'Hey Jarvis.', like, secs }); // he goes quiet and listens, and what comes next says who it is
         now = w.v; // called by name: from here on he follows this voice, and it cannot approve anything
       } else if (sure && secs >= 1.5 && !bent) now = w.v;
       // Learns how the owner sounds on a tired morning or another microphone, only from what is clearly them.
       if (like > 0.65 && secs > 2) { me = unit(me.map((x, i) => x * 0.96 + w.v[i] * 0.04)); if (++learned % 20 === 0) save(at('me.json'), JSON.stringify(me)); }
     }
+    own = 0;
     // A pause cuts a sentence in two, and half a sentence is heard wrong ("use the" becomes "use them"). So as long as the owner
     // is not done, everything since they began is written down again as one piece.
     const whole = turn.length > 0 && Date.now() - turnAt < 9000 && turn.reduce((n, x) => n + x.length, 0) + samples.length < RATE * 22;
@@ -91,17 +94,19 @@ function ears() {
     for (; i + 512 <= x.length; i += 512) { const w = x.slice(i, i + 512); vad.acceptWaveform(w); if (talking) quick.acceptWaveform(w); }
     rest = x.slice(i); fed += i;
     while (!quick.isEmpty()) quick.pop();
-    if (talking && fed > calm && quick.isDetected() !== over) { over = !over; if (over && clean === Infinity) clean = fed + RATE * 0.35; send({ type: 'over', on: over }); }
+    if (talking && fed > calm && quick.isDetected() !== over) { over = !over; if (over) { began = fed; if (clean === Infinity) clean = fed + RATE * 0.35; } send({ type: 'over', on: over });
+      // Gone as soon as he went quiet: that was his own voice, which the echo removal let through. The more often, the longer he does not fall for it.
+      if (!over && fed - began < RATE * 0.7) calm = fed + RATE * Math.min(10, 2 * ++own); }
     const on = vad.isDetected();
-    if (on && !was) { live = live.slice(-4); liveOwner = null; other = false; send({ type: 'sound', on: true }); }
+    if (on && !was) { live = live.slice(-8); liveOwner = null; other = false; send({ type: 'sound', on: true }); }
     if (!on && was) send({ type: 'sound', on: false });
     was = on;
-    live.push(chunk); if (!on && live.length > 5) live = live.slice(-5);
+    live.push(chunk); if (!on && live.length > 10) live = live.slice(-10);
     // The words while they are still being said, only in a conversation and only for the owner. Not sure yet: looked at again, because it gets clearer.
     if (on && (awake || talking) && !pairing && Date.now() - liveAt > (liveOwner ? 600 : 300)) {
       const s = join32(live), part = after(s, fed + rest.length - s.length);
       if (part.length > RATE * 0.9) {
-        if (!liveOwner && me) { const w = who(part.slice(-RATE * 2.5)); liveOwner = w.near >= enough(Math.min(2.5, part.length / RATE)); if (!liveOwner && fed - clean > RATE * 2.2 && part.length > RATE * 2.2 && !other) { other = true; stranger({ like: w.like, live: true }); } }
+        if (!liveOwner && me) { const w = who(part.slice(-RATE * 2.5)); liveOwner = w.near >= fine(part.length / RATE); if (!liveOwner && fed - clean > RATE * 2.2 && part.length > RATE * 2.2 && !other) { other = true; stranger({ like: w.like, live: true }); } }
         if (liveOwner !== false) { const text = words(s); if (text) send({ type: 'hearing', text }); }
         liveAt = Date.now();
       }

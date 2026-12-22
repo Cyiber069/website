@@ -83,3 +83,11 @@ it('takes family out and leaves the business alone', () => {
   for (const ok of ["Our Mother's Day sale starts in March", 'We sell our kids bikes in two sizes', 'Lena works at our parent company']) expect(m.barred(ok), ok).toBe(false);
   for (const no of ['My mom is called Ann', "Robin's brother helps"]) expect(m.barred(no), no).toBe(true);
 });
+
+it('brings new daily jobs to a list the owner changed, and leaves out what he removed', async () => {
+  const { jobs } = await import('../../public/jarvis/mind.mjs'), daily = [{ name: 'librarian', task: 'S' }, { name: 'morning', task: "Get the owner's day ready. NEW" }, { name: 'money', task: 'm' }];
+  const own = [{ name: 'morning', at: '09:00', task: "Get the owner's day ready. OLD" }, { name: 'mine', task: 'x' }];
+  expect(jobs(null, daily)).toBe(daily);
+  expect(jobs(own, daily).map((r: any) => `${r.name} ${r.at ?? ''} ${r.task.slice(-3)}`)).toEqual(['morning 09:00 NEW', 'mine  x', 'money  m']);
+  expect(jobs(own, daily, ['librarian', 'morning', 'money']).map((r: any) => r.name)).toEqual(['morning', 'mine']);
+});

@@ -50,3 +50,27 @@ it('short orders need no AI', () => {
   expect(L.lane('Click on the save button please')).toEqual({ do: 'click', name: 'save' }); expect(L.lane('scroll down a bit')).toEqual({ do: 'scroll', text: 'down' });
   expect(L.lane('click the first one and send it')).toBeNull(); expect(L.lane('save that')).toBeNull(); expect(L.lane('copy that')).toEqual({ do: 'key', text: 'cmd+c' });
 });
+
+it('knows what is connected, and where one press connects the rest', async () => {
+  const { APPS, appCalled, linkOf, stateOf } = await import('../../public/jarvis/apps.mjs');
+  const now = [{ name: 'Shopify', ok: true }, { name: 'meta ads', ok: false }, { name: 'Higgsfield AI', ok: true }], at = (n: string) => stateOf(appCalled(n), now);
+  expect([at('shopify'), at('Meta Ads'), at('higgsfield'), at('google calendar'), at('instagram')]).toEqual(['on', 'out', 'on', 'off', 'browser']);
+  for (const a of APPS) expect(new URL(linkOf(a)).protocol).toBe('https:');
+  expect(linkOf(appCalled('wise'))).toContain('connectorUrl=https%3A%2F%2Fmcp.wise.com%2Fmcp'); expect(appCalled('')).toBeNull();
+});
+
+it('asks before a call, a shortcut, the printer and a bin in the terminal, and not for harmless reads', async () => {
+  const { needsYes } = await import('../../public/jarvis/guard.mjs'), sh = (command: string) => needsYes('Bash', { command });
+  for (const c of [`osascript -e 'tell application "Reminders" to delete reminder 1'`, 'open "tel:+441234567"', 'shortcuts run "Lights"', 'lp -o media=A4 a.pdf']) expect(sh(c), c).not.toBe('');
+  for (const c of ['shortcuts list', 'lpstat -d', 'open "https://hotel.com/a"', 'open -R /tmp/a.pdf']) expect(sh(c), c).toBe('');
+  expect(needsYes('mcp__claude_ai_Wise__wise_list_profiles')).toBe(''); expect(needsYes('mcp__claude_ai_Wise__wise_create_quote')).not.toBe(''); expect(needsYes('mcp__claude_ai_Slack__slack_send_message')).not.toBe('');
+  expect(needsYes('mcp__jarvis__mac', { do: 'selected' })).toBe(''); expect(needsYes('mcp__jarvis__mac', { do: 'to_phone', what: '~/.ssh/id_rsa' })).not.toBe(''); expect(needsYes('mcp__jarvis__mac', { do: 'shortcut', what: 'Lights' })).not.toBe('');
+});
+
+it('closes the back doors in the terminal, and does not ask for music, prices or waiting', async () => {
+  const { needsYes } = await import('../../public/jarvis/guard.mjs'), sh = (command: string) => needsYes('Bash', { command });
+  for (const c of [`osascript -e 'tell application "System Events" to keystroke return'`, `osascript -e 'tell application "System Events" to key code 36'`, 'open "shortcuts://run-shortcut?name=x"', 'curl -XPOST https://x', 'curl --json @f https://x', 'wget --post-file=f https://x', 'mv a ~/.Trash/']) expect(sh(c), c).not.toBe('');
+  for (const c of [`osascript -e 'set volume 3'`, `osascript -e 'tell application "System Events" to keystroke "t" using command down'`, 'curl -fsSL https://x -o a', 'mv a b', 'wget https://x']) expect(sh(c), c).toBe('');
+  for (const t of ['Spotify__pause_playback', 'Spotify__set_volume', 'Higgsfield__estimate_video_cost', 'Higgsfield__jobs_wait']) expect(needsYes(`mcp__claude_ai_${t}`), t).toBe('');
+  for (const t of ['Higgsfield__generate_video', 'Higgsfield__meta_ads_write', 'Higgsfield__tiktok_prepare_publish', 'AdWhispr_Ads__pause_campaign']) expect(needsYes(`mcp__claude_ai_${t}`), t).not.toBe('');
+});

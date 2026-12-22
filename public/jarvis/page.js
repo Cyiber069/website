@@ -1,6 +1,7 @@
 // The window: the sky, what is heard and said, the cards and the notes. The microphone is sent to voice.cjs on this same
 // laptop, and what Jarvis says comes back as sound to play here, so the browser can take his own voice out of the microphone.
 import { COLORS, known, space } from '/space.js';
+import { APPS, linkOf, stateOf } from '/apps.mjs';
 
 const key = location.hash.slice(1);
 const $ = (id) => document.getElementById(id);
@@ -39,7 +40,7 @@ async function loadMap() {
 
 // ---- Notes, home ------------------------------------------------------------------------------------------------------
 function panel(...nodes) { $('inside').replaceChildren(...nodes); $('panel').hidden = false; $('panel').scrollTop = 0; $('cards').hidden = true; }
-function shut() { $('panel').hidden = true; $('cards').hidden = false; if (['home', 'chats'].includes(view)) { view = 'universe'; explain(); for (const b of document.querySelectorAll('.views button')) b.classList.toggle('on', b.dataset.view === view); } }
+function shut() { $('panel').hidden = true; $('cards').hidden = false; if (['home', 'chats', 'apps'].includes(view)) { view = 'universe'; explain(); for (const b of document.querySelectorAll('.views button')) b.classList.toggle('on', b.dataset.view === view); } }
 $('shut').onclick = () => { shut(); sky.group(''); };
 addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (document.body.classList.contains('stoppable')) $('talk').click(); else if (document.body.classList.contains('opening')) sky.skip(); else if (!$('panel').hidden) $('shut').click(); });
 /** All old chats, in sections. */
@@ -92,12 +93,18 @@ const againButton = () => (state.again && !state.may?.screen ? [el('button', 'I 
 async function connectGpt() { toast('Sign in to ChatGPT in your browser. I will wait here.'); try { await post('/chatgpt'); toast('ChatGPT is connected.'); } catch (e) { toast(e.message); } setup(); }
 function picture(file) { const src = `/made?file=${encodeURIComponent(file)}&k=${encodeURIComponent(key)}`; panel(el('h1', 'Made by ChatGPT'), el('img', undefined, { src, alt: 'The picture ChatGPT made' }), Object.assign(el('p', `Saved in Jarvis, work, ${file}`), { className: 'meta' })); }
 async function openChat(s) { const n = await get(`/chat?id=${encodeURIComponent(s.chat)}`); if (n) shown({ ...n, title: s.title, date: s.date, file: false }); }
+/** Everything he can use, and one press for what is not connected yet. */
+function apps() {
+  view = 'apps'; const part = { on: [], out: [], off: [], browser: [] }; for (const a of APPS) part[stateOf(a, state.services)].push(a);
+  const list = (name, items, press) => { if (!items.length) return []; const ul = el('ul'); ul.className = 'plan'; for (const a of items) { const li = el('li', a.name); li.append(el('small', `${a.can[0].toUpperCase()}${a.can.slice(1)}.`)); if (press) li.append(el('button', press, { onclick: () => { window.open(linkOf(a)); post('/connecting', { app: a.name }).catch(() => {}); } })); ul.append(li); } return [el('h3', name), ul]; };
+  panel(el('h1', 'My apps'), Object.assign(el('p', 'Press Connect, sign in once, done. Or just tell me: "connect my calendar".'), { className: 'meta' }), ...list('Signed out, press once', part.out, 'Sign in again'), ...list('Connected', part.on), ...list('Not connected yet', part.off, 'Connect'), ...list('I read these in your browser. Stay signed in there', part.browser, 'Open'));
+}
 function tick(text, small, on, save) { const l = el('label'), i = el('input', undefined, { type: 'checkbox', checked: on, onchange: () => save(i.checked) }), t = el('span', text); l.className = 'switch'; t.append(el('small', small)); l.append(i, t); return l; }
 function home() {
   view = 'home'; for (const b of document.querySelectorAll('.views button')) b.classList.toggle('on', b.dataset.view === 'home');
   const h = new Date().getHours(), p = state.plan, fresh = p?.day === new Date().toLocaleDateString('en-CA');
   const pu = state.pulse, now = pu?.day === new Date().toLocaleDateString('en-CA'), working = state.agents.filter((a) => a.status === 'working').map((a) => a.name);
-  const out = [el('h1', h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'), Object.assign(el('p', p ? `${fresh ? '' : `From ${p.day}. `}${p.headline}` : working.includes('morning') ? 'I am going through everything now. Your day is here in a few minutes.' : 'I have not gone through your day yet.'), { className: 'meta' })];
+  const out = [el('h1', h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'), Object.assign(el('p', p ? `${fresh ? '' : `From ${p.day}. `}${p.headline || 'What is left for today.'}` : working.includes('morning') ? 'I am going through everything now. Your day is here in a few minutes.' : 'I have not gone through your day yet.'), { className: 'meta' })];
   if (now) { out.push(el('h3', `Your shop, at ${pu.at}`), el('p', pu.line)); const big = [], small = []; for (const x of pu.facts ?? []) { const q = /^([£$€]?\d[\d.,]*\s?[km%]?)\s+(.+)$/i.exec(x); if (q) { const d = el('div'); d.append(el('b', q[1]), el('span', q[2])); big.push(d); } else small.push(el('span', x, { className: 'yes' })); } if (big.length) { const f = el('div'); f.className = 'nums'; f.append(...big); out.push(f); } if (small.length) { const f = el('div'); f.className = 'chips'; f.append(...small); out.push(f); } }
   if (p?.items?.length) { const ul = el('ul'); ul.className = 'plan'; for (const x of p.items) { const li = el('li', x.what); if (x.why) li.append(el('small', x.why)); if (x.reply) { li.append(el('q', x.reply)); li.append(el('button', 'Go with this', { onclick: () => { post('/say', { text: `About "${x.what}": go with the reply you planned: ${x.reply}` }); shut(); } })); } ul.append(li); } out.push(el('h3', 'Look at these first'), ul); }
   const day = el('ul'), t0 = new Date().toLocaleDateString('en-CA'), coming = state.schedule.filter((x) => x.day >= t0).slice(0, 14); day.className = 'day';
@@ -107,11 +114,11 @@ function home() {
   const todo = el('div'); todo.className = 'row'; todo.append(el('button', p ? 'Go through my day again' : 'Get my day ready', { className: p ? '' : 'main', disabled: working.includes('morning'), onclick: async () => { await post('/plan'); toast('On it. This takes a few minutes.'); setTimeout(home, 600); } })); todo.style.marginTop = '14px'; out.push(todo);
   if (p?.word) out.push(el('h3', `Word of the day: ${p.word.word}`), el('p', `${p.word.means} ${p.word.example}`));
   if (p?.songs?.length) { out.push(el('h3', 'Songs you might like'), ...p.songs.map((s) => el('p', s))); }
-  if (state.services.length) { const c = el('div'); c.className = 'chips'; c.append(...state.services.map((s) => el('span', s.ok ? s.name : s.pending ? `${s.name}, connecting` : `${s.name}, sign in on claude.ai`, { className: s.ok ? 'yes' : '' }))); out.push(el('h3', 'Connected through Claude'), c); }
+  if (state.services.length) { const c = el('div'); c.className = 'chips'; c.append(...state.services.map((s) => el('span', s.ok ? s.name : s.pending ? `${s.name}, connecting` : `${s.name}, sign in on claude.ai`, { className: s.ok ? 'yes' : '' }))); c.append(el('button', 'All my apps', { onclick: apps })); out.push(el('h3', 'Connected through Claude'), c); }
   if (state.claudeOn && !state.services.some((s) => /shopify/i.test(s.name))) { const r = el('div'); r.className = 'row'; r.append(el('button', 'Connect Shopify in Claude', { onclick: () => window.open('https://claude.ai/settings/connectors') })); out.push(el('h3', 'I do not see Shopify in your Claude yet'), Object.assign(el('p', 'Connect it there once and I can read your shop without a password.'), { className: 'meta' }), r); }
   const row = el('div'); row.className = 'row'; row.append(el('button', 'Bring in my Claude chats', { onclick: bringChats }), el('button', 'Add a file', { onclick: () => $('file').click() }), el('button', 'Pair my voice again', { onclick: pair }), ...(state.wa ? [el('button', state.wa === 'on' ? 'Open WhatsApp Business' : 'Link WhatsApp Business', { onclick: () => (state.wa === 'on' ? post('/wa', { show: true }) : linkWa()) })] : []), el('button', 'Change his voice', { onclick: () => post('/settings', { nextVoice: true }) }), el('button', state.shop ? 'ACX Agent is linked' : 'Link ACX Agent', { onclick: signIn }), el('button', 'Sign in to Claude again', { onclick: () => { shut(); state.claudeOn = false; signClaude(); } }), el('button', state.chatgpt ? 'ChatGPT is connected' : 'Connect ChatGPT', { onclick: connectGpt }));
   if (state.may?.mac && !(state.may.screen && state.may.touch)) { const r = el('div'); r.className = 'row'; if (!state.may.screen) r.append(el('button', 'Let me see your screen', { onclick: () => allow('screen') })); if (!state.may.touch) r.append(el('button', 'Let me click and type', { onclick: () => allow('touch') })); r.append(...againButton()); out.push(el('h3', 'The Mac still blocks me here'), r); }
-  out.push(el('h3', 'Settings'), tick('Talk out loud', 'Off: Jarvis only writes.', state.settings.speak !== false, (v) => post('/settings', { speak: v })), tick('Learn my day', 'Counts the minutes in each app, by name only. Stays on this laptop.', state.settings.learnDay !== false, (v) => post('/settings', { learnDay: v })), tick('Hand control', 'Move the stars with your hands in front of the camera. The picture stays in this window.', Boolean(closeHands), handControl), row);
+  out.push(el('h3', 'Settings'), tick('Talk out loud', 'Off: Jarvis only writes.', state.settings.speak !== false, (v) => post('/settings', { speak: v })), tick('Learn my day', 'Counts the minutes in each app, by name only. Stays on this laptop.', state.settings.learnDay !== false, (v) => post('/settings', { learnDay: v })), ...(state.may?.mac ? [tick('Hear me through my iPhone', 'Say to Siri: add, how many orders today, to my Jarvis list. I do it and your phone rings with the answer. The laptop must be awake.', state.settings.siri === true, (v) => post('/settings', { siri: v }).catch((e) => toast(e.message)))] : []), tick('Hand control', 'Move the stars with your hands in front of the camera. The picture stays in this window.', Boolean(closeHands), handControl), row);
   out.push(Object.assign(el('p', 'Galaxies: ESA/Hubble and NASA. Sky: NASA Deep Star Maps.'), { className: 'meta credit' }));
   const top = $('panel').hidden ? 0 : $('panel').scrollTop, typing = !$('panel').hidden && [...$('panel').querySelectorAll('.add input')].some((i) => i.value); if (typing) return; panel(...out); $('panel').scrollTop = top; explain();
 }
@@ -214,7 +221,7 @@ async function listen(on) {
     await audio.audioWorklet.addModule('/mic.js');
     const src = audio.createMediaStreamSource(stream), node = new AudioWorkletNode(audio, 'm'), quiet = audio.createGain(); quiet.gain.value = 0;
     let chain = Promise.resolve(), late = 0;
-    lifeAt = Date.now(); node.port.onmessage = ({ data }) => { lifeAt = Date.now(); meter(data); if (late > 20) return; late += 1; chain = chain.then(() => post('/mic', data)).catch(() => {}).finally(() => { late -= 1; }); }; // in order, and never a long line behind
+    lifeAt = Date.now(); node.port.onmessage = ({ data }) => { lifeAt = Date.now(); meter(data); if (late > 40) return; late += 1; chain = chain.then(() => post('/mic', data)).catch(() => {}).finally(() => { late -= 1; }); }; // in order, and never a long line behind
     src.connect(node).connect(quiet).connect(audio.destination);
     // Headphones pulled out or a new microphone: start again with what is there.
     stream.getTracks()[0].onended = () => { listen(false).then(() => setTimeout(() => listen(true), 1500)); };
@@ -225,17 +232,25 @@ async function listen(on) {
 function mic() { document.body.classList.toggle('deaf', !micOn); $('mic').setAttribute('aria-label', micOn ? 'Listening. Click to switch it off.' : 'Not listening. Click to switch it on.'); talkButton(); }
 $('mic').onclick = () => listen(!micOn);
 let loud = 0;
-function meter(buf) { const a = new Int16Array(buf); let s = 0; for (let i = 0; i < a.length; i += 4) s += a[i] * a[i]; loud = Math.min(1, Math.sqrt(s / (a.length / 4)) / 5200); const bars = $('mic').children; for (let i = 0; i < 5; i++) bars[i].style.height = `${5 + loud * 17 * [0.5, 0.8, 1, 0.75, 0.45][i]}px`; if (!playing) { const v = document.body.classList.contains('awake') ? loud * 0.55 : 0; sky.level(v); if (Math.abs(v - shownV) > 0.05) say(v); } }
+function meter(buf) { const a = new Int16Array(buf); let s = 0; for (let i = 0; i < a.length; i += 4) s += a[i] * a[i]; const rms = Math.sqrt(s / (a.length / 4)); dip(rms / 32768); loud = Math.min(1, rms / 5200); const bars = $('mic').children; for (let i = 0; i < 5; i++) bars[i].style.height = `${5 + loud * 17 * [0.5, 0.8, 1, 0.75, 0.45][i]}px`; if (!playing) { const v = document.body.classList.contains('awake') ? loud * 0.55 : 0; sky.level(v); if (Math.abs(v - shownV) > 0.05) say(v); } }
 
 // ---- Talking ------------------------------------------------------------------------------------------------------------------
 let soundOn = 0, line_ = [], playing = null, out = null, scope = null, vol = null, still = false;
 function speaker() { if (!out) { out = new AudioContext(); scope = out.createAnalyser(); scope.fftSize = 512; scope.connect(out.destination); vol = out.createGain(); vol.connect(scope); } if (out.state === 'suspended' && !still) out.resume(); return out; }
-/** Somebody talks while he does: at once softer, a quarter of a second later still, and he goes on from the same spot when it was nothing. */
+/** Somebody talks while he does: at once softer, a moment later still, and he goes on from the same spot when it was nothing. */
 function hold(on) {
   if (!out || on === still) return;
-  still = on; clearTimeout(hold.t);
+  still = on; clearTimeout(hold.t); clearTimeout(hold.max); if (on) hold.max = setTimeout(() => hold(false), 12_000); // never silent for good
   vol.gain.cancelScheduledValues(0); vol.gain.setTargetAtTime(on ? 0.1 : 1, out.currentTime, on ? 0.015 : 0.06);
-  if (on) hold.t = setTimeout(() => out.suspend(), 250); else { out.resume(); next(); }
+  if (on) hold.t = setTimeout(() => out.suspend(), 300); else { out.resume(); next(); }
+}
+/** A tenth of a second of sound that is louder than what is left of his own voice in the microphone: a dip already, before the ears know what it is. */
+let left = 0, louder = 0;
+function dip(rms) {
+  if (!playing || still || !vol) { louder = 0; return; }
+  louder = rms > Math.max(0.003, left * 5) ? louder + 1 : 0; left = left * 0.97 + rms * 0.03;
+  if (louder !== 2) return;
+  vol.gain.setTargetAtTime(0.2, out.currentTime, 0.015); clearTimeout(dip.t); dip.t = setTimeout(() => { if (!still) vol.gain.setTargetAtTime(1, out.currentTime, 0.06); }, 400);
 }
 /** Plays speech while it is still being made: each piece is put right behind the one before. */
 async function play(res, mine, on) {
@@ -307,10 +322,11 @@ const on = {
   busy(m) { sky.busy(m.busy); document.body.classList.toggle('busy', m.busy); if (!m.busy) doingNow(''); else his = null; talkButton(); say(); }, doing(m) { his = null; doingNow(m.what); },
   awake(m) { if (m.on && !document.body.classList.contains('awake')) tone('hi'); document.body.classList.toggle('awake', m.on); talkButton(); say(); }, chime() { tone('hi'); },
   ask(m) { state.asks.set(m.id, m); cards.ask(); }, asked(m) { state.asks.delete(m.id); cards.ask(); },
-  agents(m) { state.agents = m.agents; cards.agents(); }, customers(m) { state.customers = m.customers; cards.people(); }, services(m) { state.services = m.services; },
+  agents(m) { state.agents = m.agents; cards.agents(); }, customers(m) { state.customers = m.customers; cards.people(); }, services(m) { state.services = m.services; if (view === 'apps') apps(); },
   claude(m) { state.claudeOn = m.on; setup(); }, signing(m) { state.signing = { url: m.url }; setup(); }, imported() { state.imported = true; loadMap().then(setup); }, hands(m) { handControl(m.on); },
   async decode(m) { let pcm = new ArrayBuffer(0); try { pcm = await toPcm(await (await fetch(`/tohear?id=${m.id}`, { headers: { 'x-jarvis': key } })).arrayBuffer()); } catch (e) { console.error('sound', e); } post(`/decoded?id=${m.id}`, pcm); }, chatgpt(m) { state.chatgpt = m.on; setup(); }, picture(m) { picture(m.file); },
   wa(m) { const was = state.wa; state.wa = m.state; if (m.state === 'on' && was === 'scan') toast('WhatsApp Business is linked.'); setup(); },
+  point(m) { air.postMessage({ point: [m.x, m.y] }); },
   settings(m) { state.settings = m.settings; $('level').textContent = NAMES[m.settings.level] ?? 'Auto'; }, pulse(m) { state.pulse = m.pulse; if (view === 'home') home(); }, schedule(m) { state.schedule = m.schedule; if (view === 'home') home(); }, notmine() { mine?.remove(); doingNow(''); }, plan(m) { state.plan = m.plan; if (view === 'home') home(); toast('Your plan for today is ready.'); },
   source(m) { sky.light(m.titles); $('from').replaceChildren('From ', ...m.titles.flatMap((t, i) => [i ? ', ' : '', el('a', t, { onclick: () => openNote(t) })])); $('from').hidden = false; },
   remembered(m) { toast(`Saved in ${m.title}`); setTimeout(() => sky.light([m.title]), 900); }, map() { loadMap(); }, view(m) { go(m.view); },

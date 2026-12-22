@@ -8,6 +8,11 @@ const DAY = 864e5, day = (t = Date.now()) => new Date(t).toLocaleDateString('en-
 const ago = (d) => { const n = Math.round((Date.parse(day()) - Date.parse(d)) / DAY); return Number.isNaN(n) ? 'no date' : n < 1 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`; };
 
 // ---- Facts. One line each: "2026-12-22 (owner): text". A fact that was replaced starts with "Old" and is never brought up.
+/** The daily jobs: the owner's own list, with the newest words for the ones that came with Jarvis, and what is new since. had: the ones he has seen, so one he removed stays away. */
+export function jobs(own, daily, had = ['librarian', 'memory', 'morning', 'week']) {
+  if (!own) return daily;
+  return [...own.map((r) => { const d = daily.find((x) => x.name === r.name); return d && r.task.slice(0, 25) === d.task.slice(0, 25) ? { ...r, task: d.task } : r; }), ...daily.filter((d) => !had.includes(d.name) && !own.some((r) => r.name === d.name))];
+}
 export const SOURCES = { owner: 'the owner said it', shop: 'read live in the shop', mail: 'an email', chat: 'an old chat', web: 'a web page or a course, not about this shop', me: 'worked out by Jarvis' };
 const OLD = /^Old, until \d{4}-/, LINE = /^(\d{4}-\d\d-\d\d)(?: \((\w+)\))?: (.+)$/;
 export const factLine = (text, from = 'me') => `${day()} (${SOURCES[from] ? from : 'me'}): ${String(text).replace(/\s+/g, ' ').trim()}`;
