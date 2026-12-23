@@ -404,8 +404,8 @@ export function enforceDecision(d: RawDecision, ctx: EnforceContext): Enforced {
   }
   // The 30Ah battery only fits XL or stealth frames (owner rule): a reply that talks about the 30Ah without
   // saying so gets the line added, unless the shop already said it in this chat. A wrong battery is a return.
-  if (out.parts.length && (tone.language ?? 'en') === 'en' && /\b30\s?ah\b/i.test(out.parts.join(' ')) && !/\b(?:xl|stealth)\b/i.test(out.parts.join(' '))
-    && !input.history.some((m) => m.direction === 'out' && /\b30\s?ah\b/i.test(m.body) && /\b(?:xl|stealth)\b/i.test(m.body))) {
+  if (out.parts.length && (tone.language ?? 'en') === 'en' && /\b30\s?ah\b/i.test(out.parts.join(' ')) && !/\b(?:xl|stealth|19 inch)\b/i.test(out.parts.join(' '))
+    && !input.history.some((m) => m.direction === 'out' && /\b30\s?ah\b/i.test(m.body) && /\b(?:xl|stealth|19 inch)\b/i.test(m.body))) {
     const at = out.parts.findIndex((p) => /\b30\s?ah\b/i.test(p));
     const p = out.parts[at]!;
     // A reply that already asks something only gets the fact: one question in a message is enough.

@@ -102,6 +102,8 @@ test mode headers:
   `{ ok: true, kept: false }`.
 * A chat posted again with nothing new (`quickRepeat` in `src/pipeline/inbound.ts`): one query answers it before the
   history or the knowledge are read (section 5).
+* A customer message older than `pacing.ignore_older_than_hours` (24) that nobody answered is never answered on its own:
+  up to 7 days old it runs in review mode, so the reply waits in Urgent for the owner. Older than that it is history.
 * A chat whose brain keeps failing waits longer each time (`conversations.brain_fails`, `brainBackoffMs`).
 * Indexes from `migrations/0012_d1_diet.sql`: `conversations (channel, updated_at DESC)` for the Inbox list of one
   channel, `recovery_runs (started_at DESC)` for the last run on Live.

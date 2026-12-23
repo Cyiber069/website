@@ -141,7 +141,8 @@ describe('knowledge: starter content', () => {
     const returns = await search('can i send it back if i dont like it');
     expect(returns[0]!.title).toBe('Refund policy');
 
-    const price = await search('how much is the 2000w bundle 29 inch');
+    // The owner's rules are pinned (always read in full), so only the ranking of the store pages matters here.
+    const price = (await search('how much is the 2000w bundle 29 inch')).filter((h) => h.title !== 'Owner rules and corrections');
     expect(price[0]!.title).toBe('ACX 2000w bundle');
     expect(price.slice(0, 5).map((h) => h.snippet).join(' ')).toContain('£');
 

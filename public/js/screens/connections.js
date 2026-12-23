@@ -241,7 +241,7 @@ export default {
             ${n('Typing speed for checkout reminders (letters a second)', 'typing_cps', 2, 40, 'Replies go in at once. Only the checkout reminders are typed at this speed.')}
             ${n('Most replies to one person in an hour', 'max_auto_replies_per_thread_per_hour', 1, 60, 'Stops the agent going round in circles.')}
             ${n('Stay out after I reply myself (minutes)', 'human_takeover_minutes', 0, 1440, 'When you type in a chat on the laptop, the agent leaves it alone for this long.')}
-            ${n('Ignore messages older than (hours)', 'ignore_older_than_hours', 1, 720, 'Old unread messages are kept but never answered.')}
+            ${n('Ask me first when a message is older than (hours)', 'ignore_older_than_hours', 1, 720, 'The agent writes the reply and it waits in Urgent for your OK. Older than 7 days is left alone.')}
           </div>
           <p class="form-error" role="alert" hidden></p>
           <div><button type="submit" class="btn" disabled>Save pacing</button></div>

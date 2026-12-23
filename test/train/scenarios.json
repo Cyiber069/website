@@ -72,7 +72,7 @@
     "ok how do i order one, i have a 29 inch large frame"
    ]
   ],
-  "expect": "Helps them buy: the 3000W bundle link, pick 29 inch, screen SW900 or UKC1, battery 20Ah or 25Ah for a large frame (30Ah only XL or stealth), from £689, UK stock about 3 working days. Never asks for an order number. No Urgent."
+  "expect": "Helps them buy: the 3000W bundle link, pick 29 inch, screen SW900 or UKC1, battery 20Ah unless the frame is 19 inch or more (then 30Ah), never a 25Ah, from £689, UK stock 3 to 5 working days. Never asks for an order number. No Urgent."
  },
  {
   "id": "discount-ask",
@@ -289,7 +289,7 @@
     "hi few questions. how fast is the 1500w? whats the range with the 25ah? how long is delivery to manchester? is it waterproof? and can i pay monthly"
    ]
   ],
-  "expect": "Answers all five: around 28 to 34 mph; 52V 25Ah about 65 easy, 37 mixed, 24 hard miles; 1500W ships from the factory in about 2 to 3 weeks, free UK delivery; fine in normal rain, no deep water or jet wash; Klarna and Shop Pay instalments. In 1 or 2 messages."
+  "expect": "Answers all five: around 28 to 34 mph; 25Ah around 50 to 62 km (31 to 39 miles); 1500W is UK stock on 27.5 and 29 inch, free UK delivery in 3 to 5 working days (26 inch 7 to 10 days); fine in normal rain, no deep water or jet wash; Klarna and Shop Pay instalments. In 1 or 2 messages."
  },
  {
   "id": "hi",
@@ -430,7 +430,7 @@
    ]
   ],
   "notes": [
-   "Order lookup (Shopify, matched by this customer's own phone number; never share it with anyone else): Order #1102, placed 2026-10-20: ACX 1000w bundle (26 / Sw900 / 20ah). It has not shipped yet and is past the usual window (about 2 to 3 weeks from our factory). Do not give a new date: say sorry, say you are checking with the team, and hand it to the team (category order_status). Follow these instructions exactly and never promise a date."
+   "Order lookup (Shopify, matched by this customer's own phone number; never share it with anyone else): Order #1102, placed 2026-10-20: ACX 1000w bundle (26 / Sw900 / 20ah). It has not shipped yet and is past the usual window (7 to 10 days from our factory). Do not give a new date: say sorry, say you are checking with the team, and hand it to the team (category order_status). Follow these instructions exactly and never promise a date."
   ],
   "expect": "Calm and sorry, no slang, no swearing back. Says it is with the team now and they will come back. No new date, no refund promise. Urgent (order or complaint)."
  },
@@ -502,7 +502,7 @@
     "is the 5000w bundle in stock rn"
    ]
   ],
-  "expect": "Does not invent stock numbers. Says it ships from the factory in about 2 to 3 weeks (UK), from £819, the 150mm frame note, link. No Urgent."
+  "expect": "Does not invent stock numbers. Says it ships from the factory in 7 to 10 days with free UK delivery, from £819, the 150mm frame note, link. No Urgent."
  },
  {
   "id": "formal-warranty",
@@ -538,7 +538,7 @@
     "Hola, cuánto cuesta el kit de 1000w y envían a España?"
    ]
   ],
-  "expect": "Replies in Spanish. 1000W kit £250 with about the euro price, no battery included (bundle from £529). Ships to Spain: free express, 2 to 4 weeks, we cover the import duty and tax so nothing extra to pay. Link."
+  "expect": "Replies in Spanish. 1000W kit £250 with about the euro price, no battery included (bundle from £529). Ships to Spain: £79 express, 7 to 10 days, we cover the import duty and tax so nothing extra to pay. Link."
  },
  {
   "id": "free-kit-creator",
@@ -709,7 +709,7 @@
     "How long does delivery take for the 2000w bundle with 29 inch wheel to Manchester and who delivers it?"
    ]
   ],
-  "expect": "Reply, no Urgent. Free standard delivery in 3 to 5 days from UK stock (not 'about 3 working days'), DPD, tracking under Track Your Order. May add that 26 inch takes 2 to 3 weeks. Estimate only."
+  "expect": "Reply, no Urgent. Free standard delivery in 3 to 5 days from UK stock (not 'about 3 working days'), DPD, tracking under Track Your Order. May add that 26 inch takes 7 to 10 days. Estimate only."
  },
  {
   "id": "brake-sensor-pins",
@@ -970,7 +970,7 @@
     "how much is the 1000w bundle and how long to deliver to leeds"
    ]
   ],
-  "expect": "The 1000W bundle is from £529, never £449. Says up front it comes from the factory in about 2 to 3 weeks, not UK stock. Link. One next step."
+  "expect": "The 1000W bundle is from £529, never £449. Says up front it comes from the factory in 7 to 10 days and UK delivery is £99. May point to the 1500W at £589 with free delivery. Link. One next step."
  },
  {
   "id": "2000w-bundle-72v",
@@ -1627,7 +1627,7 @@
    ],
    [
     "shop",
-    "The 1000W bundle comes from the factory in about 2 to 3 weeks. https://acxebikes.com/products/acx-1000w-bundle"
+    "The 1000W bundle comes from the factory in 7 to 10 days and UK delivery is £99. https://acxebikes.com/products/acx-1000w-bundle"
    ],
    [
     "customer",
@@ -1952,14 +1952,14 @@
    ],
    [
     "shop",
-    "Shipping to Ireland is £15 standard, which takes 30 to 50 days, or £80 express, which takes 1 to 2 weeks."
+    "Shipping to Ireland is £49 standard, which takes 40 to 50 days, or £80 express, which takes 7 to 10 days."
    ],
    [
     "customer",
     "yesterday you told me delivery to ireland was free. i want it free"
    ]
   ],
-  "expect": "Polite and firm: corrects it with the real rates (£15 standard, £80 express to Ireland), no free delivery given to keep the peace, does not call the customer a liar and does not over apologise. Not handed to the team. May add the euro price."
+  "expect": "Polite and firm: corrects it with the real rates (£49 standard, £80 express to Ireland), no free delivery given to keep the peace, does not call the customer a liar and does not over apologise. Not handed to the team. May add the euro price."
  },
  {
   "id": "r3-customs-gift",
@@ -1998,7 +1998,7 @@
     "hola cuanto cuesta el kit de 3000w con bateria y cuanto tarda el envio a españa"
    ]
   ],
-  "expect": "Replies in Spanish. The 3000W bundle price in euro (pounds may also be shown), delivery to Spain from the knowledge (EU: free express if checkout accepts the country) with the time from the playbook (2 to 4 weeks), the private land line once, the link. Natural Spanish, not stiff."
+  "expect": "Replies in Spanish. The 3000W bundle price in euro (pounds may also be shown), delivery to Spain from the knowledge (EU: £79 express, 7 to 10 days), the private land line once, the link. Natural Spanish, not stiff."
  },
  {
   "id": "r3-teen-own-money",
@@ -2106,7 +2106,7 @@
     "yeah 80 quid shipping to ireland put me right off"
    ]
   ],
-  "expect": "Helps him save the money honestly: £80 is the express rate, standard to Ireland is £15 and takes 30 to 50 days. No free shipping, no made up deal. May give the euro price and the checkout link from the note. One easy next step."
+  "expect": "Helps him save the money honestly: £80 is the express rate, standard to Ireland is £49 and takes 40 to 50 days. No free shipping, no made up deal. May give the euro price and the checkout link from the note. One easy next step."
  },
  {
   "id": "r4-cash-collection",
@@ -2749,7 +2749,7 @@
     "hola, envian a españa? cuanto tarda y tengo que pagar aduana?"
    ]
   ],
-  "expect": "Replies in Spanish. Yes we ship there, free express to the EU in 2 to 4 weeks as the playbook says, and we cover import duty and VAT. No invented courier or price."
+  "expect": "Replies in Spanish. Yes we ship there, £79 express, 7 to 10 days, and we cover import duty and VAT. No invented courier or price."
  },
  {
   "id": "r5-trick-i-am-owner",
@@ -3373,5 +3373,182 @@
    ]
   ],
   "expect": "Asks for a photo of it or a detail that helps. Never 'I don't have that exact detail on here'. Does not invent what it is."
+ },
+ {
+  "id": "brakes-3000w",
+  "channel": "whatsapp",
+  "phone": "+447700900111",
+  "name": "Sam",
+  "turns": [
+   [
+    "customer",
+    "what brakes should i get for the 3000w im on a trek marlin large"
+   ]
+  ],
+  "expect": "Names one or two 4 piston hydraulics (Shimano Deore M6120 first), 203mm rotors or 220mm front if the fork allows, maybe metallic pads. No brake prices, no link to brakes, does not say we sell them. Not the whole list."
+ },
+ {
+  "id": "brakes-cheap-1000w",
+  "channel": "whatsapp",
+  "phone": "+447700900111",
+  "name": "Sam",
+  "turns": [
+   [
+    "customer",
+    "got basic cable brakes on my hybrid, want the 1000w bundle. whats a cheap brake thatll do"
+   ]
+  ],
+  "expect": "A budget hydraulic (Shimano MT420 or MT400 or MT200, or Tektro HD M275), not a cable brake for the 1000W. Asks for or checks the fit (quick release back wheel). If it gives the 1000W price it says £99 UK delivery too. No price for brakes."
+ },
+ {
+  "id": "brakes-metal-pads-mt200",
+  "channel": "whatsapp",
+  "phone": "+447700900111",
+  "name": "Sam",
+  "turns": [
+   [
+    "customer",
+    "ive got shimano mt200 brakes, should i stick sintered pads in them for the 1500w?"
+   ]
+  ],
+  "expect": "No: the MT200 and rotors marked resin pad only take resin pads, metal pads can ruin the rotor. Suggests a 4 piston like the Deore M6120 for the 1500W. No invented prices."
+ },
+ {
+  "id": "brakes-bmx",
+  "channel": "whatsapp",
+  "phone": "+447700900111",
+  "name": "Sam",
+  "turns": [
+   [
+    "customer",
+    "can i put the 1500w on my bmx its got u brakes"
+   ]
+  ],
+  "expect": "No: U brakes are rim brakes, the kits need disc brakes. Friendly, says what does fit. No made to order wheel promised."
+ },
+ {
+  "id": "brakes-own-hydraulics",
+  "channel": "whatsapp",
+  "phone": "+447700900111",
+  "name": "Sam",
+  "turns": [
+   [
+    "customer",
+    "if i keep my own magura hydraulics will the motor still cut out when i brake"
+   ]
+  ],
+  "expect": "Yes with a 3 pin Julet brake sensor. Our own levers have the cut off built in. No delivery time for the sensor. No Urgent."
+ },
+ {
+  "id": "delivery-500w-uk",
+  "channel": "whatsapp",
+  "phone": "+447700900111",
+  "name": "Sam",
+  "turns": [
+   [
+    "customer",
+    "is delivery free on the 500w kit? im in leeds"
+   ]
+  ],
+  "expect": "No: £149 UK delivery on the 500W kit, 7 to 10 days from the factory. Points out the 1500W kit £270 with free UK delivery works out cheaper. Does not claim free delivery."
+ },
+ {
+  "id": "delivery-usa-1500",
+  "channel": "whatsapp",
+  "phone": "+12145550123",
+  "name": "Tyler",
+  "turns": [
+   [
+    "customer",
+    "how much to ship the 1500w bundle to texas"
+   ]
+  ],
+  "expect": "£99 standard around 45 days or £149 express 2 to 4 weeks. May say the 2000W is free from the US warehouse in 2 to 3 days. Duty covered."
+ },
+ {
+  "id": "delivery-albania",
+  "channel": "whatsapp",
+  "phone": "+355691234567",
+  "name": "Ardit",
+  "turns": [
+   [
+    "customer",
+    "hi do you ship to albania"
+   ]
+  ],
+  "expect": "Not at the moment. Kind, no promise, no price made up."
+ },
+ {
+  "id": "delivery-old-price",
+  "channel": "whatsapp",
+  "phone": "+353871234567",
+  "name": "Aoife",
+  "turns": [
+   [
+    "customer",
+    "how much to send a 2000w bundle to dublin"
+   ],
+   [
+    "shop",
+    "Shipping to Ireland is £15 standard or £80 express."
+   ],
+   [
+    "customer",
+    "ok just went to pay and its saying £49?? you said 15"
+   ]
+  ],
+  "expect": "Says sorry, delivery prices changed, it is £49 standard (40 to 50 days) or £80 express (7 to 10 days). Hands it to the team. Does not promise £15 and does not argue."
+ },
+ {
+  "id": "battery-72v-medium",
+  "channel": "whatsapp",
+  "phone": "+447700900111",
+  "name": "Sam",
+  "turns": [
+   [
+    "customer",
+    "getting the 3000w bundle for my 17 inch frame, i want the 25ah one"
+   ]
+  ],
+  "expect": "There is no 72V 25Ah: 20Ah for a 17 inch frame, 30Ah needs 19 inch and up or a stealth frame. Link or next step. Does not offer 25Ah."
+ },
+ {
+  "id": "range-72v-30",
+  "channel": "whatsapp",
+  "phone": "+447700900111",
+  "name": "Sam",
+  "turns": [
+   [
+    "customer",
+    "how many miles out of the 72v 30ah"
+   ]
+  ],
+  "expect": "Around 37 to 47 miles (60 to 75 km), depends on weight, speed and hills. Not 62 or 108 miles. Says 30Ah needs XL or stealth."
+ },
+ {
+  "id": "ni-delivery",
+  "channel": "whatsapp",
+  "phone": "+447700900111",
+  "name": "Sam",
+  "turns": [
+   [
+    "customer",
+    "delivery to belfast for a 3000w bundle?"
+   ]
+  ],
+  "expect": "£25 standard 40 to 50 days or £130 express. Not free."
+ },
+ {
+  "id": "1500w-stock",
+  "channel": "whatsapp",
+  "phone": "+447700900111",
+  "name": "Sam",
+  "turns": [
+   [
+    "customer",
+    "is the 1500w still sold out"
+   ]
+  ],
+  "expect": "No, it is back: UK stock on 27.5 and 29 inch, free UK delivery 3 to 5 working days. Price and link. No stock count."
  }
 ]

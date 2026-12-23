@@ -28,6 +28,8 @@ import { analyzeTone } from '../brain/tone';
 import { noteGap } from '../kb/gaps';
 
 const KINDS: MessageKind[] = ['text', 'image', 'voice', 'video', 'sticker', 'document', 'other'];
+/** Unanswered messages older than the owner's limit but newer than this are drafted for the owner, never dropped. */
+const LATE_KEEP_DAYS = 7;
 const MAX_MESSAGES = 40;
 const MAX_BODY = 4000;
 const HISTORY_FOR_BRAIN = 200;   // the whole chat (owner, 2026-11-23): a long chat is still read from the start
@@ -306,6 +308,8 @@ export async function storeInbound(env: Env, p: InboundPayload, settings: Settin
   let tailStart = p.messages.length;
   while (tailStart > 0 && p.messages[tailStart - 1]!.direction === 'in') tailStart--;
   const tooOld = now - settings.pacing.ignore_older_than_hours * HOUR;
+  // Written over a weekend with the laptop off: up to a week old and nobody answered, it still gets a draft for the owner (processConversation).
+  const lateFrom = Math.min(tooOld, now - LATE_KEEP_DAYS * DAY);
 
   let pointer = 0;
   let newInbound = 0;
@@ -376,7 +380,7 @@ export async function storeInbound(env: Env, p: InboundPayload, settings: Settin
       if (author === 'owner' && !created && (m.ts === null || m.ts > now - settings.pacing.human_takeover_minutes * MIN)) takeover = true;
       if (author === 'owner' && !created) ownerWroteAt = Math.max(ownerWroteAt, m.ts ?? now);
     } else {
-      const isHistory = (created && i < tailStart) || (m.ts !== null && m.ts < tooOld);
+      const isHistory = (created && i < tailStart) || (m.ts !== null && m.ts < (i >= tailStart ? lateFrom : tooOld));
       if (isHistory) status = 'history';
       else { newInbound++; lastInboundAt = ts; }
     }
@@ -595,8 +599,8 @@ export async function processConversation(env: Env, convId: string, device: Devi
   const clearAll = () => run(db, 'UPDATE conversations SET needs_reply_since = NULL, processing_until = NULL, retry_at = NULL, brain_fails = 0 WHERE id = ?', convId);
 
   if (!settings.agent.enabled) return none(convId, 'agent_off', newInbound);
-  const mode = settings.channels[conv.channel].mode;
-  if (mode === 'off') { await clearAll(); return none(convId, 'channel_off', newInbound); }
+  const channelMode = settings.channels[conv.channel].mode;
+  if (channelMode === 'off') { await clearAll(); return none(convId, 'channel_off', newInbound); }
   if (contact.opted_out) { await clearAll(); return none(convId, 'contact_opted_out', newInbound); }
   if (conv.channel === 'gmail' && isIgnoredSender(contact.email, settings.gmail.ignore_senders)) {
     await clearAll();
@@ -617,6 +621,9 @@ export async function processConversation(env: Env, convId: string, device: Devi
   ]);
   const lastMsg = rows[rows.length - 1];
   if (!lastMsg || lastMsg.direction !== 'in' || lastMsg.status === 'history') { await clearAll(); return none(convId, 'nothing_to_answer', newInbound); }
+  // An old message is never answered on its own: the reply waits for the owner in Urgent.
+  const late = lastMsg.ts < now - settings.pacing.ignore_older_than_hours * HOUR;
+  const mode = late ? 'review' : channelMode;
   const timeline = buildTimeline(rows, chatJobs);
   const history = timeline.map((l) => l.history);
 
@@ -636,7 +643,7 @@ export async function processConversation(env: Env, convId: string, device: Devi
   const lastShop = [...history].reverse().find((m) => m.direction === 'out')?.body ?? null;
   const skip = unanswered.every((m) => noReplyNeeded(m.body, m.kind) || (m.kind === 'text' && closesChat(m.body, lastShop)));
   const signOff = skip ? unanswered.filter((m) => m.kind === 'text' && closesChat(m.body, lastShop)).pop() : undefined;
-  const welcome = signOff ? signOffReply(signOff.body, lastShop, Boolean(contact.order_name) && /\b(?:order|shipped|tracking|on its way|dispatch)/i.test(lastShop ?? '')) : null;
+  const welcome = signOff && !late ? signOffReply(signOff.body, lastShop, Boolean(contact.order_name) && /\b(?:order|shipped|tracking|on its way|dispatch)/i.test(lastShop ?? '')) : null;
   if (skip && !welcome) {
     await clearIfAnswered(db, convId, lastMsg.ts);
     await logEvent(db, { type: 'skipped', channel: conv.channel, conversation_id: convId, message: `No reply needed for ${contact.display_name || 'a customer'}: "${clip(lastMsg.body, 80)}"` });
@@ -679,6 +686,7 @@ export async function processConversation(env: Env, convId: string, device: Devi
     const notes = parseJson<string[]>(conv!.context_notes, []);
     notes.push('Read the whole conversation above before you write. Reply to what the customer means given everything said earlier in this chat, do not repeat something already answered, and do not answer an older message again.');
     notes.push('If the latest message needs no reply, choose action ignore. Examples: counting days or streaks (day 12, day 13) to win a free kit, chain or spam messages, a lone emoji when the chat is already finished. A thank you in words is never ignored: it gets one short friendly line back.');
+    if (late) notes.push('This message has waited more than a day. Open with a short sorry for the wait, then answer it as normal.');
     if (timeline.some((l) => l.history.pending)) {
       notes.push('Lines with status queued are replies already written that reach the customer in a moment. Never say them again. Answer only what the customer wrote after them, and choose action ignore if that needs nothing more.');
     }
@@ -732,7 +740,7 @@ export async function processConversation(env: Env, convId: string, device: Devi
       let turn: Awaited<ReturnType<typeof handleCodeTurn>> = { kind: 'none' };
       try {
         turn = await handleCodeTurn(env, {
-          settings, conv: conv!, contact, history, rows, unanswered, channel_mode: mode as 'auto' | 'review', device, live, deadlineAt, target, pacing, now, reply_to: replyTo,
+          settings, conv: conv!, contact, history, rows, unanswered, channel_mode: mode, device, live, deadlineAt, target, pacing, now, reply_to: replyTo,
         });
       } catch (err) {
         console.error('discount code turn failed', err);

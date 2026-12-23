@@ -49,10 +49,10 @@ export const ownsOrder = (o: Pick<OrderNode, 'email' | 'phone' | 'shippingAddres
   Boolean(email && (o.email ?? '').toLowerCase() === email)
   || (phone.length >= 9 && [o.phone, o.shippingAddress?.phone].some((p) => digits(p).slice(-9) === phone.slice(-9)));
 
-/** UK stock: the 2000W and 3000W on 27.5 or 29 inch wheels, 3 to 5 days. Everything else 2 to 3 weeks. */
+/** UK stock: the 1500W, 2000W and 3000W on 27.5 or 29 inch wheels (live checkout, 2026-12-23). */
 export function ukStock(o: Pick<OrderNode, 'lineItems'>): boolean {
   const main = o.lineItems.nodes.filter((l) => /\b\d{3,4}\s?w\b/i.test(l.title));
-  return main.length > 0 && main.every((l) => /\b(2000|3000)\s?w\b/i.test(l.title) && /\b(27\.5|29)\b/.test(l.variantTitle ?? ''));
+  return main.length > 0 && main.every((l) => /\b(1500|2000|3000)\s?w\b/i.test(l.title) && /\b(27\.5|29)\b/.test(l.variantTitle ?? ''));
 }
 
 /** Working days (Monday to Friday) from one time to another. */
@@ -63,6 +63,24 @@ export function workingDaysBetween(from: number, to: number): number {
 }
 
 /** What the brain is told about one order, with the owner's rule for it already applied. */
+/**
+ * How long this order should take. Abroad and in Northern Ireland it is the time written on the delivery option they
+ * paid for ("FREE EU Express (2-4 weeks)"); without one there is no time to promise and 21 days counts as late.
+ */
+export function deliveryWindow(o: OrderNode, placed: number, now: number): { window: string; inside: boolean } {
+  const title = o.shippingLine?.title ?? '';
+  const mainland = (o.shippingAddress?.countryCodeV2 ?? 'GB') === 'GB' && !/northern ireland/i.test(title.replace(/only.*$/i, ''));
+  if (mainland) {
+    return ukStock(o)
+      ? { window: '3 to 5 working days from UK stock', inside: workingDaysBetween(placed, now) <= 5 }
+      : { window: '7 to 10 days from our factory', inside: now - placed <= 10 * DAY };
+  }
+  const t = /(\d+)(?:\s*(?:to|-|–)\s*(\d+))?\s*(?:working |business )?(day|week)s?/i.exec(title);
+  if (!t) return { window: 'the delivery option they chose at checkout, no time is written on this order so name none', inside: now - placed <= 21 * DAY };
+  const last = Number(t[2] ?? t[1]) * (/week/i.test(t[3]!) ? 7 : 1);
+  return { window: `${t[2] ? `${t[1]} to ${t[2]}` : `around ${t[1]}`} ${t[3]!.toLowerCase()}s, the delivery option they paid for`, inside: now - placed <= last * DAY };
+}
+
 export function describeOrder(o: OrderNode, now: number): string {
   const placed = Date.parse(o.createdAt);
   const items = o.lineItems.nodes.map((l) => `${l.title}${l.variantTitle ? ` (${l.variantTitle})` : ''}`).join(', ');
@@ -83,9 +101,7 @@ export function describeOrder(o: OrderNode, now: number): string {
     if (stuck) return `${head} It shipped on ${new Date(t.at).toISOString().slice(0, 10)} but the courier has not shown it as delivered after more than a week (${lines}). Give the tracking number and the link and ask them to check it. Do not hand it to the team, unless this chat already gave them this tracking number and they say it is stuck or lost (then category order_status).`;
     return `${head} It has shipped: ${lines}. Send the tracking number with the courier and the link shown here, name no other courier, and give the Track Your Order page ${TRACK_PAGE}.`;
   }
-  const uk = ukStock(o);
-  const inside = uk ? workingDaysBetween(placed, now) <= 5 : now - placed <= 21 * DAY;
-  const window = uk ? '3 to 5 days from UK stock' : 'about 2 to 3 weeks from our factory';
+  const { window, inside } = deliveryWindow(o, placed, now);
   if (inside) return `${head} It has not shipped yet and is still inside the usual window (${window}, we do not ship at weekends). Say tracking is not available yet because it is still being prepared, give that window, and say the tracking number is sent as soon as it ships. Do not hand this to the team.`;
   return `${head} It has not shipped yet and is past the usual window (${window}). Do not give a new date: say sorry, say tracking is not available yet and the team is on it, and hand it to the team (category order_status).`;
 }

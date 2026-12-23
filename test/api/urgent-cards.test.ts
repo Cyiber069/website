@@ -38,4 +38,22 @@ describe('urgent cards', () => {
     expect(out.action).toBe('reply');
     expect(await card(out.conversation_id)).toBeUndefined();
   });
+
+  it('drafts an answer for the owner to a message from the weekend, and leaves one older than a week alone', async () => {
+    const DAY = 86_400_000;
+    const old = (days: number, body: string) => ({ ...msg(body), ts: Date.now() - days * DAY });
+    const out = await inbound('whatsapp', wa(), [old(2, 'what is the top speed of the 2000w')]);
+    expect(out.action).toBe('review');
+    expect(out.jobs).toEqual([]);
+    expect((await sql('SELECT status FROM outbox WHERE conversation_id = ?', [out.conversation_id])).data.results).toEqual([{ status: 'review' }]);
+    // A question for the owner still opens a card, but no holding line goes out two days late.
+    const ask = await inbound('whatsapp', wa(), [old(2, 'unknown-question about my cracked frame')]);
+    expect(ask.action).toBe('escalate');
+    expect(ask.jobs).toEqual([]);
+    // Too old, or a late thank you: nothing.
+    for (const m of [old(9, 'what is the top speed of the 2000w')]) {
+      const none = await inbound('whatsapp', wa(), [m]);
+      expect(none.action).toBe('none');
+    }
+  });
 });

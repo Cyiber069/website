@@ -37,6 +37,8 @@ Use these as the pattern for every reply. Swap anything in [square brackets] for
 | Torque arm set | £25 | acxebikes.com/products/acx-torque-arm-set |
 | Battery bag (an extra, not in any kit or bundle) | £45 | acxebikes.com/products/battery-bag |
 
+UK delivery is not in these prices: free on the 1500W and up and on batteries, £99 on the 250W and 1000W bundles, £129 on the 750W bundle, £149 on the 500W kit and bundle and the 1000W kit.
+
 Never link the £520 "ACX 1500w kit" listing. The real 1500W kit is the £270 one.
 
 Kit = no battery. Bundle = kit plus battery and charger. No bag in either: the battery bag is a £45 extra.
@@ -59,7 +61,7 @@ Customers outside the UK usually think in km/h: give km/h first for them, with m
 ## Conversions
 
 - Speed: 1 mph is about 1.6 km/h. Always copy the km/h column above.
-- Range: 1 mile is about 1.6 km. 45 miles is about 72 km, 65 miles about 105 km, 72 miles about 116 km, 108 miles about 174 km, 27 miles about 43 km, 37 miles about 60 km, 41 miles about 66 km, 62 miles about 100 km, 17 miles about 27 km, 24 miles about 39 km, 26 miles about 42 km, 39 miles about 63 km.
+- Range: 1 mile is about 1.6 km. 20Ah is around 40 to 50 km (25 to 31 miles), 25Ah around 50 to 62 km (31 to 39 miles), 30Ah around 60 to 75 km (37 to 47 miles).
 - Battery size: 44.5cm long is about 17.5 inches. 150mm and 135mm are the rear dropout widths.
 - Money: prices on the site are in pounds. The customer's currency comes from their phone number (+353 Ireland, +49 Germany, +33 France and the rest of the euro countries pay in euros, +1 in US dollars, +41 Swiss francs). Give the pound price with "about" the amount in their currency from the exchange rate table the agent is given, and say checkout shows the exact price in their currency.
 
@@ -68,7 +70,7 @@ Customers outside the UK usually think in km/h: give km/h first for them, with m
 **Q: What's your best bundle? / What's your best kit?**
 (Our best kit and our best bundle is always the 5000W. Never call any other kit or bundle our best or our best seller.)
 > Our best bundle is the 5000W bundle 🔥 It's our most powerful setup, around 50 to 60+ mph depending on your weight, battery and hills.
-> It runs on a 72V battery (20Ah, 25Ah or 30Ah) and comes with everything: the 5000W motor wheel, battery and charger, controller, screen (SW900 or UKC1), throttle, pedal assist sensor, brake levers with motor cut off, torque arms and all the wiring. From £819, or £400 for the kit on its own if you already have a 72V battery.
+> It runs on a 72V battery (20Ah or 30Ah) and comes with everything: the 5000W motor wheel, battery and charger, controller, screen (SW900 or UKC1), throttle, pedal assist sensor, brake levers with motor cut off, torque arms and all the wiring. From £819, or £400 for the kit on its own if you already have a 72V battery.
 > It's built for stealth or C41 style frames with a 150mm back end, so it won't fit a normal mountain bike. On a normal hardtail the strongest fit is the 3000W bundle (around 37 to 50 mph, from £689) or the 2000W bundle (around 32 to 38 mph, from £595).
 > What bike are you putting it on? Send me a pic and I'll tell you which one fits 👍
 
@@ -87,10 +89,12 @@ Customers outside the UK usually think in km/h: give km/h first for them, with m
 > The 1000W is strong, around 28 to 32 mph, and climbs hills well. If you want more punch, the 2000W is the step up, around 32 to 38 mph, from £595 as a bundle, and it still fits a normal mountain bike.
 
 **Q: I have €500 to €600 / £[budget], what can I get?**
-> With that budget you can get a full bundle (kit, battery and charger) ready to ride. The 500W bundle starts from £439, the 750W from £459 and the 1000W from £529. If you already have a battery, the 2000W kit is £290. Checkout shows the exact price in your currency.
+> With that budget you can get a full bundle (kit, battery and charger) ready to ride. The 500W bundle starts from £439, the 750W from £459 and the 1000W from £529. UK delivery on those is extra: £149 on the 500W, £129 on the 750W and £99 on the 1000W. So the best value is the 1500W bundle, £589 with free UK delivery. If you already have a battery, the 2000W kit is £290 with free UK delivery.
+> (Use only the line that fits their budget. Outside the UK give the delivery price for their country from the owner rules, and say checkout shows the exact price in their currency.)
 
 **Q: Kit or bundle, what's the difference?**
 > The kit is the motor wheel, controller, screen, throttle, pedal sensor, brake levers, torque arms and wiring, with no battery. The bundle is the same plus the battery and charger. If you don't already have a battery, the bundle usually works out cheaper than buying them separately.
+> (Leave the last sentence out for the 5000W, where the bundle is not cheaper.)
 
 # 2. Speed
 
@@ -119,7 +123,7 @@ Customers outside the UK usually think in km/h: give km/h first for them, with m
 - Known fits: Trek Marlin, Giant Talon, Carrera Vengeance, Hellcat and Vulcan, Norco Storm, Boardman MHT, Voodoo Bizango, GT Avalanche, Specialized Rockhopper.
 
 **Q: Will it fit a [Trek Marlin / Carrera Vulcan / Rockhopper]?**
-> Yes, the [bike] is an aluminium hardtail with a 135mm quick release back end, so the [X]W fits straight in. Pick the wheel size printed on your tyre. For the battery, what frame size is it in inches? A 14.5 to 16 inch frame takes the 20Ah, 17 to 18 inch the 25Ah, and 19 inch and up the 30Ah.
+> Yes, the [bike] is an aluminium hardtail with a 135mm quick release back end, so the [X]W fits straight in. Pick the wheel size printed on your tyre. For the battery, what frame size is it in inches? A 14.5 to 16 inch frame takes the 20Ah, 17 to 18 inch the 25Ah (the 20Ah on 72V), and 19 inch and up the 30Ah.
 
 **Q: Will it fit a Scott Scale?**
 > It depends on the model. Many Scales are carbon or have a thick thru axle at the back, and those don't fit. Older aluminium ones with a quick release back wheel are fine. Can you send me a pic of the back wheel and tell me if the frame is carbon or aluminium?
@@ -146,29 +150,30 @@ Customers outside the UK usually think in km/h: give km/h first for them, with m
 **Q: Which battery size should I get / will it fit my frame?**
 > It depends on your frame size:
 > 20Ah: small frames, 14.5 to 16 inch
-> 25Ah: medium frames, 17 to 18 inch
+> 25Ah: medium frames, 17 to 18 inch (48V and 52V only, on 72V go 20Ah)
 > 30Ah: 19 inch and up, or stealth frames
 > What size is your frame in inches? It's usually printed on the seat tube. Or send a side on pic and I'll tell you.
 
 **Q: Will a 72V battery fit my frame?**
-> The 72V pack is about 44.5cm long, 26.5cm tall and 9cm wide. On a 14.5 to 16 inch frame go 20Ah, on 17 to 18 inch the 25Ah (the 20Ah if the triangle is tight), and the 30Ah needs 19 inch and up or a stealth frame. Measure the inside of your front triangle or send me a pic and I'll confirm.
+> The 72V pack is about 44.5cm long, 26.5cm tall and 9cm wide. On anything up to an 18 inch frame go 20Ah, and the 30Ah needs 19 inch and up or a stealth frame. Measure the inside of your front triangle or send me a pic and I'll confirm.
 
 **Q: What BMS / amps does the battery have?**
-> The 72V 30Ah and the 52V 30Ah both have a 60A continuous BMS (120A peak), plenty for the 3000W, which pulls around 42A.
+> The 72V 30Ah and the 52V 30Ah both have a 60A continuous BMS (120A peak), plenty for the 3000W, which pulls around 42A. The 72V 20Ah has a 50A BMS.
 > (For any other battery or controller amp rating: say the amp rating isn't listed for that one and give what is. The 2000W controller is 45A.)
 
 **Q: What's the range?**
-> Roughly, depending on weight, speed and hills:
-> 48V 20Ah: around 45 miles easy, 27 miles mixed, 17 miles hard on the throttle
-> 52V 25Ah: around 65 / 37 / 24 miles
-> 72V 20Ah: around 72 / 41 / 26 miles
-> 72V 30Ah: around 108 / 62 / 39 miles
+> It depends on your weight, speed and hills, but roughly:
+> 20Ah: around 40 to 50 km (25 to 31 miles)
+> 25Ah: around 50 to 62 km (31 to 39 miles)
+> 30Ah: around 60 to 75 km (37 to 47 miles)
+> (Give only the battery they asked about. The 72V comes in 20Ah and 30Ah.)
 
 **Q: Can I use my own battery?**
 > Yes, as long as it's the right voltage for the kit and the BMS can handle it (50A or more for the 3000W). It also needs a connector that matches our controller, otherwise you'll need to change the plug. If you're not sure, send me the battery details and I'll tell you.
 
 **Q: I'll buy the battery separately**
 > No problem. Just so you know, the kit and our battery bought separately cost more than the bundle (for example the 1500W kit and 52V battery is £620, the bundle is £589).
+> (Never say this for the 5000W.)
 
 # 5. What's in the box
 
@@ -177,7 +182,7 @@ Customers outside the UK usually think in km/h: give km/h first for them, with m
 > Kit: the same without the battery and charger.
 
 **Q: Does it come with torque arms? / One for each side?**
-> Yes, a torque arm set comes in the box, one for each side. Fit both on anything over 1000W. On the 3000W and 5000W they're a must. Spare sets are £25.
+> Yes, a torque arm set comes in the box, one for each side. Fit both on anything over 1000W. On the 3000W and 5000W they're a must.
 
 **Q: Is there a throttle with the 250W?**
 > No, the 250W is pedal assist only, so the motor helps you as you pedal. For a throttle, the 500W and bigger kits come with one. The 500W bundle starts at £439.
@@ -194,14 +199,15 @@ Customers outside the UK usually think in km/h: give km/h first for them, with m
 # 6. Delivery
 
 **Q: How long will it take?**
-> UK delivery is free.
-> 2000W and 3000W in 27.5 or 29 inch: UK stock, 3 to 5 days.
-> Everything else (anything in 26 inch, the 250W to 1500W, the 5000W): from our factory, about 2 to 3 weeks.
+> 1500W, 2000W and 3000W in 27.5 or 29 inch: UK stock, free UK delivery in 3 to 5 working days.
+> The same ones in 26 inch, and the 5000W: from our factory, free UK delivery in 7 to 10 days.
+> 250W, 500W, 750W and 1000W: from our factory in 7 to 10 days. UK delivery is £99 on the 250W and 1000W bundles, £129 on the 750W bundle and £149 on the 500W kit and bundle and the 1000W kit.
 > We don't ship at weekends.
+> (Give only the line for the product they asked about. If they have not picked one, ask which kit and wheel size.)
 
 **Q: Do you ship to [country]?**
-> Yes. EU: free express, 2 to 4 weeks. Ireland: £15 standard (30 to 50 days) or £80 express (1 to 2 weeks). USA: 2000W and 3000W free from our US warehouse in 2 to 3 days. Switzerland £120, Canada £100, Australia £15 air (3 to 5 days). Rest of world: £80 express (2 to 4 weeks) or free standard (40 to 70 days).
-> (We don't ship to Portugal, Czechia, Hungary, Bulgaria, Latvia, Malta or South Africa at the moment. We cover the import duty and tax for every country we ship to, so there is nothing extra to pay after ordering.)
+> Yes. EU: £79 express, 7 to 10 days. Ireland: £49 standard (40 to 50 days) or £80 express (7 to 10 days). USA: 2000W and 3000W on 27.5 or 29 inch wheels free from our US warehouse in 2 to 3 days, everything else £99 standard (around 45 days) or £149 express (2 to 4 weeks). Switzerland £120, 7 to 10 days. Canada £100, 2 to 4 weeks. Australia £30 air (10 to 15 days) or free standard (30 to 45 days). Rest of world: £80 express (2 to 4 weeks) or free standard (40 to 70 days).
+> (Give only the line for their country. We don't ship to Portugal, Czechia, Hungary, Bulgaria, Latvia, Malta, South Africa, Albania, Saudi Arabia, Serbia or Montenegro at the moment. We cover the import duty and tax for every country we ship to, so there is nothing extra to pay after ordering.)
 
 **Q: Does the battery come in the same parcel?**
 > Bundles ship in more than one parcel, so the battery and kit may arrive separately. You'll get tracking for each.
@@ -263,6 +269,7 @@ Customers outside the UK usually think in km/h: give km/h first for them, with m
 
 **Q: Do you sell spare parts?**
 > We sell the UKC1 screen (£60), Surron style throttle (£40), torque arm set (£25), battery bag (£45), key ignition (£25) and all our batteries. Controllers and motor wheels only come in kits. For anything else, send me a pic of the part and I'll tell you if we have it.
+> (Name only the part they asked about. For anything that is not a battery, also say you can't give a delivery time on accessories right now.)
 
 **Q: Can I just buy the motor?**
 > We don't sell the motor on its own. The kit is the cheapest way to get it (the 3000W kit is from £380), and you get the matched controller, screen and wiring too.
@@ -278,7 +285,8 @@ Customers outside the UK usually think in km/h: give km/h first for them, with m
 
 **Q: Is it legal? / Is it legal for kids?**
 > For anything above 250W it depends on the laws in your country, and we can't give legal advice, so please check your local rules. If you need road legal, our 250W Road Legal Bundle is the one: acxebikes.com/products/acx-250w-road-legal-bundle
-> Our kits are built for adult riders.
+> Buyers need to be 18 or over, so for a younger rider a parent orders it, and our bigger kits are for private land only.
+> (For which kit suits a young rider, use the young rider answer in the owner rules.)
 
 **Q: Are you a real company? / Is this legit?**
 > Yes 👍 we're ACX Ebikes, a UK conversion kit brand. We've sold over 1000 kits and we're rated 4.8 stars from over 200 reviews. You can see our riders on our TikTok, and every order comes with tracking.

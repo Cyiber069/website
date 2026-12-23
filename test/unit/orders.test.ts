@@ -29,7 +29,7 @@ describe('order questions', () => {
   it('knows which orders are UK stock', () => {
     expect(ukStock(order())).toBe(true);
     expect(ukStock(order({ lineItems: { nodes: [{ title: 'ACX 2000w bundle', variantTitle: '26 / Sw900 / 20ah' }] } }))).toBe(false);
-    expect(ukStock(order({ lineItems: { nodes: [{ title: 'ACX 1500w bundle', variantTitle: '29 / Sw900 / 20ah' }] } }))).toBe(false);
+    expect(ukStock(order({ lineItems: { nodes: [{ title: 'ACX 1500w bundle', variantTitle: '29 / Sw900 / 20ah' }] } }))).toBe(true);
   });
 
   it('counts working days without weekends', () => {
@@ -54,8 +54,20 @@ describe('order questions', () => {
     expect(late).toMatch(/past the usual window/);
     expect(late).toMatch(/order_status/);
     const factory = order({ lineItems: { nodes: [{ title: 'ACX 1000w bundle', variantTitle: '26 / Sw900 / 20ah' }] } });
-    expect(describeOrder(factory, Date.parse('2026-11-30T10:00:00Z'))).toMatch(/2 to 3 weeks/);
-    expect(describeOrder(factory, Date.parse('2026-11-30T10:00:00Z'))).toMatch(/being prepared/);
+    expect(describeOrder(factory, Date.parse('2026-11-25T10:00:00Z'))).toMatch(/7 to 10 days from our factory.*being prepared/);
+    expect(describeOrder(factory, Date.parse('2026-11-28T10:00:00Z'))).toMatch(/past the usual window/);
+  });
+
+  it('uses the time on the delivery option an order abroad paid for', () => {
+    const day = (n: number) => Date.parse('2026-11-16T10:00:00Z') + n * DAY;
+    const to = (countryCodeV2: string, title: string | null) => order({ shippingAddress: { countryCodeV2 }, shippingLine: { title } });
+    expect(describeOrder(to('BE', 'FREE EU Express (2-4 weeks) *ETA'), day(20))).toMatch(/2 to 4 weeks.*being prepared/);
+    expect(describeOrder(to('BE', 'FREE EU Express (2-4 weeks) *ETA'), day(29))).toMatch(/past the usual window/);
+    expect(describeOrder(to('IE', 'Standard (40 to 50 days)'), day(45))).toMatch(/40 to 50 days.*being prepared/);
+    expect(describeOrder(to('US', 'Standard, around 45 days'), day(30))).toMatch(/around 45 days.*being prepared/);
+    expect(describeOrder(to('GB', 'Northern Ireland Standard (40 to 50 days)'), day(20))).toMatch(/40 to 50 days.*being prepared/);
+    expect(describeOrder(to('GB', 'FREE Standard Shipping, England, Scotland and Wales only (3'), day(9))).toMatch(/3 to 5 working days.*past|past.*3 to 5 working days/);
+    expect(describeOrder(to('FR', 'Shipping'), day(5))).toMatch(/name none/);
   });
 
   it('hands over stuck tracking and cancelled orders', () => {
