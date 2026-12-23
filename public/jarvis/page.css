@@ -87,7 +87,7 @@ label.switch { display: flex; align-items: center; gap: 10px; padding: 7px 0; cu
 #bar { display: flex; gap: 6px; width: min(600px, 100%); padding: 6px; border-radius: 15px; border: 1px solid var(--line); background: rgba(20, 17, 15, .8); backdrop-filter: blur(20px); transition: border-color .3s, box-shadow .3s; }
 #type { flex: 1; background: none; border: 0; } #type:focus-visible { outline: none; } #bar:focus-within { border-color: rgba(255, 201, 138, .4); }
 #bar button { border: 0; } #bar #talk { background: var(--ink); color: #14100c; font-weight: 600; flex: none; min-width: 128px; } body.awake #bar #talk { background: rgba(255, 226, 196, .14); color: var(--ink); } body.stoppable #bar #talk { background: var(--ember); color: #1b0a02; } #level { color: var(--dim); font-size: 13px; }
-#mic { display: flex; align-items: center; gap: 3px; width: 46px; justify-content: center; } #mic i { width: 3px; height: 5px; border-radius: 2px; background: var(--faint); transition: height .09s; }
+#mic { display: flex; align-items: center; gap: 3px; width: 46px; justify-content: center; } #mic i { width: 3px; height: 5px; border-radius: 2px; background: var(--faint); }
 body.awake #mic i { background: var(--ember); } body.awake #bar { border-color: rgba(255, 122, 60, .55); box-shadow: 0 0 50px rgba(255, 100, 40, .16); } body.deaf #mic { opacity: .4; }
 body.first #side, body.first #foot { opacity: 0; pointer-events: none; } body.first #cards { inset: 0; width: auto; max-height: none; place-content: center; } body.first #cards section:not(#setup) { display: none; }
 body.first #setup { width: min(460px, 90vw); padding: 34px 36px; text-align: center; } body.first #setup h1 { font: 650 35px/1.05 var(--face); letter-spacing: -.02em; } body.first #setup p { font-size: 15px; } body.first #setup .main { width: 100%; padding: 13px; font-size: 16px; margin-top: 20px; }
@@ -99,4 +99,5 @@ body.over::after { content: 'Drop it here'; position: fixed; inset: 16px; border
 [hidden] { display: none !important; }
 ::-webkit-scrollbar { width: 8px; } ::-webkit-scrollbar-thumb { background: rgba(255, 226, 196, .14); border-radius: 4px; }
 @media (max-width: 1080px) { #cards { width: 260px; } #foot { right: 290px; } .talk .jarvis { font-size: 19px; } }
+@media (max-width: 1340px) { #panel { bottom: calc(34vh + 90px); } body:has(#panel:not([hidden])) #foot { right: 16px; } } /* no room beside each other: what he says goes under the panel */
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

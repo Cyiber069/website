@@ -300,7 +300,7 @@ export function space(canvas, { onPick, onCore, onHover, labels, steady }) {
   let last = performance.now(), hidden = false, cost = 0, drawn = 0; const gl = renderer.getContext(), one = new Uint8Array(4);
   function frame(now) {
     // Thirty pictures a second while he talks or works, more while the owner turns it, twenty when nothing happens. None at all while they work in another app.
-    if (hidden && !intro && drawn > 2) { last = now; return; }
+    if (hidden && !intro && drawn > 2) { setTimeout(() => { if (hidden) renderer.setAnimationLoop(null); }); return; } // three asks for the next frame after this one, so not from in here
     if (now - last < (intro || drag ? 14 : at.level > 0.02 || at.busy > 0.05 ? 31 : 47)) return;
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     fit(); u.uTime.value += calm ? dt * 0.2 : dt;
@@ -354,6 +354,6 @@ export function space(canvas, { onPick, onCore, onHover, labels, steady }) {
     group(g) { at.group = GROUPS.indexOf(g); if (at.group < 0) return this.view(at.wantForm ? 'brain' : at.wantLine ? 'time' : 'universe'); if (!at.wantForm && !at.wantLine) { at.wantLook.copy(centre[at.group]); at.wantDist = 19; } },
     focus(title) { const i = map.stars.findIndex((s) => s.title.toLowerCase() === title.toLowerCase()); if (i < 0) return; lit.set(i, performance.now() + 9000); at.wantLook.copy(where(i, w3)); at.wantDist = at.wantForm ? 15 : 12; },
     light(titles) { for (const t of titles) { const i = map.stars.findIndex((s) => s.title.toLowerCase() === t.toLowerCase()); if (i >= 0) lit.set(i, performance.now() + 9000); } },
-    level(v) { at.wantLevel = Math.min(1, v); }, busy(v) { at.wantBusy = v ? 1 : 0; }, hide(v) { hidden = v; }, cost: () => ({ ms: Math.round(cost), quality, frames: drawn }),
+    level(v) { at.wantLevel = Math.min(1, v); }, busy(v) { at.wantBusy = v ? 1 : 0; }, hide(v) { hidden = v; if (!v) { last = performance.now(); renderer.setAnimationLoop(frame); } }, cost: () => ({ ms: Math.round(cost), quality, frames: drawn }),
   };
 }

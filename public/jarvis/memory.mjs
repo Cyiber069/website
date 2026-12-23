@@ -5,12 +5,14 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { factLine, live, retire, SOURCES, told } from './mind.mjs';
+import { factLine, live, load, retire, save, SOURCES, told } from './mind.mjs';
 
 export const GROUPS = ['me', 'people', 'money', 'business', 'decisions', 'ideas', 'routine', 'taste', 'chats', 'other'];
 const SMALL = new Set('a an and are as at be been but by can could did do does for from get got had has have he her him his how i if in into is it its just like me my now of ok on or our out please she so some tell than that the their them then there they this to up us was we were what when where which who why will with would you your hey jarvis claude about go know make want need'.split(' '));
 export const words = (t) => [...new Set((String(t).toLowerCase().match(/[\p{L}\p{N}]{2,}/gu) || []).filter((w) => !SMALL.has(w)))];
-const SECRETS = /\b(?:sk-[a-z0-9_-]{16,}|shpat_\w+|gh[pousr]_\w{20,}|AKIA\w{12,}|xox[abp]-\S+)|\b(?:\d[ -]?){13,19}\b|\b(?:password|passcode|pin|cvv)\s*(?:is|:|=)\s*\S+/i;
+const SECRETS = /\b(?:sk-[a-z0-9_-]{16,}|shpat_\w+|gh[pousr]_\w{20,}|AKIA\w{12,}|xox[abp]-\S+)|\b(?:password|passcode)\s*(?:is|:|=)\s*\S+|\b(?:pin|cvv)\s*(?:is|:|=)\s*\d{3,}/i;
+/** A number in the form of a card, that also passes the sum every card has. A phone number or an order id is neither. */
+const card = (t) => [...String(t).matchAll(/\b(?:[2-6]\d{3}(?:[ -]?\d{4}){3}|3[47]\d\d[ -]?\d{6}[ -]?\d{5})\b/g)].some(([m]) => [...m.replace(/\D/g, '')].reverse().reduce((s, d, i) => s + (i % 2 ? (d * 2 > 9 ? d * 2 - 9 : d * 2) : +d), 0) % 10 === 0);
 const clean = (t) => String(t).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').replace(/^[ .]+|[ .]+$/g, '').slice(0, 90);
 
 export function parseNote(text, file) {
@@ -28,7 +30,7 @@ const HOME_LIFE = /\b(?:home address|date of birth|passport|national insurance|i
 export function memory(home, owner = () => '') {
   const root = join(home, 'memory'), BOOKS = join(dirname(fileURLToPath(import.meta.url)), 'knowledge.txt'), NEVER = join(home, 'never.json');
   /** Names and words the owner does not want in here, kept only on this laptop. */
-  const never = () => { try { return JSON.parse(readFileSync(NEVER, 'utf8')); } catch { return []; } };
+  const never = () => load(NEVER, []);
   const kin = (t) => family(owner()).test(t), barred = (t) => kin(t) || HOME_LIFE.test(t) || never().some((w) => new RegExp(`(?<![\\p{L}\\p{N}])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'iu').test(t));
   /** Out of sight and out of every search. In .removed for when it was a mistake, gone for good after a month. */
   const away = (file, body) => { const d = join(root, '.removed'); mkdirSync(d, { recursive: true }); writeFileSync(join(d, `${Date.now()} ${basename(file)}`), body, { mode: 0o600 }); };
@@ -72,7 +74,7 @@ export function memory(home, owner = () => '') {
     /** The owner wants somebody or something out for good: the notes about it go, the lines in other notes go, and it is never saved again. */
     bar(name) {
       const w = String(name).trim(); if (w.length < 2) throw new Error('Which name or word?');
-      if (!never().some((x) => x.toLowerCase() === w.toLowerCase())) writeFileSync(NEVER, JSON.stringify([...never(), w]), { mode: 0o600 });
+      if (!never().some((x) => x.toLowerCase() === w.toLowerCase())) save(NEVER, JSON.stringify([...never(), w]));
       return this.sweep();
     },
     /** Takes what may not be in here out of every note. Returns how many notes changed. */
@@ -85,7 +87,7 @@ export function memory(home, owner = () => '') {
         const keep = x.body.split('\n').filter((l) => !barred(l)), text = keep.filter((l) => l.trim() && !/^related:/i.test(l)).join('');
         away(x.file, raw); n += 1;
         // Somebody whose note begins with being family: the whole person goes, and the name out of all other notes too.
-        if (x.group === 'people' && kin(x.body.split(/(?<=[.!?])\s|\n/).slice(0, 2).join(' '))) { rmSync(x.file); if (x.title.split(' ').length < 4 && !never().includes(x.title)) return n + this.bar(x.title); } else if (!text) rmSync(x.file); else writeFileSync(x.file, `${raw.slice(0, raw.length - raw.trimStart().length)}${x.head ? `---\n${x.head}\n---\n` : ''}${keep.join('\n')}\n`, { mode: 0o600 });
+        if (x.group === 'people' && kin(x.body.split(/(?<=[.!?])\s|\n/).slice(0, 2).join(' '))) { rmSync(x.file); if (x.title.split(' ').length < 4 && !never().includes(x.title)) return n + this.bar(x.title); } else if (!text) rmSync(x.file); else save(x.file, `${raw.slice(0, raw.length - raw.trimStart().length)}${x.head ? `---\n${x.head}\n---\n` : ''}${keep.join('\n')}\n`);
       }
       return n;
     },
@@ -95,16 +97,16 @@ export function memory(home, owner = () => '') {
     remember({ title, group, text, source, from, wrong = '' }) {
       const t = clean(title), body = String(text).trim();
       if (!t || !body) throw new Error('A memory needs a title and a text.');
-      if (SECRETS.test(body)) throw new Error('That looks like a password, key or card number. Those are never saved in memory.');
+      if (SECRETS.test(body) || card(body)) throw new Error('That looks like a password, key or card number. Those are never saved in memory.');
       if (barred(`${t} ${body}`)) throw new Error('The owner does not want family or private life in memory. Not saved, and do not bring it up.');
       // The same wrong number in another note about the business goes too, when it is named clearly enough.
-      const others = (mine) => { if (words(wrong).length < 2 || !/\d/.test(wrong)) return 0; let n = 0; for (const x of notes()) { if (x.title === mine || !['money', 'business', 'decisions'].includes(x.group)) continue; const r = retire(x.body, wrong); if (r.n) { writeFileSync(x.file, readFileSync(x.file, 'utf8').replace(x.body, () => r.body), { mode: 0o600 }); n += r.n; } } return n; };
+      const others = (mine) => { if (words(wrong).length < 2 || !/\d/.test(wrong)) return 0; let n = 0; for (const x of notes()) { if (x.title === mine || !['money', 'business', 'decisions'].includes(x.group)) continue; const r = retire(x.body, wrong); if (r.n) { save(x.file, readFileSync(x.file, 'utf8').replace(x.body, () => r.body)); n += r.n; } } return n; };
       const there = find(t), line = body.includes('\n') ? body : factLine(body, from);
       if (there) {
-        if (live(there).some((f) => f.text.toLowerCase() === body.toLowerCase())) return there;
-        const gone = wrong ? retire(there.body, wrong).n : 0;
+        const same = (f) => f.text.toLowerCase() === body.toLowerCase(), known = body.includes('\n') ? there.body.includes(body) : live(there).some(same); if (known && !wrong) return there;
+        const retired = wrong ? retire(there.body, wrong, body) : { n: 0 }, gone = retired.n;
         const raw = readFileSync(there.file, 'utf8').replace(/^(---\r?\n[\s\S]*?\bdate:).*$/m, `$1 ${today()}`);
-        writeFileSync(there.file, `${(wrong ? raw.replace(there.body, () => retire(there.body, wrong).body) : raw).trimEnd()}\n${line}\n`, { mode: 0o600 });
+        save(there.file, `${(wrong ? raw.replace(there.body, () => retired.body) : raw).trimEnd()}\n${known ? '' : `${line}\n`}`);
         return { ...find(t), retired: gone + others(t) };
       }
       const g = GROUPS.includes(group) ? group : 'other';

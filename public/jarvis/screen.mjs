@@ -16,7 +16,14 @@ function run([act, x, y, text]) {
   } else if (act === 'scroll') { mouse($.kCGEventMouseMoved, $.kCGMouseButtonLeft, 0); $.CGEventPost(tap, $.CGEventCreateScrollWheelEvent(null, $.kCGScrollEventUnitLine, 1, text === 'up' ? 8 : -8)); }
   else {
     const se = Application('System Events');
-    if (act === 'type') return se.keystroke(text);
+    if (act === 'type') {
+      if (/^[\\x20-\\x7e\\s]*$/.test(text)) return se.keystroke(text);
+      const me = Application.currentApplication(); me.includeStandardAdditions = true; // an emoji or an accent is no key: it goes in by pasting, and the clipboard is put back
+      let old; try { old = me.theClipboard(); } catch (e) {}
+      me.setTheClipboardTo(text); wait(0.1); se.keystroke('v', { using: 'command down' }); wait(0.5);
+      if (old !== undefined) try { me.setTheClipboardTo(old); } catch (e) {}
+      return;
+    }
     const parts = text.toLowerCase().split('+'), key = parts.pop(), using = parts.map((k) => ({ cmd: 'command down', ctrl: 'control down', control: 'control down', command: 'command down', alt: 'option down', option: 'option down', shift: 'shift down' })[k]).filter(Boolean);
     const code = { enter: 36, return: 36, tab: 48, space: 49, backspace: 51, delete: 51, escape: 53, esc: 53, left: 123, right: 124, down: 125, up: 126, home: 115, end: 119, pageup: 116, pagedown: 121 }[key];
     if (code !== undefined) se.keyCode(code, { using }); else se.keystroke(key, { using });

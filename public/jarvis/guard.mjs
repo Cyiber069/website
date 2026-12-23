@@ -14,7 +14,7 @@ const SHELL = [
   [/\b(?:brew|npm|pnpm|yarn|pip3?|winget|choco|scoop|apt|cargo)\s+(?:-\S+\s+)*(?:install|add|i|uninstall|remove)\b/i, 'install or remove software'],
   [/\bgit\s+(?:-\S+\s+)*(?:push|reset\s+--hard|clean)\b|\bgh\s+(?:pr|repo|release)\s+(?:create|merge|delete)/i, 'change a code project online'],
   [/\bcurl\b.*(?:\s-(?:d|F|T|X)\b|--data|--form|--upload|--request)|invoke-(?:webrequest|restmethod).*-(?:method|body)|\b(?:scp|rsync|sftp|ftp|nc)\s/i, 'send data out of the laptop'],
-  [/\b(?:mail|sendmail|osascript|powershell).*\b(?:send|imessage|outgoing message)\b/i, 'send a message'],
+  [/\b(?:mail|sendmail|powershell).*\b(?:send|imessage|outgoing message)\b|\bosascript\b[\s\S]*\b(?:send|imessage|outgoing message)\b/i, 'send a message'],
   [/\bosascript\b[\s\S]*\bdelete\b|\bto (?:the )?trash\b/i, 'delete something'],
   [/\bopen\b[^;&|\n]*\b(?:tel|sms|imessage|facetime(?:-audio)?):/i, 'call or message somebody'],
   [/\bshortcuts\s+run\b/i, 'run a shortcut'],
@@ -24,13 +24,13 @@ const SHELL = [
   [/\bmv\b.*\.Trash\b/i, 'delete something'],
   [/\bcurl\b.*(?:\s-\w*X\s*(?:POST|PUT|PATCH|DELETE)|\s--json\b)|\bwget\b.*--(?:post|body|method)/, 'send data out of the laptop'], // no i here: curl -x is something else
   [/launchctl|crontab|schtasks|\bdefaults\s+write|\breg\s+(?:add|delete)|new-service/i, 'change what starts by itself'],
-  [/\bsecurity\s+(?:find|dump)|\bcmdkey\b|\.(?:ssh|aws|gnupg|env|acx|key)\b|\blogin data\b|\bcookies\b|\.credentials\b/i, 'open saved logins'],
+  [/\bsecurity\s+(?:find|dump)|\bcmdkey\b|\.(?:ssh|aws|gnupg|acx)\b|(?<!process)\.env\b|(?<!\w)\.key\b|\blogin data\b|\bcookies\b|\.credentials\b/i, 'open saved logins'],
 ];
 const SECRET = /(?:^|[\\/])(?:\.ssh|\.aws|\.gnupg|keychains?|\.acx|\.key|\.env[^\\/]*|login data|cookies|\.credentials\.json)(?:[\\/]|$)/i;
 const READS = /^(?:graphql_(?:query|schema)|get|list|search|read|query|find|fetch|show|describe|browse|preview|explore|check|count|view|balance|status|help|guide|open|store|info|use_skill$|switch_shop$)/i;
 const WRITES = /send|reply|forward|publish|create|update|edit|delete|remove|(?:^|_)(?:set|add|put|post|run|move|book|share|write|pay|buy)(?:_|$)|charge|refund|cancel|launch|generate|execute|upload|archive|mutation|invite|trash|approve|dismiss|invoke|deploy|purchase|pause|resume/i;
 /** Harmless, though their names sound like a change: music, prices, waiting. */
-const EASY = /^(?:(?:pause|resume|start|transfer)_playback|skip_to_(?:next|previous)|seek_to_position|set_(?:volume|shuffle|repeat|sleep_timer)|clear_sleep_timer|add_to_queue|suggest_time|jobs_wait|models_explore|apps_(?:search|describe)|estimate_\w+_cost|meta_ads_(?:read|tools)|ads_studio_(?:quote|get_\w+|list_\w+)|tiktok_(?:accounts|publish_status)|video_analysis_(?:status|jobs)|transactions|workspace_usage|research_\w+|compare_brands)$/;
+const EASY = /^(?:(?:pause|resume|start|transfer)_playback|skip_to_(?:next|previous)|seek_to_position|set_(?:volume|shuffle|repeat|sleep_timer)|clear_sleep_timer|add_to_queue|suggest_time|jobs_wait|models_explore|apps_(?:search|describe)|estimate_\w+_cost|meta_ads_(?:read|tools)|ads_studio_(?:quote|get_\w+|list_\w+)|tiktok_(?:accounts|publish_status)|video_analysis_(?:status|jobs)|transactions|workspace_usage|research_\w+|compare_brands|get_\w+_(?:job|status)|(?:moodboard|website|video_generation)_status|job_display|workspace_credits|show_plans_and_credits)$/;
 
 const bare = (t) => String(t).toLowerCase().replace(/['’]/g, '').match(/[\p{L}\p{N}]+/gu) ?? [];
 const FILL = new Set('a an and the to it is are was be of in on at for so that this we you i me my your our us they them he she him her hi hey hello dear thanks thank please just ok okay will can do have has'.split(' '));
@@ -47,7 +47,10 @@ export function ordered(said, to, text) {
 
 /** Why a tool call needs the owner's yes, in plain words. '' when it does not. */
 export function needsYes(tool, input = {}, home = '') {
-  if (/^(?:Bash|PowerShell|Monitor|mcp__jarvis__terminal)$/.test(tool)) return SHELL.find(([re]) => re.test(String(input.command ?? '')))?.[1] ?? '';
+  if (/^(?:Bash|PowerShell|Monitor|mcp__jarvis__terminal)$/.test(tool)) {
+    const line = `${String(input.command ?? '').replace(/\\\r?\n/g, ' ')} `; // a command that goes on on the next line is one command
+    return SHELL.find(([re]) => re.test(line))?.[1] ?? '';
+  }
   const file = String(input.file_path ?? input.notebook_path ?? input.path ?? '');
   if (/^(?:Read|Grep|Glob|Write|Edit|NotebookEdit)$/.test(tool)) {
     if (SECRET.test(file)) return 'open saved logins';

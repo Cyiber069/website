@@ -2,6 +2,7 @@
 // on the laptop: a docs.google.com link and a line with its tabs, "Tabs: Summary, Prices, Orders". Never in this file.
 const OLD = 10 * 60_000;
 const link = /docs\.google\.com\/spreadsheets\/d\/([\w-]{20,})/;
+import { live } from './mind.mjs';
 const cache = new Map(); // id/tab -> { at, rows }
 
 /** Lines of a csv file, with quotes, commas and line breaks inside a cell. */
@@ -29,8 +30,9 @@ const head = (tab) => HEAD[tab] ?? (/cost/i.test(tab) ? HEAD.costs : []);
 const say = (tab, r) => r.map((v, i) => (v && v !== '-' ? `${head(tab)[i] ?? 'also'}: ${v}` : '')).filter(Boolean).join(', ');
 
 export function profitSheet(notes, get = fetch) {
-  const note = () => notes().find((n) => link.test(n.body))?.body ?? '';
-  const id = () => link.exec(note())?.[1], tabs = () => /^tabs:\s*(.+)$/im.exec(note())?.[1].split(/\s*,\s*/).map((t) => t.replace(/[. ]+$/, '')) ?? ['Summary', 'Prices', 'Orders'];
+  /** The newest link that still holds: a new sheet for the new year replaces the old one. The tabs can stand in another note. */
+  const id = () => notes().flatMap((n) => live(n).filter((f) => link.test(f.text))).sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))[0]?.text.match(link)[1];
+  const tabs = () => notes().map((n) => /^(?:\d{4}-\d\d-\d\d[^:]*: )?tabs:\s*(.+)$/im.exec(n.body)?.[1]).find(Boolean)?.split(/\s*,\s*/).map((t) => t.replace(/[. ]+$/, '')) ?? ['Summary', 'Prices', 'Orders'];
   async function rows(tab) {
     const key = id(); if (!key) throw new Error('No profit sheet is known yet. Ask the owner for its link once and remember it.');
     const had = cache.get(`${key}/${tab}`); if (had && Date.now() - had.at < OLD) return had.rows;

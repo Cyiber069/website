@@ -1,6 +1,6 @@
 # ACX Agent checkpoint
 
-Updated 2026-12-22. Keep this short: what is live, decisions, next action. Private business facts are not kept here (they are in Jarvis's memory on the laptop).
+Updated 2026-12-23. Keep this short: what is live, decisions, next action. Private business facts are not kept here (they are in Jarvis's memory on the laptop).
 
 ## Live (branch claude/brave-mccarthy-rp1440, auto deployed by Cloudflare on push)
 - Site: https://acxagent.kgosimosupi305.workers.dev, extension 0.7.7.
@@ -21,7 +21,7 @@ Updated 2026-12-22. Keep this short: what is live, decisions, next action. Priva
 - Credits are short: cheapest model for small work.
 
 ## Waiting for the owner
-- Paste the install line again on the MacBook (version 4), scan the WhatsApp Business code once, download the new memory pack from the chat (it goes in by itself from Downloads). If something fails read `~/Jarvis/jarvis.log`.
+- Paste the install line one more time on the MacBook. From then on Jarvis brings in each push by himself (`heal.mjs`), only new parts need the line again. Then scan the WhatsApp Business code once, download the new memory pack from the chat (it goes in by itself from Downloads). If something fails read `~/Jarvis/jarvis.log`.
 - Shop: the four home page reviews are the same words as on another shop, six help pages open empty, the Christmas timer ends 25 December.
 - Switch on notifications on the phone (dashboard) for Jarvis alerts. Keep the dashboard Jarvis off when the app is on.
 - Extension 0.7.7 on every laptop. The four taps on the Recovery screen.

@@ -22,12 +22,14 @@ export function called(text) {
 // The conversation of the laptop app. CUT stops what he says or does, BYE ends the talk.
 /** A sentence that is clearly not over yet. */
 const UNFINISHED = /(?:,|\b(?:and|but|or|so|because|that|the|a|an|to|with|for|of|in|on|if|then|like|um|uh|my|your|his|her|their|is|are|was|can you|i want|i need))[\s.…]*$/i;
-export const CUT = /^(?:(?:please|jarvis|ok|okay|no|hey) )*(?:stop|stop it|stop that|stop talking|shut up|be quiet|quiet|wait|hold on|pause)(?: (?:please|jarvis))*$/;
+/** A whole order that ends in one of those words: "Turn it on." "Send that." */
+const SHORT = /^\W*(?:(?:please|now|ok|okay|yes|yeah|jarvis),? )*(?:turn|switch|put|log|sign|send|delete|read|do|open|play|show|save|keep|use|try|fix|like|remember|forget|i think) .{0,25}\b(?:that|on|in|so)\.\s*$|^\W*do (?:that|so)\.\s*$/i;
+export const CUT = /^(?:(?:please|jarvis|ok|okay|no|hey|yeah) )*(?:stop|shut up|be quiet|quiet|wait|hold on|pause|cancel|never ?mind|forget it)(?: (?:stop|talking|it|that|now|please|jarvis|wait|no))*$/;
 export const BYE = /^(?:(?:ok|okay|alright|cool|no|nah|nope|yes|yeah|yep|thanks|thank you|and) )*(?:that's all(?: for now)?|that is all|that's it(?: for now)?|goodbye|bye|go to sleep|stop listening|talk (?:to you )?later|see you(?: later)?|i'm done|we're done|nothing else)(?: (?:thanks|things|thank you|jarvis|for now))*$/;
 /** How long he waits for more before he answers. Somebody in the middle of a longer story stops to think, so the more was said the
  *  longer. Measured on 392 pauses of real people (LiveKit eot-bench): the old half a second cut off half of them. Whoever goes on
  *  after it is joined again before he says a word, so a question goes out a little sooner. */
-export const pause = (t) => (/^\W*(?:yes|yeah|no|nope|stop|send it|do it|go ahead|ok|okay)\W*$/i.test(t) ? 300 : UNFINISHED.test(t) ? 3200 : /\?\s*$/.test(t) ? 800 : t.trim().split(/\s+/).length <= 6 ? 1000 : 1500);
+export const pause = (t) => (/^\W*(?:yes|yeah|no|nope|stop|send it|do it|go ahead|ok|okay)\W*$/i.test(t) ? 300 : UNFINISHED.test(t) && !SHORT.test(t) ? 3200 : /\?\s*$/.test(t) ? 800 : t.trim().split(/\s+/).length <= 6 ? 1000 : 1500);
 
 const YES = /^(?:(?:yes|yeah|yep|yup|sure|ok|okay|perfect|great|good|please|now|just|and|go ahead|send (?:it|that|this|the draft|the message|the reply|your reply|your draft)|send|do it|go for it|that's (?:good|fine|perfect)|(?:looks|sounds) good)\s*)+$/;
 const CHANGE = /^(?:(?:no|nah|actually|wait|yeah|but|please|can you|let's)[\s,]+)*(?:change|redo|rewrite|try again|write it again|say it again differently)\b(?:\s+(?:it|that|this|the message|the reply))?(?:\s+to(?:\s+say)?\b)?\s*(.*)$/i;
@@ -98,10 +100,12 @@ export function place(words, search = false) {
   const google = { url: `https://www.google.com/search?q=${encodeURIComponent(words.trim())}`, name: `a search for ${words.trim()}`, known: false };
   if (!t) return null;
   if (search) return google;
+  // only: nothing but the place was said. "Open the email from Sam" is a question about an email.
+  const only = (what) => !t.replace(what, ' ').replace(/\b(?:my|the|our|your|me|up|page|screen|tab|app|website|site|shopify|on|in|carts?|checkouts?|for|now|please|jarvis|sir)\b/g, ' ').replace(/[\s,]+/g, '');
   const order = /\border\s*(?:number\s*)?#?\s*(\d{4,7})\b/.exec(t);
-  if (order) return { url: `${SHOP}/orders?query=${order[1]}`, name: `order ${order[1]}`, known: true };
+  if (order) return { url: `${SHOP}/orders?query=${order[1]}`, name: `order ${order[1]}`, known: true, only: only(order[0]) };
   const hit = PLACES.find(([re]) => re.test(t));
-  if (hit) return { url: hit[1], name: hit[2], known: true };
+  if (hit) return { url: hit[1], name: hit[2], known: true, only: only(new RegExp(hit[0].source, 'g')) };
   const site = t.replace(/\s+dot\s+/g, '.').replace(/\s+/g, '');
   return /^(?:[a-z0-9-]+\.)+[a-z]{2,}$/.test(site) ? { url: `https://${site}`, name: site, known: false } : google;
 }

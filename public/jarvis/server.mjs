@@ -5,7 +5,7 @@
 import { execFile, execFileSync, fork, spawn } from 'node:child_process';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { readdir } from 'node:fs/promises';
-import { appendFileSync, copyFileSync, cpSync, createReadStream, createWriteStream, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, cpSync, createReadStream, createWriteStream, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import { homedir, platform, tmpdir } from 'node:os';
 import { basename, dirname, extname, join, normalize, resolve, sep } from 'node:path';
@@ -18,7 +18,8 @@ import { extras, findChats, importChats, readChat } from './chats.mjs';
 import { gpt } from './gpt.mjs';
 import { needsYes, ordered } from './guard.mjs';
 import { BYE, called, CUT, parse, pause, pieces, speakable } from './jarvis-words.js';
-import { ASKED, CORRECTION, grounded, jobs, LEARN, LEARNER, live, LOOK, LOOKER, lookTask, loops, pulseLine, READY, rules, told as sourced } from './mind.mjs';
+import { flaws, healer } from './heal.mjs';
+import { ASKED, CORRECTION, grounded, jobs, LEARN, LEARNER, lessons, live, load, LOOK, LOOKER, lookTask, loops, MECHANIC, MENDED, pulseLine, READY, rules, save, told as sourced } from './mind.mjs';
 import { GROUPS, memory, unzipped, words as wordsOf } from './memory.mjs';
 import { frontApp, touch, terminal } from './screen.mjs';
 import { profitSheet } from './sheet.mjs';
@@ -41,10 +42,10 @@ const shell = globalThis.jarvisShell ?? {};
 
 for (const d of ['chats', 'work', 'repos', 'diary']) mkdirSync(join(HOME, d), { recursive: true });
 const keep = (name, text) => { const f = join(HOME, name); if (!existsSync(f)) writeFileSync(f, text, { mode: 0o600 }); return f; };
-const KEY = readFileSync(keep('.key', randomBytes(24).toString('hex')), 'utf8').trim();
-const STATE = join(HOME, 'state.json'), SETTINGS = join(HOME, 'settings.json'), BRIEF = join(HOME, 'brief.json'), PULSE = join(HOME, 'pulse.json'), LIST = join(HOME, 'schedule.json'), ROUTINES = join(HOME, 'routines.json'), TOLD = join(HOME, 'told.json'), SORTED = join(HOME, 'sorted.json');
-const read = (f, or) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return or; } };
-const write = (f, data) => writeFileSync(f, JSON.stringify(data, null, 1), { mode: 0o600 });
+const KEYS = keep('.key', randomBytes(24).toString('hex')); if (!/^[0-9a-f]{48}\s*$/.test(readFileSync(KEYS, 'utf8'))) save(KEYS, randomBytes(24).toString('hex')); // half a key would let anybody in
+const KEY = readFileSync(KEYS, 'utf8').trim();
+const STATE = join(HOME, 'state.json'), SETTINGS = join(HOME, 'settings.json'), BRIEF = join(HOME, 'brief.json'), PULSE = join(HOME, 'pulse.json'), LIST = join(HOME, 'schedule.json'), ROUTINES = join(HOME, 'routines.json'), TOLD = join(HOME, 'told.json'), SORTED = join(HOME, 'sorted.json'), WISHES = join(HOME, 'wishes.json');
+const read = load, write = (f, data) => save(f, JSON.stringify(data, null, 1));
 const settings = { level: 'auto', voice: 'jarvis', speak: true, learnDay: true, ...read(SETTINGS, {}) };
 const set = (change) => { Object.assign(settings, change); write(SETTINGS, settings); show({ type: 'settings', settings }); };
 const mem = memory(HOME, () => settings.name);
@@ -53,6 +54,11 @@ const clock = () => new Date().toLocaleTimeString('en-GB', { hour: '2-digit', mi
 /** What the owner does not want in here is also taken out of the diaries. */
 function wipe() { for (const f of readdirSync(DIARY)) if (f.endsWith('.md')) { const p = join(DIARY, f), t = readFileSync(p, 'utf8'), k = t.split('\n').filter((l) => !mem.barred(l)).join('\n'); if (k !== t) writeFileSync(p, k, { mode: 0o600 }); } }
 try { mem.sweep(); wipe(); } catch (err) { console.error('sweep', err.message); }
+/** What went wrong or was slow, for the mechanic below. Stays on this laptop. */
+const slips = flaws(HOME), taught = lessons(HOME);
+export const flaw = (kind, text) => { if (!mem.barred(String(text))) slips.add(kind, text); };
+/** Sees which tool failed, in the talk and in the agents. */
+function toolSlips() { const asked = new Map(); return (m) => { for (const c of Array.isArray(m.message?.content) ? m.message.content : []) if (c.type === 'tool_use') asked.set(c.id, c.name); else if (c.type === 'tool_result') { if (c.is_error) flaw('tool', `${(asked.get(c.tool_use_id) ?? 'tool').replace(/^mcp__/, '')}: ${typeof c.content === 'string' ? c.content : c.content?.map?.((x) => x.text ?? '').join(' ') ?? ''}`.slice(0, 260)); asked.delete(c.tool_use_id); } }; }
 const talk = []; // this conversation, gone over once when it is done
 const diary = (line) => { if (mem.barred(line)) return; if (/^(?:Owner|Jarvis): /.test(line)) talk.push(line.slice(0, 1200)); keepDiary(line); };
 const keepDiary = (line) => appendFileSync(join(DIARY, `${today()}.md`), `${clock()} ${line.replace(/\s+/g, ' ').slice(0, 1200)}\n`, { mode: 0o600 });
@@ -96,7 +102,7 @@ async function claudeSignIn() {
   });
   if (await claudeCheck() !== true) { console.error('claude login', out.replace(/https:\S+/g, '').slice(-300)); throw new Error('Claude is not signed in yet. Press the button and try again.'); }
   told = ''; refused = false; setClaude(true); fresh(); map(); shell.show?.();
-  write(join(HOME, 'done.json'), {}); daily(); // the morning jobs could not work without Claude
+  for (const k in tries) delete tries[k]; daily(); // the morning jobs could not work without Claude
 }
 
 // ---- The window: everything it shows arrives here -------------------------------------------------------
@@ -108,7 +114,7 @@ function show(event) {
 }
 
 // ---- Listening and talking -----------------------------------------------------------------------------------
-const helpers = {};
+const helpers = {}, again = {}; let leaving = false; // again: how often one died right after its start
 const voice = { ears: false, paired: false, talking: false, sound: false, until: 0, hold: '', before: '', began: 0, quiet: 0, from: 0, timer: null }; // began: when the owner started these words, quiet: when he stopped talking himself, from: sounds up to here are not played any more
 const sounds = new Map(); // id -> wav, for the window to play
 let soundId = 0;
@@ -117,7 +123,8 @@ function helper(role, onMessage) {
   const p = helpers[role] = fork(join(APP, 'voice.cjs'), [role, VOICE], { stdio: ['ignore', 'inherit', 'inherit', 'ipc'] });
   const born = Date.now();
   p.on('message', onMessage);
-  p.on('exit', (code) => { if (helpers[role] !== p) return; helpers[role] = null; console.error(role, 'stopped', code); if (Date.now() - born > 20_000) helper(role, onMessage); else show({ type: 'problem', text: `My ${role} did not start. Run the install line again.` }); });
+  p.on('exit', (code) => { if (helpers[role] !== p) return; helpers[role] = null; const quick = Date.now() - born < 20_000; again[role] = quick ? (again[role] ?? 0) + 1 : 0; console.error(role, 'stopped', code); flaw('helper', `${role} stopped with ${code}`); setTimeout(() => { if (!leaving) helper(role, onMessage); }, quick ? Math.min(300_000, 2500 * 2 ** again[role]) : 0);
+    if (again[role] === 3) show({ type: 'problem', text: `My ${role} do not start. I keep trying. Is it still like this in ten minutes, run the install line again.` }); }); // short of memory just after waking up is over in a moment
 }
 const tell = (role, m) => { const p = helpers[role]; if (p?.connected) p.send(m, () => {}); }; // the helper may be closing
 /** In a conversation: from "Hey Jarvis" (or the button) until the owner ends it or has been quiet for a while. In between they just talk, no name needed. */
@@ -131,7 +138,7 @@ function stay(ms = voice.paired ? STAY : SHORT) {
   clearTimeout(sleepTimer); sleepTimer = setTimeout(rest, voice.until - Date.now() + 20);
 }
 /** The time is up, but never in the middle of something: his work, his answer, a question that waits, or the owner still talking. */
-function rest() { if (busy || voice.talking || voice.sound || voice.hold || ownAsk()) return stay(8000);
+function rest() { if (busy || voice.talking || (voice.sound && Date.now() - voice.began < 40_000) || voice.hold || ownAsk()) return stay(8000);
   doze(); // quietly: what they say to others after that is not his business
 }
 function doze() { clearTimeout(sleepTimer); clearTimeout(voice.timer); voice.hold = ''; voice.until = 0; tell('ears', { awake: false, over: true }); show({ type: 'awake', on: false }); setTimeout(lighten, process.env.JARVIS_HEAVY ? 500 : 20_000); learn().catch((e) => console.error('learn', e.message)); }
@@ -146,7 +153,7 @@ function still(on) {
 function goOn() { clearTimeout(voice.back); if (!voice.still) return; voice.still = 0; show({ type: 'still', on: false }); if (voice.talking) tell('ears', { talking: true }); }
 
 function onEars(m) {
-  if (m.type === 'ready') { voice.ears = true; voice.paired = m.paired; show({ type: 'ears', on: true, paired: m.paired }); }
+  if (m.type === 'ready') { voice.ears = true; voice.paired = m.paired; if (awake()) tell('ears', { awake: true }); show({ type: 'ears', on: true, paired: m.paired }); }
   if (m.type === 'pairing') show({ type: 'pairing', secs: m.secs, problem: m.problem });
   if (m.type === 'paired') { voice.paired = true; show({ type: 'ears', on: true, paired: true }); speak('Got it. From now on I only listen to you. Say hey Jarvis when you need me.'); }
   if (m.type === 'sound') { voice.sound = m.on; if (m.on && !voice.hold) voice.began = Date.now(); show({ type: 'sound', on: m.on }); if (voice.hold && !m.on) { clearTimeout(voice.timer); voice.timer = setTimeout(sayHeld, 1500); } } // they go on talking: he waits for the rest
@@ -154,24 +161,27 @@ function onEars(m) {
   if (m.type === 'nothing') goOn();
   if (m.type === 'hearing' && awake() && ABOUT_SCREEN.test(m.text)) readAhead();
   if (m.type === 'hearing') { // the owner is talking right now: he is quiet at once and waits for the end
+    const t = plain(m.text); if (voice.talking && !ownAsk() && (NOD.test(t) || !(awake() || called(m.text) !== null || CUT.test(t)))) return still(true); // nodding along, or words to somebody else: he only holds on
     if (voice.talking && voice.paired) hush();
     show({ type: 'hearing', text: `${voice.hold} ${m.text}`.trim() });
   }
   if (m.type === 'stranger') { goOn(); show({ type: 'stranger', like: m.like }); if (m.live) { voice.sound = false; show({ type: 'sound', on: false }); } } // a television must not keep him waiting
-  if (m.type === 'heard') { if (heard(m.text, m.whole, m.sure !== false, m.waited) === false) goOn(); }
+  if (m.type === 'heard') { if (heard(m.text, m.whole, m.sure !== false, m.waited) === false) { goOn(); tell('ears', { over: true }); } } // not for him: the next words begin a new sentence
   if (m.type === 'file') written.get(m.id)?.(m.text);
 }
 const plain = (t) => t.toLowerCase().replace(/[’]/g, "'").replace(/[.,!?]+/g, ' ').replace(/\s+/g, ' ').trim();
+const NOD = /^(?:(?:m+ ?hm+|mm+|uh huh|yeah|yes|yep|ok|okay|right|sure|nice|cool|good|great|wow|really|i see|got it)\s*)+$/;
 /** whole: the words are all they said since they began, not only the last piece. */
 function heard(text, whole, sure = true, waited = 0.4) {
   const after = called(text), t = plain(text);
-  if (voice.still && !ownAsk() && /^(?:(?:m+ ?hm+|mm+|uh huh|yeah|yes|yep|ok|okay|right|sure|nice|cool|good|great|wow|really|i see|got it)\s*)+$/.test(t)) return false; // only nodding along: he goes on
+  if (voice.still && !ownAsk() && NOD.test(t)) return false; // only nodding along: he goes on
   if (after === null) {
     if (!awake() && !ownAsk() && !((voice.talking || busy) && CUT.test(t))) return false; // nobody called him
     if (voice.talking && !voice.paired && !CUT.test(t)) return false; // without a paired voice he could hear himself
     if (!voice.hold && /^(?:um+|uh+|hmm+|mm+|ah+|oh)$/.test(t)) return false;
   }
-  if ((voice.talking || busy) && CUT.test(plain(after ?? t))) { voice.hold = ''; clearTimeout(voice.timer); tell('ears', { over: true }); stay(); return void halt(); } // stops what he does, not the conversation
+  if ((voice.talking || busy) && CUT.test(plain(after ?? t)) && !(ownAsk() && /\b(?:cancel|never ?mind|forget it)\b/.test(t))) { // to his question those only mean no
+    voice.hold = ''; clearTimeout(voice.timer); tell('ears', { over: true }); stay(); return void halt(); } // stops what he does, not the conversation
   if (after === null && awake() && !voice.hold && BYE.test(t)) return bye();
   hush(); // also what was ready to be said: the owner goes first
   if (!voice.hold) voice.before = ''; else if (!whole) voice.before = voice.hold;
@@ -196,7 +206,7 @@ function standing() {
   if (n) s.push(`${some(n, 'customer needs', 'customers need')} you. ${first.customer || 'Somebody'} is first${first.category === 'refund_return' ? ', and it is about money back' : ''}.`);
   if (pulseLine(p)) s.push(pulseLine(p)); else if (agents.get('shops')?.status === 'working') s.push('I am still looking at the shops.'); else if (shop.signedIn() && !n) s.push('No customer is waiting on you.');
   if (plan?.day === today() && plan.headline && settings.planTold !== today()) { set({ planTold: today() }); s.push(`For today: ${/[.!?]$/.test(plan.headline) ? plan.headline : `${plan.headline}.`}`); }
-  if (news.length) s.push(...news.splice(0).slice(-2).map((x) => x.slice(0, 220).replace(/([^.!?])$/, '$1.')));
+  if (news.length) s.push(...news.splice(0).map((x) => x.slice(0, 220).replace(/([^.!?])$/, '$1.')));
   const due = schedule().filter((x) => x.day === today() && !x.done && (!x.at || x.at >= clock()))[0]; if (due) s.push(`${due.at ? `At ${due.at}` : 'On your list'}: ${due.what.replace(/([^.!?])$/, '$1.')}`);
   if (waUnread.length) s.push(`${some(waUnread.length, 'chat is', 'chats are')} unread on WhatsApp Business, the newest from ${waUnread[0].name.replace(/^\+?[\d ()-]{7,}$/, 'a new number')}.`);
   if (waOpen.length) s.push(`${some(waOpen.length, 'chat was', 'chats were')} read and never answered. Say go through them.`);
@@ -404,9 +414,9 @@ const THANKS = /^(?:thanks?(?: you)?|thank you.*|ok(?:ay)?|great|perfect|cheers|
 async function watchWa() { if (waNow === 'on') try { waUnread = await wa.chats({ unread: true, limit: 12 }); const closed = read(CLOSED, []); waOpen = (await wa.chats({ limit: 30 })).filter((x) => !x.unread && !x.mine && x.last && !THANKS.test(x.last) && !closed.includes(`${x.name} ${x.last}`)); } catch { /* the next round */ } }
 /** The one chat that is meant, also by the name it is heard as. */
 async function chatFor(name) {
-  const tried = [...new Set([name, ...alsoCalled(name).split(/[,;]| (?=[A-Z])/).map((x) => x.trim()).filter((x) => x.length > 2), ...mem.notes().filter((n) => n.group === 'people' && new RegExp(`^also heard as:.*\\b${name.replace(/[^\p{L}\p{N} ]/gu, '')}\\b`, 'im').test(n.body)).map((n) => n.title)])];
+  const tried = [...new Set([name, ...alsoCalled(name).slice(name.length).split(/[,;]| (?=[A-Z])/).map((x) => x.trim()).filter((x) => x.length > 2), ...mem.notes().filter((n) => n.group === 'people' && new RegExp(`^also heard as:.*\\b${name.replace(/[^\p{L}\p{N} ]/gu, '')}\\b`, 'im').test(n.body)).map((n) => n.title)])];
   let close = [];
-  for (const t of tried) { const hit = await wa.find(t), low = t.toLowerCase(), good = hit.filter((h) => h.name.toLowerCase() === low), some = hit.filter((h) => h.name.toLowerCase().split(/[^\p{L}\p{N}]+/u).includes(low.split(' ')[0])); if (good.length === 1) return good[0].name; if (!good.length && some.length === 1) return some[0].name; close.push(...hit.map((h) => h.name)); }
+  for (const t of tried) { const hit = await wa.find(t), low = t.toLowerCase(), good = hit.filter((h) => h.name.toLowerCase() === low), parts = low.split(/[^\p{L}\p{N}]+/u).filter(Boolean), some = hit.filter((h) => { const has = h.name.toLowerCase().split(/[^\p{L}\p{N}]+/u); return parts.length > 0 && parts.every((w) => has.includes(w)); }); if (good.length === 1) return good[0].name; if (!good.length && some.length === 1) return some[0].name; close.push(...hit.map((h) => h.name)); }
   close = [...new Set(close)].slice(0, 5); throw new Error(`No single chat is called ${name}.${close.length ? ` Close: ${close.join(', ')}. Ask the owner which one when it is not clear.` : ''}`);
 }
 const waSeen = new Map(); // the chats read in the last half hour, by name
@@ -435,9 +445,10 @@ const screenTools = (who, bar = false, screenOk = 0, h = who === 'Jarvis' ? mine
   tool('point', 'Show the owner where something is on their screen: a ring around that spot for six seconds. For when they ask where to press or want to do it themselves. x and y in the numbers of the last picture.', { x: z.number(), y: z.number() }, safely(async ({ x, y }) => { if (!look) throw new Error('Look at the screen first.'); show({ type: 'point', x: x / look.width, y: y / look.height }); return 'The ring is on their screen. Say in a few words what it is.'; })),
   tool('use_screen', 'Click, type, press a key or scroll on the screen, at a spot in the last picture. Look again after each step that changes the screen. Prefer files, commands and other tools when they can do it. Set final to true for the one step that sends, posts, buys, pays, deletes or confirms something: the owner is asked again. The enter key also asks, except right after cmd+l, cmd+t or cmd+space (ctrl on Windows), so open pages and search through the address bar.', { act: z.enum(['click', 'double', 'right', 'scroll', 'type', 'key']), x: z.number().optional(), y: z.number().optional(), text: z.string().optional().describe('What to type, the key such as enter or cmd+t, or up or down for scroll'), purpose: z.string().describe('What this is for, in a few plain words, starting with a verb'), final: z.boolean().optional() }, safely(async ({ act, x, y, text, purpose, final }) => {
     // Enter sends a chat message, so it needs a yes like every last step. Not in an address bar, where it only opens a page.
-    const enter = act === 'key' ? /^(?:enter|return)$/i.test(text ?? '') : act === 'type' && /[\r\n]/.test(text ?? '');
-    if (act === 'key' && /^(?:cmd|command|ctrl|control)\+(?:l|t|space)$/i.test((text ?? '').replace(/\s/g, ''))) bar = true; else if (act !== 'type' && !enter) bar = false;
-    final ||= enter && !bar; if (enter) bar = false;
+    const key = act === 'key' ? (text ?? '').replace(/\s/g, '').toLowerCase() : '';
+    const enter = act === 'key' ? /(?:^|\+)(?:enter|return)$/.test(key) : act === 'type' && /[\r\n]/.test(text ?? '');
+    if (/^(?:cmd|command|ctrl|control)\+(?:l|t|space)$/.test(key)) bar = true; else if (act !== 'type' && !enter) bar = false;
+    final ||= (enter && (!bar || key.includes('+'))) || /^(?:cmd|command|ctrl|control)\+(?:delete|backspace)$|^(?:cmd|command)\+shift\+d$/.test(key); if (enter) bar = false;
     if (final || (who !== 'Jarvis' && Date.now() > screenOk)) { // the owner gave Jarvis himself the screen for good, an agent asks
       if (!(await askOwner(who, final ? purpose : 'use your mouse and keyboard', final ? (text || 'This is the last step.') : `To ${purpose}.`))) return 'The owner said no. Stop using the screen.'; }
     if (who !== 'Jarvis') screenOk = Date.now() + 180_000;
@@ -502,12 +513,13 @@ const guides = (words) => ({ my_library: mem.library(words, 4), guides_to_read: 
 const thinkTools = [
   tool('open_loops', "What is not finished: something you or the owner wait for, promised, or will come back to, and plans with steps. No input shows them. Add one yourself, without being asked, when they say they will do something later, wait for somebody or put something off.", { add: z.object({ what: z.string(), next: z.string().describe('The very next step'), check: z.string().describe('Day to look again, 2026-01-31'), words: z.array(z.string()).optional().describe('Names or words that should bring it up'), steps: z.array(z.string()).optional() }).optional(), close: z.string().optional().describe('id that is finished'), later: z.string().optional().describe('id the owner does not want now: comes back after a day, a week, a month') }, safely(({ add, close, later }) => { if (add) undone.add(add); if (close) undone.close(close); if (later) undone.later(later); return undone.open(); })),
   tool('settled', 'The owner says that something with a person is done already: refunded, answered, paid by bank, sent. Call it at once. It clears that person from what waits and from the plan of today, and remembers it.', { who: z.string(), what: z.string().describe('What is done, in a few words') }, safely(async ({ who, what }) => {
-    const w = wordsOf(who), hit = (t) => w.length > 0 && w.every((x) => wordsOf(t ?? '').includes(x)), open = shop.signedIn() ? (await shop.call('/api/urgent')).urgent.filter((u) => hit(u.customer)) : [], names = [...new Set(open.map((u) => u.customer))];
-    if (names.length > 1) throw new Error(`More than one person fits: ${names.join(', ')}. Ask which one.`);
-    for (const u of open) { await shop.call(`/api/urgent/${encodeURIComponent(u.id)}/dismiss`, {}); dropped.add(u.id); }
+    const w = wordsOf(who), hit = (t) => w.length > 0 && w.every((x) => wordsOf(t ?? '').includes(x)), open = shop.signedIn() ? (await shop.call('/api/urgent')).urgent.filter((u) => hit(u.customer)) : [], chats_ = waOpen.filter((x) => hit(x.name)), names = [...new Map([...open.map((u) => u.customer), ...chats_.map((x) => x.name)].map((n) => [n.toLowerCase(), n])).values()];
+    const only = names.find((n) => n.toLowerCase() === who.trim().toLowerCase()) ?? names[0], is = (n) => !only || n.toLowerCase() === only.toLowerCase();
+    if (names.length > 1 && only.toLowerCase() !== who.trim().toLowerCase()) throw new Error(`More than one person fits: ${names.join(', ')}. Ask which one.`);
+    for (const u of open.filter((x) => is(x.customer))) { await shop.call(`/api/urgent/${encodeURIComponent(u.id)}/dismiss`, {}); dropped.add(u.id); }
     waitingNow = waitingNow.filter((u) => !dropped.has(u.id)); show({ type: 'customers', customers: waitingNow.map((u) => ({ id: u.id, customer: u.customer, channel: u.channel, text: u.question || u.customer_message, draft: u.draft })) });
-    const chats = waOpen.filter((x) => hit(x.name)); if (chats.length) { write(CLOSED, [...read(CLOSED, []), ...chats.map((x) => `${x.name} ${x.last}`)].slice(-200)); waOpen = waOpen.filter((x) => !chats.includes(x)); }
-    mem.remember({ title: names[0] ?? who, group: 'people', text: `Settled: ${what}`, from: 'owner' });
+    const chats = chats_.filter((x) => is(x.name)); if (chats.length) { write(CLOSED, [...read(CLOSED, []), ...chats.map((x) => `${x.name} ${x.last}`)].slice(-200)); waOpen = waOpen.filter((x) => !chats.includes(x)); }
+    mem.remember({ title: only ?? who, group: 'people', text: `Settled: ${what}`, from: 'owner' });
     const b = read(BRIEF, null); if (b?.items?.some((x) => hit(`${x.what} ${x.reply ?? ''}`))) { b.items = b.items.filter((x) => !hit(`${x.what} ${x.reply ?? ''}`)); if (hit(b.headline)) b.headline = ''; write(BRIEF, b); show({ type: 'plan', plan: b }); }
     return { done: 'Never bring it up again.', still_open_about_them: [...undone.open().filter((x) => hit(x.what)), ...schedule().filter((x) => !x.done && hit(x.what))] };
   })),
@@ -517,6 +529,7 @@ const agentTools = [
   tool('start_agent', 'Hand a longer job to an agent that works in the background, so the owner can keep talking. It knows the memory but not this conversation: write everything it needs. The owner hears when it is done.', { name: z.string().describe('One word, such as video, shop, ideas, files'), task: z.string(), size: z.enum(['small', 'normal', 'big']).describe('small: looking things up or sorting. normal: most jobs. big: needs the best thinking, such as strategy, code, design or a video') }, safely(({ name, task, size }) => startAgent(name, task, size))),
   tool('agents', 'What the background agents are doing and what they found.', {}, safely(() => [...agents.values()].map(({ name, task, status, result }) => ({ name, task, status, result })))),
   tool('stop_agent', 'Stop a background agent.', { name: z.string() }, safely(({ name }) => { const a = agents.get(name.toLowerCase()); if (!a || a.status !== 'working') return 'That agent is not working.'; a.status = 'stopped'; a.stop.abort(); showAgents(); return 'Stopped.'; })),
+  tool('my_flaws', 'What went wrong with you or was slow in the last days, what you learned from it, what only your maker can fix, and when you last renewed yourself. For when the owner asks what is wrong with you or if you fixed yourself.', {}, safely(() => ({ lately: slips.since(3 * 86_400_000).slice(-25), learned: taught.list(), broken: read(join(HOME, 'broken.json'), null), renewed: read(join(HOME, 'updated.json'), null)?.at ? new Date(read(join(HOME, 'updated.json')).at).toLocaleString('en-GB') : 'not yet' }))),
   tool('daily_jobs', 'See or change the jobs agents do by themselves every day. No input shows them. The same name replaces one, at "off" removes it.', { name: z.string().optional(), at: z.string().optional().describe('24 hour time on this laptop such as 07:30, or off'), task: z.string().optional(), size: z.enum(['small', 'normal', 'big']).optional(), weekday: z.number().int().min(-1).max(6).optional().describe('Only on this day, 0 is Sunday. -1 is every day'), date: z.number().int().min(0).max(28).optional().describe('Only on this day of the month. 0 is every day') }, safely(({ name, at, task, size, weekday, date }) => {
     let list = routines();
     if (name) {
@@ -535,7 +548,7 @@ function addToSchedule({ what, day = today(), at = '' }) {
   if (!/^\d{4}-\d\d-\d\d$/.test(day) || (at && !/^([01]\d|2[0-3]):[0-5]\d$/.test(at))) throw new Error('Give the day as 2026-01-31 and the time as 07:30.');
   const list = schedule(), same = list.find((x) => x.day === day && x.what.toLowerCase() === what.toLowerCase());
   if (same) { if (at && same.at !== at) { Object.assign(same, { at, done: false, told: false }); saveSchedule(list); } return; }
-  saveSchedule([...list, { id: randomBytes(4).toString('hex'), what: what.slice(0, 200), day, at, done: false }]);
+  saveSchedule([...list, { id: randomBytes(4).toString('hex'), what: what.slice(0, 200), day, at, done: false, told: Boolean(at) && `${day} ${at}` < `${today()} ${clock()}` }]);
 }
 const scheduleTool = tool('my_schedule', "The owner's schedule and to do list, shown on their Today screen. No input shows it. Add what they say they must do, meetings, payments and deadlines, also without being asked. At the time their laptop reminds them.", { add: z.array(z.object({ what: z.string(), day: z.string().optional().describe('2026-01-31, today when left out'), at: z.string().optional().describe('07:30, leave out when any time is fine') })).optional(), done: z.array(z.string()).optional().describe('ids that are finished'), remove: z.array(z.string()).optional() }, safely(({ add = [], done = [], remove = [] }) => {
   if (done.length || remove.length) saveSchedule(schedule().filter((x) => !remove.includes(x.id)).map((x) => (done.includes(x.id) ? { ...x, done: true } : x)));
@@ -543,21 +556,22 @@ const scheduleTool = tool('my_schedule', "The owner's schedule and to do list, s
   const plan = read(BRIEF, null); return { list: schedule().filter((x) => x.day >= today()), plan_of_today: plan?.day === today() ? (plan.items ?? []).map((x) => ({ what: x.what, why: x.why, reply: x.reply })) : 'not made yet' };
 }));
 function remind() {
-  const list = schedule(), due = list.filter((x) => x.day === today() && x.at && x.at <= clock() && !x.done && !x.told);
+  const list = schedule(), from = new Date(Date.now() - 864e5).toLocaleDateString('en-CA'), due = list.filter((x) => x.at && x.day >= from && `${x.day} ${x.at}` <= `${today()} ${clock()}` && !x.done && !x.told);
   if (!due.length) return;
-  for (const x of due) { x.told = true; if (minutesSince(x.at) < 60) update('your schedule', x.what, false); }
+  for (const x of due) { x.told = true; const late = x.day !== today() ? `Yesterday at ${x.at}: ` : minutesSince(x.at) > 10 ? `At ${x.at}: ` : ''; update('your schedule', late + x.what, false); }
   saveSchedule(list);
 }
 const minutesSince = (at) => { const [h, m] = at.split(':'), d = new Date(); return d.getHours() * 60 + d.getMinutes() - h * 60 - m; };
 const pulseTool = tool('set_pulse', 'Save how the shops are doing right now, for the hello.', { line: z.string().describe('One or two short spoken sentences, numbers first. Only what you read just now'), facts: z.array(z.string()).max(8).describe('Short lines for the Today screen') }, safely(({ line, facts }) => { write(PULSE, { line, facts, day: today(), at: clock(), time: Date.now() }); show({ type: 'pulse', pulse: read(PULSE, null) }); return 'Saved.'; }));
 /** How the shops are, read with the cheapest model through the owner's own Shopify connector. Only when Jarvis is used and the last look is old. */
 function pulse(old) {
-  if (claudeOn !== true || Date.now() - (read(PULSE, {}).time ?? 0) < old || Date.now() - pulse.at < (old ? 20 : 2) * 60_000) return;
+  if (claudeOn !== true || (old && Date.now() - (pulse.failed ?? 0) < 2 * 3600_000) || Date.now() - (read(PULSE, {}).time ?? 0) < old || Date.now() - pulse.at < (old ? 20 : 2) * 60_000) return;
   if (pulse.day !== today()) { pulse.day = today(); pulse.n = 0; } if (++pulse.n > 30) return; // never more than 30 looks a day
   pulse.at = Date.now();
   background('shops', 'A look at the business', async (a) => {
-    const told = read(TOLD, []), r = await once('shops', LOOKER, lookTask(told.slice(-20)), LOOK, { abortController: a.stop, tools: ['ToolSearch'], maxTurns: 16 });
-    if (!r.line || !r.read || !r.shopRead) return 'The shop could not be read just now.'; // the last good look stays
+    const told = read(TOLD, []), r = await once('shops', LOOKER, lookTask(told.slice(-20)), LOOK, { abortController: a.stop, tools: ['ToolSearch'], maxTurns: 16 }).catch((e) => { pulse.failed = Date.now(); throw e; });
+    if (!r.line || !r.read || !r.shopRead) pulse.failed = Date.now(); else pulse.failed = 0; // the next look by itself is in two hours
+    if (pulse.failed) return 'The shop could not be read just now.'; // the last good look stays
     write(PULSE, { ...r, day: today(), at: clock(), time: Date.now() }); show({ type: 'pulse', pulse: read(PULSE, null) });
     const fresh = r.alerts.map((x) => ({ ...x, key: `${x.kind} ${x.number || today()}` })).filter((x) => !told.includes(x.key)); if (fresh.length) write(TOLD, [...told, ...fresh.map((x) => x.key)].slice(-100));
     for (const x of fresh) { news.push(x.say); update('shops', x.say, false); }
@@ -566,12 +580,14 @@ function pulse(old) {
 }
 /** One question to the cheapest model with a fixed shape as the answer, and none of the long prompt around it. */
 async function once(who, systemPrompt, prompt, outputFormat, extra = {}) {
-  let q; // the owner's connectors come in a few seconds after the start: he waits for them before he asks
-  async function* asks() { if (extra.tools) for (let i = 0; i < 20; i++) { await new Promise((r) => setTimeout(r, 1000)); const l = await q.mcpServerStatus().catch(() => []); if (l.some((s) => /shopify/i.test(s.name) && s.status === 'connected') || (i > 8 && !l.some((s) => s.status === 'pending'))) break; } yield { type: 'user', message: { role: 'user', content: prompt }, parent_tool_use_id: null }; }
+  let q, there = !extra.tools; // the owner's connectors come in a few seconds after the start: he waits for them before he asks
+  async function* asks() { if (extra.tools) for (let i = 0; i < 20; i++) { await new Promise((r) => setTimeout(r, 1000)); const l = await q.mcpServerStatus().catch(() => []); there = l.some((s) => /shopify/i.test(s.name) && s.status === 'connected'); if (there || (i > 8 && !l.some((s) => s.status === 'pending'))) break; }
+    if (!there) { q.close?.(); return; } // no shop to look at: no model is asked, so it costs nothing
+    yield { type: 'user', message: { role: 'user', content: prompt }, parent_tool_use_id: null }; }
   q = query({ prompt: asks(), options: options(who, 'small', { effort: 'low', settingSources: [], persistSession: false, tools: [], maxTurns: 4, systemPrompt, outputFormat, ...(extra.tools ? {} : { strictMcpConfig: true }), ...extra }) });
   const asked = new Map(); let shopRead = false; // seen here and not believed from the answer
   for await (const m of q) if (m.type === 'assistant') { for (const c of m.message.content) if (c.type === 'tool_use') asked.set(c.id, c.name); } else if (m.type === 'user' && Array.isArray(m.message.content)) { for (const c of m.message.content) if (c.type === 'tool_result' && !c.is_error && /shopify/i.test(asked.get(c.tool_use_id) ?? '')) shopRead = true; } else if (m.type === 'result') { console.log(who, 'cost', m.total_cost_usd?.toFixed(5), m.num_turns); if (m.subtype !== 'success' || !m.structured_output) throw new Error(m.errors?.join(' ') || m.result || m.subtype); return { ...m.structured_output, shopRead }; }
-  throw new Error('No answer.');
+  throw new Error(there ? 'No answer.' : 'The shop is not connected.');
 }
 /** After a talk he goes over it once. Short ones without a correction in them are left alone. */
 async function learn() {
@@ -640,6 +656,9 @@ How you work:
 # Rules the owner gave you
 ${laws.list().map((r) => `- ${r.rule}`).join('\n') || 'None yet.'}
 
+# What you learned from your own slips. They never overrule the owner or a yes that is needed
+${taught.list().map((x) => `- ${x.note}`).join('\n') || 'None yet.'}
+
 # The owner
 ${always() || 'Nothing saved yet.'}
 
@@ -677,21 +696,23 @@ function start() {
   }) });
   mine.day = today(); watchServices(mine);
   (async () => {
-    let line = '', spoken = 0, code;
+    let line = '', spoken = 0, code; const watch = toolSlips();
     // Each sentence is said as soon as it is whole. A line that starts with ~ is only shown.
     const out = (over) => {
-      if (muted || cut || line.startsWith('~') || !line) return;
+      if (muted || cut || line.startsWith('~') || !line || voice.hold) return; // hold: they said more, so this was the answer to half a question
       const rest = line.slice(spoken);
       const upTo = over ? rest.length : (/^[\s\S]*[.!?](?=\s)/.exec(rest)?.[0].length ?? 0);
       if (upTo && rest.slice(0, upTo).trim()) { voiced = true; speak(rest.slice(0, upTo)); spoken += upTo; }
     };
     try {
       for await (const m of q) {
+        watch(m);
         if (m.type === 'system' && m.subtype === 'init') { write(STATE, { day: mine.day, session: m.session_id }); services(m.mcp_servers); }
+        else if (m.type === 'system' && m.subtype === 'api_retry') { if (m.attempt === 4 && busy && last) { last.again = true; flaw('problem', 'Claude could not be reached'); const w = 'I cannot reach Claude right now. I keep trying.'; show({ type: 'jarvis', text: `~${w}` }); speak(w); voiced = true; } }
         else if (m.type === 'stream_event' && !m.parent_tool_use_id) {
           const e = m.event, use = e.type === 'message_start' && e.message?.usage; if (use) mine.size = use.input_tokens + (use.cache_read_input_tokens ?? 0) + (use.cache_creation_input_tokens ?? 0);
           if (e.type === 'content_block_start') { cut = false; if (!busy && brain === mine && Date.now() - stoppedAt > 4000) setBusy(true); if (e.content_block?.type === 'tool_use') acted = 2; }
-          if (e.delta?.type === 'text_delta') acted ||= 1;
+          if (e.delta?.type === 'text_delta') { acted ||= 1; if (last && !last.heard && last.said) { last.heard = true; const s = (Date.now() - last.at) / 1000; if (s > 6) flaw('slow', `${s.toFixed(1)}s before his answer began: ${last.said}`); } }
           if (e.type === 'content_block_start' && e.content_block?.type === 'tool_use') show({ type: 'doing', what: doing(e.content_block.name) });
           if (e.type === 'content_block_delta' && e.delta?.type === 'text_delta') { line += e.delta.text; show({ type: 'words', text: e.delta.text }); out(false); }
           if (e.type === 'content_block_stop' && line) {
@@ -701,7 +722,7 @@ function start() {
           }
         } else if (m.type === 'assistant' && !m.parent_tool_use_id) { if (m.error) code = m.error; } else if (m.type === 'result') {
           const did = acted; acted = 0; line = ''; spoken = 0;
-          if (Date.now() - joined < 4000 && !did && !code) { joined = 0; continue; } // the half he was asked first, cut short
+          if (Date.now() - joined < 4000 && did !== 2 && !code) { joined = 0; continue; } // the half he was asked first, cut short
           if (m.is_error || m.subtype !== 'success') {
             const why = m.result || m.errors?.join(' ') || m.subtype;
             if (code === 'authentication_failed' || SIGNED_OUT.test(why) || (claudeOn === false && code !== 'rate_limit')) return void lostSignIn(mine, why);
@@ -756,22 +777,23 @@ async function watchServices(mine) {
   }
 }
 function stopped(why, hadSession) {
-  console.error('session ended:', why);
+  console.error('session ended:', why); const was = busy;
   if (busy && acted === 2) news.push('I was cut off in the middle of your last request. I look at what is done before I go on.');
   const again = busy && last && !last.again && acted < 2 && /exited with code|terminated by signal/.test(why) && claudeOn !== false;
   brain = null;
   if (again) { last.again = true; hush(); muted = false; if (hadSession) write(STATE, {}); start(); inbox.push(last.text); wakeInbox?.(); return; }
   inbox = []; setBusy(false);
   if (hadSession) write(STATE, {}); // a session that cannot be picked up again is not tried twice
+  if (!was) return void setTimeout(() => { if (!brain && claudeOn !== false) start(); }, 60_000); // nobody was talking: he starts again without a word
   if (why && !(claudeOn === false && /exited with code/.test(why))) problem(why); // the reason was given just before
 }
 let stoppedAt = 0; // cutting him off can make Claude answer with an error of its own
 const SIGN_IN = 'I am not signed in to Claude yet. Press Sign in to Claude on the right of my window.';
-let told = '';
+let told = '', toldAt = 0;
 /** Shown every time, said out loud only once. */
 function problem(why, code) {
-  const text = Date.now() - stoppedAt < 4000 || /ede_diagnostic/.test(why) ? 'Stopped.' : plainError(why, code); console.error('problem:', code ?? '', why); show({ type: 'problem', text });
-  if (text !== 'Stopped.' && text !== told) speak(text);
+  const text = Date.now() - stoppedAt < 4000 || /ede_diagnostic/.test(why) ? 'Stopped.' : plainError(why, code); console.error('problem:', code ?? '', why); if (text !== 'Stopped.') flaw('problem', why); show({ type: 'problem', text });
+  if (text !== 'Stopped.' && (text !== told || Date.now() - toldAt > 30_000)) { toldAt = Date.now(); speak(text); }
   told = text;
 }
 /** Only Claude Code's own sentences: other errors also have the word login or auth in them. */
@@ -802,7 +824,7 @@ function instant(text, open = false) {
   if (/^(?:(?:ok|okay|alright|great|nice|perfect|cool) )*(?:thanks|thank you|cheers|good job|well done|nice one)(?: (?:so much|a lot|jarvis|man|bro))*$/.test(t)) return quick(['Any time, sir.', 'My pleasure.', 'Always, sir.'][Math.floor(Math.random() * 3)], true);
   if (p.act === 'stop') { halt(); return true; }
   if (ASKED.test(plainly) && !pulseLine(read(PULSE, null)) && !waitingNow.length && !waUnread.length) { pulse(0); return false; } // nothing fresh to say: Claude goes and looks
-  if (unsaid.length && /^(?:(?:yes|yeah|yep|sure|ok|okay|please|and|tell me|give me|say|read|what is|what's|what are) )*(?:the rest|the others?|more|them|go on|go ahead|what else|the other things?)(?: please)?$/.test(plainly)) { tellThem(unsaid.splice(0).slice(0, 4).join(' ')); setBusy(busy); return true; }
+  if (unsaid.length && /^(?:(?:yes|yeah|yep|sure|ok|okay|please|and|tell me|give me|say|read|what is|what's|what are) )*(?:the rest|the others?|more|them|go on|go ahead|what else|the other things?)(?: please)?$/.test(plainly)) { tellThem(unsaid.splice(0, 4).join(' ')); setBusy(busy); return true; }
   if (ASKED.test(plainly) || /^(?:what's up|how are things|what's going on(?: in the business)?|catch me up|brief me)$/.test(t)) { report(); setBusy(busy); return true; }
   if (p.act === 'hello' || /^(?:hi|hello|hey|good (?:morning|afternoon|evening))$/.test(t)) { greet(true); setBusy(busy); return true; }
   if (call && !/^(?:back|later|when|now|a|an|the|if|tomorrow|crazy)$/.test(call[1])) { const name = call[1][0].toUpperCase() + call[1].slice(1); set({ name }); mem.remember({ title: 'Name', group: 'me', text: `The owner is called ${name}.` }); return quick(`${name} it is.`, true); }
@@ -826,11 +848,11 @@ function instant(text, open = false) {
     }
     { touch(o.do === 'scroll' ? { act: 'scroll', text: o.text, ...shell.mouse?.() } : { act: 'key', text: o.text }).catch((e) => problem(e.message)); return ran('Done.'); }
   }
-  if (p.act === 'open' && p.go?.known && !/\b(?:and|then)\b/.test(t)) { const url = LANE[p.go.url] ?? (p.go.url.startsWith('#') ? `${DASHBOARD}/${p.go.url}` : p.go.url); if (url.startsWith('https://')) { openIt(url); return quick(`Opened ${p.go.name}.`); } }
+  if (p.act === 'open' && p.go?.only && !/\b(?:and|then)\b/.test(t)) { const url = LANE[p.go.url] ?? (p.go.url.startsWith('#') ? `${DASHBOARD}/${p.go.url}` : p.go.url); if (url.startsWith('https://')) { openIt(url); return quick(`Opened ${p.go.name}.`); } }
   return false;
 }
 function level(l) { set({ level: l }); brain?.q.setModel(model('talk')).catch((e) => console.error('model', e.message)); }
-const YES = /^(?:(?:yes|yeah|yep|yup|sure|ok|okay|please|now|perfect|great|good|do it|go ahead|go for it|send(?: it| that| this)?|allow(?: it)?|that's (?:good|fine)|sounds good)\s*)+$/;
+const YES = /^(?:(?:yes|yeah|yep|yup|sure|ok|okay|please|now|perfect|great|good|do it|go ahead|go for it|send(?: it| that| this)?|allow(?: it)?|that's (?:good|fine|right)|sounds good|of course|absolutely|definitely|correct|send (?:the|your) (?:message|reply|email))\s*)+$/;
 const NO = /^(?:no|nope|nah|cancel|never ?mind|don't|do not|stop|wait|leave it|not (?:now|yet|that))\b/;
 
 /** open: said in the conversation without his name, so it may have been for somebody else. spoken: it came in through the microphone. */
@@ -839,7 +861,7 @@ function hear(text, open = false, spoken = false, sure = true) {
   const ask = ownAsk();
   if (ask) {
     const t = text.toLowerCase().replace(/[’]/g, "'").replace(/[.,!?]+/g, ' ').replace(/\s+/g, ' ').trim();
-    if (YES.test(t)) {
+    if (YES.test(t.replace(/(?:^| )(?:jarvis|sir)(?= |$)/g, '').trim())) {
       if (!spoken) return ask.done(true);
       if (!voice.paired) return speak('I do not know your voice yet. Press yes on the screen.');
       if (!sure) return speak('I could not tell if that was you. Say yes, go ahead, do it. Or press yes on the screen.');
@@ -854,6 +876,8 @@ function hear(text, open = false, spoken = false, sure = true) {
 }
 const anyOf = (list) => list[Math.floor(Math.random() * list.length)];
 let moment;
+/** Sounds like something for him and not like a word to somebody else in the room. */
+const FOR_HIM = /\?\s*$|^(?:(?:ok|okay|so|and|now|then|please|just|yeah|can you|could you|i need you to|i want you to)[\s,]+)*(?:what|how|who|when|why|where|which|is|are|did|does|do|has|have|check|show|look|find|tell|make|write|send|give|get|read|add|put|create|build|remind|call|draft|reply|book|search|update|fix|start|turn|set|play|work|help|use|change|open|go|explain|compare|plan|remember|save|delete|cancel|pay|order|count|list)\b/i;
 function toClaude(text, open) {
   if (claudeOn === false && refused) { // looked at again each time, so he can never be stuck in this
     setBusy(true); return void claudeCheck().then((v) => { refused = v === false; if (refused) { setBusy(false); problem(SIGN_IN); } else toClaude(text, open); });
@@ -862,11 +886,13 @@ function toClaude(text, open) {
   if (!brain) start();
   const known = mem.recall(text); if (known.length) from(...known.map((k) => k.title));
   const recap = brain.recap ?? ''; brain.recap = '';
-  const extra = [recap, news.length ? `[Since the owner last spoke: ${news.splice(0).join(' ')}]` : '', known.length ? `[Memory]\n${known.map((k) => `${k.title} (${k.group}): ${k.text}`).join('\n')}` : '', ...undone.heard(text).map((x) => `[Still open since ${x.since}: ${x.what}. Next: ${x.next || 'not decided'}. id ${x.id}]`), CORRECTION.test(text) ? '[This sounds like a correction. Put the old fact right with remember and wrong, or keep it with learn_rule, before you answer.]' : '', open ? '[Said without your name]' : ''].filter(Boolean).join('\n');
-  const early = busy && !acted && !inbox.length && Date.now() - last?.at < 12_000 && last; // they go on talking before he said or did anything: one request, not two
-  last = { text: extra ? `${extra}\n\n${text}` : text, again: false, at: Date.now() };
+  const extra = [`[Now ${clock()}]`, recap, news.length ? `[Since the owner last spoke: ${news.splice(0).join(' ')}]` : '', known.length ? `[Memory]\n${known.map((k) => `${k.title} (${k.group}): ${k.text}`).join('\n')}` : '', ...undone.heard(text).map((x) => `[Still open since ${x.since}: ${x.what}. Next: ${x.next || 'not decided'}. id ${x.id}]`), CORRECTION.test(text) ? '[This sounds like a correction. Put the old fact right with remember and wrong, or keep it with learn_rule, before you answer.]' : '', open ? '[Said without your name]' : ''].filter(Boolean).join('\n');
+  unsaid = [];
+  const early = busy && acted < 2 && !voiced && !inbox.length && Date.now() - last?.at < 12_000 && last; // they go on talking before he said or did anything: one request, not two
+  last = { text: extra ? `${extra}\n\n${text}` : text, again: false, at: Date.now(), said: text.slice(0, 120) };
+  if (CORRECTION.test(text)) flaw('corrected', text);
   if (early) last.text = `${early.text}\n${last.text}`;
-  if (!busy) acted = 0;
+  if (!busy || early) acted = 0;
   voiced = false; setBusy(true);
   const now = last, seen = ahead && Date.now() - ahead.at < 9000 && ABOUT_SCREEN.test(text) ? ahead.p : null; ahead = null;
   const send = async () => {
@@ -875,20 +901,23 @@ function toClaude(text, open) {
     inbox.push(now.text); wakeInbox?.();
   };
   // A word at once when the answer takes a moment, so they know they were heard.
-  clearTimeout(moment); moment = setTimeout(() => { if (last === now && busy && !voiced && !muted && acted !== 1 && !voice.sound && !voice.hold && !asks.size) speak(anyOf(/\?\s*$|^(?:what|how|who|when|why|where|which|is|are|did|does|do|has|have|check|show|look|find|tell me)\b/i.test(text) ? ['Let me look.', 'One moment.', 'Checking.'] : ['On it.', 'Right away.', 'Got it.'])); }, 1300);
+  clearTimeout(moment); moment = setTimeout(() => { if (last === now && busy && !voiced && !muted && acted !== 1 && (!open || acted === 2 || FOR_HIM.test(text)) && !voice.sound && !voice.hold && !asks.size) speak(anyOf(/\?\s*$|^(?:what|how|who|when|why|where|which|is|are|did|does|do|has|have|check|show|look|find|tell me)\b/i.test(text) ? ['Let me look.', 'One moment.', 'Checking.'] : ['On it.', 'Right away.', 'Got it.'])); }, 1300);
   if (!early) return send();
   joined = Date.now(); Promise.race([brain.q.interrupt().catch(() => {}), new Promise((r) => setTimeout(r, 1500))]).then(send);
 }
-async function halt() { muted = true; last = null; stoppedAt = Date.now(); inbox = []; hush(); ownAsk()?.done(false); 
-  const mine = busy && brain; setBusy(false); // the button works at once, also when Claude hangs
-  if (mine && !(await Promise.race([mine.q.interrupt().then(() => true, () => true), new Promise((r) => setTimeout(r, 4000))])) && brain === mine) fresh();
+async function halt() { muted = true; last = null; stoppedAt = Date.now(); inbox = []; hush(); ownAsk()?.done(false);
+  const mine = brain, was = busy; setBusy(false); // the button works at once, also when Claude hangs
+  if (!mine) return;
+  if (await Promise.race([mine.q.interrupt().then(() => true, () => true), new Promise((r) => setTimeout(r, 4000))])) { setTimeout(() => { if (!last && brain === mine) mine.q.interrupt().catch(() => {}); }, 300); return; } // a request that was waiting starts by itself when the first one is cut
+  if (was && brain === mine) { const next = last; fresh(); if (next) { last = next; setBusy(true); inbox.push(next.text); wakeInbox?.(); } } // asked something new while he hung
 }
 
 // ---- Agents in the background --------------------------------------------------------------------------------------
 const agents = new Map(); // name -> { name, task, status, result, stop }
 const showAgents = () => show({ type: 'agents', agents: [...agents.values()].map(({ name, task, status, result, at }) => ({ name, task, status, result, at })) });
+const agentName = (n) => n.toLowerCase().replace(/[^a-z0-9 ]/g, '').trim() || 'helper';
 function startAgent(rawName, task, size = 'normal', quiet = false) {
-  const name = rawName.toLowerCase().replace(/[^a-z0-9 ]/g, '').trim() || 'helper';
+  const name = agentName(rawName);
   if (agents.get(name)?.status === 'working') return `The ${name} agent is still busy. Use another name or stop it first.`;
   if ([...agents.values()].filter((a) => a.status === 'working').length >= MAX_AGENTS) return `${MAX_AGENTS} agents are working already. Wait for one or stop one.`;
   return background(name, task, async (a) => {
@@ -898,7 +927,8 @@ function startAgent(rawName, task, size = 'normal', quiet = false) {
         mcpServers: { jarvis: createSdkMcpServer({ name: 'jarvis', version: '1.0.0', tools: [...memoryTools(who), ...thinkTools, ...(shop.signedIn() ? shopTools : []), ...waTools, ...screenTools(who), ...laptopTools, scheduleTool, briefTool, pulseTool] }) },
         systemPrompt: { type: 'preset', preset: 'claude_code', append: `${SYSTEM()}\n\nYou are now the "${name}" agent, working in the background on one job. There is no start_agent for you. Finish the whole job yourself. Look in memory first when the job is about the business, a person or an old chat, and in find_guide when you make something (a guide is advice on how to make it, nothing more). Save anything longer than a few lines as a file in ${WORK}. Your last message goes to the owner's phone as a notification: at most three short sentences with the result, the most important thing first, and one idea for what to do next when you have a good one. Start it with ! only when something is seriously wrong and cannot wait, such as money lost, an account blocked or a customer threatening the bank: then Jarvis says it out loud. Never start it with ~.` },
       }) });
-      for await (const m of q) if (m.type === 'result') { if (m.is_error || m.subtype !== 'success') throw new Error(m.result || m.errors?.join(' ') || m.subtype); return m.result; }
+      const watch = toolSlips();
+      for await (const m of q) { watch(m); if (m.type === 'result') { if (m.is_error || m.subtype !== 'success') throw new Error(m.result || m.errors?.join(' ') || m.subtype); return m.result; } }
   }, quiet);
 }
 /** Anything that works on its own while the owner talks on: a Claude agent or ChatGPT. */
@@ -906,8 +936,11 @@ function background(name, task, work, quiet) {
   if (agents.get(name)?.status === 'working') return `${name} is still busy. Wait for it or stop it first.`;
   const a = { name, task, status: 'working', result: '', at: clock(), stop: new AbortController() };
   agents.set(name, a); showAgents();
+  // One that hangs, such as a connector that was open when the laptop went to sleep, may not hold up all the others.
+  const born = Date.now(), over = setInterval(() => { if (a.status !== 'working') return clearInterval(over); if (Date.now() - born > (name === 'shops' ? 10 : 240) * 60_000) { a.status = 'failed'; a.result = 'It took too long, so it was stopped.'; a.stop.abort(); } }, 30_000);
   (async () => {
     try { a.result = await work(a) ?? ''; if (a.status === 'working') a.status = a.result ? 'done' : 'failed'; } catch (err) { if (a.status === 'working') { a.status = 'failed'; a.result = plainError(err.message); } }
+    if (a.job && a.status !== 'failed') { const d = read(join(HOME, 'done.json'), {}); d[a.job.name] = a.job.day; write(join(HOME, 'done.json'), d); } // only then it is done for today
     if (a.status === 'stopped') return;
     const serious = a.result.startsWith('!'); a.result = a.result.replace(/^!\s*/, '') || 'It ended with no answer.';
     diary(`The ${name} agent is ${a.status}: ${a.result}`); map(); showAgents();
@@ -945,22 +978,59 @@ const DAILY = [
   { name: 'week', at: '08:20', on: 1, size: 'normal', task: `The Monday look at the company, as its chief executive. Read: orders, sales and refunds of the last 7 days against the 7 before in Shopify, profit_sheet, open_loops, the memories "Who does what" and "How I run this like a CEO", and the newest diaries in ${DIARY}. Use only what is connected and never guess a number. Work out: what went up or down and the likely reason, what makes the most and the least money, who delivered and who did not, and the ONE thing that would move the business most this week. Save it as "Week ${'of the company'}" with remember in the group decisions, put the first steps in my_schedule and the promises in open_loops. Your last message: the number of the week, the one thing to do, and straight what the owner himself should do differently.` },
 ];
 const routines = () => jobs(read(ROUTINES, null), DAILY, settings.jobs);
+const tries = {};
+/** The last day this job had to run. So Monday's look still comes when the laptop was shut on Monday. */
+function dueDay(r) {
+  const d = new Date(); if (clock() < r.at && !(r.name === 'morning' && !existsSync(BRIEF))) d.setDate(d.getDate() - 1);
+  for (let i = 0; i < 31 && ((r.on !== undefined && d.getDay() !== r.on) || (r.date && d.getDate() !== r.date)); i++) d.setDate(d.getDate() - 1);
+  return d.toLocaleDateString('en-CA');
+}
 function daily() {
   if (!CLAUDE || claudeOn !== true || !settings.ready || !windows.size) return; // not before the owner has set Jarvis up
   try { backup(); } catch (e) { console.error('backup', e.message); }
   const done = read(join(HOME, 'done.json'), {});
+  if (clock() >= '05:00' && done.mechanic !== today()) { const since = done.mechanic ? 26 : 72; done.mechanic = today(); write(join(HOME, 'done.json'), done); mechanic(since * 3600_000).catch((e) => console.error('mechanic', e.message)); }
   // One at a time, the plan of the day first: five at once on the first day made the whole laptop slow.
-  const all = routines().sort((a, b) => (b.name === 'morning') - (a.name === 'morning')); if (all.some((r) => agents.get(r.name)?.status === 'working')) return;
-  for (const r of all) if ((r.on === undefined || r.on === new Date().getDay()) && (!r.date || r.date === new Date().getDate()) && (clock() >= r.at || (r.name === 'morning' && !existsSync(BRIEF))) && done[r.name] !== today()) { done[r.name] = today(); write(join(HOME, 'done.json'), done); console.log(startAgent(r.name, r.task, r.size, r.quiet)); return; }
+  const all = routines().sort((a, b) => (b.name === 'morning') - (a.name === 'morning')); if (all.some((r) => agents.get(agentName(r.name))?.status === 'working')) return;
+  for (const r of all) {
+    const day = dueDay(r), t = tries[r.name] ??= { n: 0, at: 0 }; if (t.day !== today()) Object.assign(t, { day: today(), n: 0, at: 0 });
+    if (!done[r.name] && day !== today()) { done[r.name] = today(); write(join(HOME, 'done.json'), done); } // new here: what was due before he came is not made up for
+    if (r.on === undefined && !r.date && day !== today()) continue; // yesterday's plan is of no use any more, only Monday's look and the first of the month are made up for
+    if (done[r.name] >= day || t.n >= 3 || Date.now() - t.at < 20 * 60_000) continue; // one that failed comes back twice, not for ever
+    const said = startAgent(r.name, r.task, r.size, r.quiet); console.log(said); if (!/has started/.test(said)) return;
+    t.n += 1; t.at = Date.now(); agents.get(agentName(r.name)).job = { name: r.name, day }; return;
+  }
 }
 /** What the owner told Siri for the Jarvis list. An agent does it, and the answer rings on the phone. A send still waits for the yes on the laptop. */
 async function siri(first) {
-  if (!settings.siri || !CLAUDE || claudeOn !== true) return;
-  const list = first ?? await macs.fromPhone().catch((e) => { console.error('siri', e.message); return []; });
-  for (const [i, t] of list.slice(0, 5).entries()) { diary(`Owner, from the phone: ${t}`); const r = startAgent(`phone ${Date.now() % 1000}${i || ''}`, `The owner sent this from their phone, through Siri, so a word may be misheard: "${t.slice(0, 500)}". Do it, or answer it. They are not at the laptop.`, 'normal'); if (!/has started/.test(r)) macs.remind(`Not done yet: ${t}. ${r}`).catch(() => {}); }
+  if (!settings.siri || !CLAUDE) return;
+  const more = first ?? (claudeOn === true ? await macs.fromPhone().catch((e) => { console.error('siri', e.message); return []; }) : []), all = [...read(WISHES, []), ...more]; if (more.length) write(WISHES, all); // ticked off on the phone, so kept here until it runs
+  const free = claudeOn === true ? MAX_AGENTS - [...agents.values()].filter((a) => a.status === 'working').length : 0, list = all.slice(0, Math.max(0, free)); if (!list.length) return; write(WISHES, all.slice(list.length));
+  for (const [i, t] of list.entries()) { diary(`Owner, from the phone: ${t}`); const r = startAgent(`phone ${Date.now() % 1000}${i || ''}`, `The owner sent this from their phone, through Siri, so a word may be misheard: "${t.slice(0, 500)}". Do it, or answer it. They are not at the laptop.`, 'normal'); if (!/has started/.test(r)) macs.remind(`Not done yet: ${t}. ${r}`).catch(() => {}); }
+}
+/** Once a day he goes over what went wrong and makes a note for himself. Costs nothing when there was nothing. */
+async function mechanic(ms) {
+  const wrong = slips.since(ms).slice(-60); if (!wrong.length) return;
+  const r = await once('mechanic', MECHANIC, `Notes from before:\n${taught.list().map((x) => x.note).join('\n') || 'none'}\n\nWhat went wrong:\n${wrong.map((x) => `${x.at.slice(11, 16)} ${x.kind}: ${x.text}`).join('\n').slice(0, 9000)}`, MENDED);
+  for (const x of r.notes.slice(0, 2)) if (!mem.barred(x.note)) taught.add(x.note);
+  write(join(HOME, 'broken.json'), { day: today(), broken: r.broken.slice(0, 5).map((x) => x.what) });
+}
+/** His own files against the ones on the site: repairs what is damaged and brings in the newest, only when nobody needs him. */
+const healing = healer({ app: APP, home: HOME, from: DASHBOARD }); let lookedAt = 0;
+const idle = () => !busy && !awake() && !voice.talking && !voice.sound && !voice.hold && !asks.size && !inbox.length && !signing.p && ![...agents.values()].some((a) => a.status === 'working') && Date.now() - (last?.at ?? 0) > REST && !shell.front?.(REST / 1000);
+const HEAL = Number(process.env.JARVIS_HEAL ?? 3 * 3600_000); // how often he looks
+const REST = Number(process.env.JARVIS_REST ?? 5 * 60_000);
+async function heal() {
+  if (!shell.renew || Date.now() - lookedAt < HEAL || !idle()) return; lookedAt = Date.now();
+  const l = await healing.look(); if (!l.need.length || l.bad) return;
+  if (l.parts) { if (settings.lineFor !== l.id) { set({ lineFor: l.id }); show({ type: 'update', who: 'New version', text: 'There is a new version of me with new parts. Paste the install line once when you have a minute.' }); } return; }
+  if (!idle()) { lookedAt = 0; return; }
+  const n = await healing.mend(l); console.log('New version:', n, 'files.');
+  shell.renew();
 }
 /** The memory as it was at the start of each day, for two weeks. */
-function backup() { const B = join(HOME, 'backup'), to = join(B, today()); if (existsSync(to)) return; cpSync(mem.root, to, { recursive: true }); for (const d of readdirSync(B).sort().slice(0, -14)) rmSync(join(B, d), { recursive: true, force: true }); }
+function backup() { const B = join(HOME, 'backup'), to = join(B, today()); if (existsSync(to)) return; rmSync(`${to}.tmp`, { recursive: true, force: true }); cpSync(mem.root, `${to}.tmp`, { recursive: true }); renameSync(`${to}.tmp`, to); for (const f of readdirSync(WORK)) if (f.startsWith('shown ') && Date.now() - statSync(join(WORK, f)).mtimeMs > 7 * 864e5) rmSync(join(WORK, f), { force: true }); // pictures of the screen are not kept
+  for (const d of readdirSync(B).sort().slice(0, -14)) rmSync(join(B, d), { recursive: true, force: true }); }
 const minutes = {};
 /** Which app the owner is in, by name only, counted per day for "A normal day". Stays on this laptop. */
 async function watchDay(step) {
@@ -992,7 +1062,7 @@ async function map() { try { chatList = await findChats(HOME, '', sessions, 3000
 
 /** Something the owner dropped on the window or that came into Downloads: a Claude or ChatGPT export, or a memory pack. */
 function takeIn(from) {
-  const use = (dir) => { let chats = 0; try { chats = importChats(HOME, dir); } catch { /* no chats in it */ } let notes = mem.take(dir); for (const n of extras(dir)) { try { mem.remember(n); notes += 1; } catch (err) { console.error('note', err.message); } } return { chats, notes }; };
+  const use = (dir) => { let chats = 0; try { chats = importChats(HOME, dir); } catch { /* no chats in it */ } let notes = mem.take(dir); for (const n of extras(dir)) { if (mem.find(n.title)?.body.includes(n.text.trim())) continue; try { mem.remember(n); notes += 1; } catch (err) { console.error('note', err.message); } } return { chats, notes }; };
   const done = statSync(from).isDirectory() ? use(from) : unzipped(from, use);
   if (!done.chats && !done.notes) throw new Error('There were no chats or memories in that file.');
   map();
@@ -1027,11 +1097,11 @@ function watchDownloads() {
     const p = join(DOWNLOADS, f.name); if (f.name.startsWith('.') || !(f.isDirectory() || /\.zip$/i.test(f.name))) continue;
     try {
       const st = statSync(p), mark = `${p}|${st.mtimeMs}|${st.size}`;
-      if (looked.has(mark) || Math.max(st.mtimeMs, st.birthtimeMs, st.ctimeMs) < settings.fetchFrom || Date.now() - st.mtimeMs < 3000) continue;
+      if (looked.has(mark) || settings.took?.includes(mark) || Math.max(st.mtimeMs, st.birthtimeMs, st.ctimeMs) < settings.fetchFrom || Date.now() - st.mtimeMs < 3000) continue;
       looked.add(mark);
       const names = f.isDirectory() ? readdirSync(p) : execFileSync('tar', ['-tf', p], { encoding: 'utf8', maxBuffer: 5e7 }).split(/\r?\n/);
       if (!names.some((n) => /(?:^|\/)(?:conversations[^/]*\.json|INDEX\.md)$/i.test(n))) continue;
-      const took = takeIn(p), text = `${took} are in your memory now.`;
+      const took = takeIn(p), text = `${took} are in your memory now.`; set({ took: [...(settings.took ?? []), mark].slice(-20) }); // or it comes in again at every start
       news.push(text); show({ type: 'update', who: 'memory', text }); show({ type: 'imported' });
     } catch (err) { console.error('downloads', f.name, err.message); }
   }
@@ -1103,7 +1173,7 @@ async function handle(req, res) {
     if (url.pathname === '/pair') { tell('ears', { pair: b.on === true }); return send(200, {}); }
     if (url.pathname === '/wa') { if (!wa) return send(400, { error: 'This works in the Jarvis app.' }); await (b.show ? wa.show() : wa.link()); return send(200, {}); }
     if (url.pathname === '/forget') { mem.forget(String(b.title ?? '')); map(); return send(200, {}); }
-    if (url.pathname === '/never') { const n = mem.bar(String(b.name ?? '')); map(); if (brain) fresh(); return send(200, { n }); }
+    if (url.pathname === '/never') { const n = mem.bar(String(b.name ?? '')); wipe(); map(); if (brain) fresh(); return send(200, { n }); }
     if (url.pathname === '/stop') { await halt(); return send(200, {}); }
     if (url.pathname === '/schedule') { if (b.add) addToSchedule({ what: String(b.add), at: String(b.at ?? ''), day: b.day ? String(b.day) : today() }); else saveSchedule(schedule().map((x) => (x.id === b.id ? { ...x, done: b.done === true } : x))); return send(200, {}); }
     if (url.pathname === '/plan') { const r = routines().find((x) => x.name === 'morning') ?? DAILY[2]; pulse(0); return send(200, { said: startAgent('morning', r.task, r.size, true) }); }
@@ -1142,8 +1212,8 @@ export const listening = new Promise((ok, no) => {
     if (MAC && !settings.name) execFile('id', ['-F'], (_, out) => { const n = /^[\p{L}'-]{2,20}/u.exec(String(out ?? '').trim())?.[0]; if (n) set({ name: n[0].toUpperCase() + n.slice(1) }); });
     if (MAC) setInterval(() => siri(), 60_000);
     map(); gptCheck(); wa?.state().then(waState);
-    setInterval(watchShop, 90_000); setInterval(watchWa, 5 * 60_000); setInterval(() => { const h = new Date().getHours(); if (settings.ready && windows.size && h >= 7 && h < 23) pulse(Date.now() - (last?.at ?? 0) < 2 * 3600_000 ? 30 * 60_000 : 2 * 3600_000); }, 60_000); setInterval(daily, 60_000); setInterval(remind, 20_000); setInterval(watchDownloads, 5000); setInterval(watchPack, 5000); setInterval(() => watchDay(WIN ? 3 : 1), WIN ? 180_000 : 60_000);
+    setInterval(watchShop, 90_000); setInterval(watchWa, 5 * 60_000); setInterval(() => { const h = new Date().getHours(); if (settings.ready && windows.size && h >= 7 && h < 23) pulse(Date.now() - (last?.at ?? 0) < 2 * 3600_000 ? 30 * 60_000 : 2 * 3600_000); }, 60_000); setInterval(daily, 60_000); setInterval(() => { if (brain && brain.day !== today() && !busy && !awake() && !inbox.length) fresh(); }, 60_000); setInterval(() => heal().catch((e) => { console.error('heal', e.message); lookedAt = Date.now() - HEAL + 10 * 60_000; }), Math.min(60_000, HEAL)); setInterval(remind, 20_000); setInterval(watchDownloads, 5000); setInterval(watchPack, 5000); setInterval(() => watchDay(WIN ? 3 : 1), WIN ? 180_000 : 60_000);
     ok();
   });
 });
-export function quit() { for (const [role, p] of Object.entries(helpers)) { helpers[role] = null; p?.kill(); } for (const a of agents.values()) a.stop.abort(); brain?.q.close?.(); }
+export function quit() { leaving = true; for (const [role, p] of Object.entries(helpers)) { helpers[role] = null; p?.kill(); } for (const a of agents.values()) a.stop.abort(); brain?.q.close?.(); }

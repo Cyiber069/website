@@ -5,7 +5,8 @@ let ring = null;
 function point([x, y]) {
   ring?.remove(); clearTimeout(point.t); clearTimeout(off); const r = ring = document.createElement('i');
   r.style.cssText = `position:fixed;left:${x * 100}vw;top:${y * 100}vh;width:90px;height:90px;margin:-45px;border:5px solid #3d8bff;border-radius:50%;box-shadow:0 0 26px #3d8bff`;
-  document.body.append(r); document.title = 'on'; point.t = setTimeout(() => { r.remove(); ring = null; if (!g.classList.contains('on')) document.title = 'off'; }, 6000);
+  document.body.append(r); document.title = `point ${Date.now()}`; // a new title each time, so it moves to the screen the owner is on
+  point.t = setTimeout(() => { r.remove(); ring = null; if (!g.classList.contains('on')) document.title = 'off'; }, 6000);
 }
 new BroadcastChannel('jarvis').onmessage = ({ data: m }) => {
   if (m.point) return point(m.point);

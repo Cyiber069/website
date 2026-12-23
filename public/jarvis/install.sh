@@ -11,17 +11,21 @@ say() { printf '\n%s\n' "$1"; }
 case "$(uname -m)" in arm64) ARCH=arm64;; *) ARCH=x64; [ "$(sysctl -n sysctl.proc_translated 2>/dev/null || true)" = 1 ] && ARCH=arm64;; esac
 
 say "1 of 5. Getting Jarvis"
-osascript -e 'if application id "com.acx.jarvis" is running then tell application id "com.acx.jarvis" to quit' >/dev/null 2>&1 || true
-sleep 2; pkill -f 'Jarvis.app/Contents/MacOS/Jarvis' 2>/dev/null || true  # an old one that hangs on closing
-mkdir -p "$APP" "$H/shell"
+A="$HOME/Applications/Jarvis.app"; NEW="$H/new"; rm -rf "$NEW"; mkdir -p "$APP" "$H/shell" "$NEW"
+trap '[ $? = 0 ] || [ ! -d "$HOME/Applications/Jarvis.app" ] || open "$HOME/Applications/Jarvis.app"' EXIT  # whatever goes wrong, the Jarvis that is here opens again
+for f in "$APP"/*.*; do [ ! -f "$f" ] || cp "$f" "$NEW/"; done  # so only what changed is fetched
 # Every file is checked. For a minute after an update the internet can still hand out an old or a wrong one, so it tries again.
 N=0
-until curl -fsSL "$FROM/jarvis/sums.txt" -o "$APP/sums.txt" && grep -q ' server.mjs$' "$APP/sums.txt" && (cd "$APP" && while read -r sum f; do
+until curl -fsSL "$FROM/jarvis/sums.txt" -o "$NEW/sums.txt" && grep -q ' server.mjs$' "$NEW/sums.txt" && (cd "$NEW" && while read -r sum f; do
   echo "$sum  $f" | shasum -a 256 -c - >/dev/null 2>&1 && continue
   case "$f" in jarvis-words.js) d=js;; *) d=jarvis;; esac; curl -fsSL "$FROM/$d/$f" -o "$f" || true
 done < sums.txt; shasum -a 256 -c sums.txt >/dev/null 2>&1); do
   N=$((N + 1)); [ "$N" -lt 24 ] || { echo "The files did not come in whole. Check the internet and paste the line again."; exit 1; }; sleep 5
 done
+# Everything is here and whole: only now the old one closes and makes room.
+osascript -e 'if application id "com.acx.jarvis" is running then tell application id "com.acx.jarvis" to quit' >/dev/null 2>&1 || true
+sleep 2; pkill -f 'Jarvis.app/Contents/MacOS/Jarvis' 2>/dev/null || true  # an old one that hangs on closing
+cp "$NEW"/* "$APP/"; rm -rf "$NEW"
 
 say "2 of 5. Getting what it runs on"
 if [ "$("$H/node/bin/node" -v 2>/dev/null || true)" != "$NODE_V" ]; then
@@ -41,7 +45,6 @@ say "4 of 5. Claude"
 command -v claude >/dev/null || curl -fsSL https://claude.ai/install.sh | bash
 
 say "5 of 5. Making the app"
-A="$HOME/Applications/Jarvis.app"
 # The app itself is only made again for a new Electron: the Mac forgets its permissions when an app changes.
 if [ "$(cat "$H/shell/made" 2>/dev/null || true)" != "$EL-$ARCH-2" ] || [ ! -d "$A" ]; then
   cp "$APP/shell.cjs" "$H/shell/shell.cjs"; echo '{"name":"jarvis","productName":"Jarvis","version":"1.0.0","main":"shell.cjs"}' > "$H/shell/package.json"

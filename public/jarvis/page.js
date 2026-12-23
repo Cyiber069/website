@@ -12,7 +12,7 @@ const toast = (t) => { $('toast').textContent = t; $('toast').hidden = false; cl
 let state = { settings: {}, asks: new Map(), plan: null, pulse: null, schedule: [], may: null, services: [], customers: [], agents: [], graph: { stars: [], links: [] } };
 
 // ---- The sky -------------------------------------------------------------------------------------------------------
-const sky = space($('sky'), { steady: location.search.includes('still'), labels: $('labels'), onHover: () => {}, onCore: () => home(), onPick: (s) => (s.chat ? openChat(s) : openNote(s.title)) });
+let sky; try { sky = space($('sky'), { steady: location.search.includes('still'), labels: $('labels'), onHover: () => {}, onCore: () => home(), onPick: (s) => (s.chat ? openChat(s) : openNote(s.title)) }); } catch (e) { console.error('sky', e); sky = new Proxy({ groups: Object.keys(COLORS), open: async () => {} }, { get: (t, k) => t[k] ?? (() => {}) }); } // no picture is no reason not to listen
 let view = 'universe';
 const JOBS = { librarian: 'Sorting your old chats into my memory', memory: 'Learning what you like and how you work', morning: 'Getting your day ready', week: 'Going over the week for the company' };
 const NAMED = { me: 'about you' };
@@ -72,7 +72,7 @@ function shown(n) {
   const act = el('div'); act.className = 'row'; act.style.marginTop = '22px';
   const once = (label, sure, path, data, said) => { const b = el('button', label); b.onclick = async () => { if (b.textContent !== sure) { b.textContent = sure; setTimeout(() => { b.textContent = label; }, 4000); return; } try { await post(path, data); toast(said); shut(); loadMap(); } catch (e) { toast(e.message); } }; return b; };
   if (n.file !== false) act.append(once('Forget this', 'Yes, forget it', '/forget', { title: n.title }, 'Forgotten.'), once('Never keep this again', 'Yes, never again', '/never', { name: n.title }, `${n.title} is out and stays out.`));
-  panel(el('h1', n.title), meta, rich(n.body), ...more, act); sky.focus(n.title);
+  shut(); panel(el('h1', n.title), meta, rich(n.body), ...more, act); sky.focus(n.title);
 }
 async function openNote(title) { const n = await get(`/note?title=${encodeURIComponent(title)}`); if (n) shown(n); else toast(`There is no memory called ${title} yet.`); }
 async function signClaude(again) {
@@ -91,7 +91,7 @@ async function allow(what) {
 }
 const againButton = () => (state.again && !state.may?.screen ? [el('button', 'I switched it on. Open Jarvis again', { className: 'again', onclick: () => post('/again') })] : []);
 async function connectGpt() { toast('Sign in to ChatGPT in your browser. I will wait here.'); try { await post('/chatgpt'); toast('ChatGPT is connected.'); } catch (e) { toast(e.message); } setup(); }
-function picture(file) { const src = `/made?file=${encodeURIComponent(file)}&k=${encodeURIComponent(key)}`; panel(el('h1', 'Made by ChatGPT'), el('img', undefined, { src, alt: 'The picture ChatGPT made' }), Object.assign(el('p', `Saved in Jarvis, work, ${file}`), { className: 'meta' })); }
+function picture(file) { shut(); const src = `/made?file=${encodeURIComponent(file)}&k=${encodeURIComponent(key)}`; panel(el('h1', 'Made by ChatGPT'), el('img', undefined, { src, alt: 'The picture ChatGPT made' }), Object.assign(el('p', `Saved in Jarvis, work, ${file}`), { className: 'meta' })); }
 async function openChat(s) { const n = await get(`/chat?id=${encodeURIComponent(s.chat)}`); if (n) shown({ ...n, title: s.title, date: s.date, file: false }); }
 /** Everything he can use, and one press for what is not connected yet. */
 function apps() {
@@ -134,7 +134,9 @@ $('teach').onclick = () => post('/say', { text: 'Ask me one good question about 
 const NAMES = { cheap: 'Cheapest', auto: 'Auto', best: 'Opus' };
 $('level').onclick = () => post('/settings', { level: { auto: 'cheap', cheap: 'best', best: 'auto' }[state.settings.level ?? 'auto'] });
 $('yes').onclick = () => answer(true); $('no').onclick = () => answer(false);
-function answer(yes) { const [id] = state.asks.keys(); if (id) post('/answer', { id, yes }); }
+/** The question on the card: his own before one of an agent, because his own is the one he says out loud. */
+const asking = () => { const a = [...state.asks.values()]; return a.find((x) => x.who === 'Jarvis') ?? a[0]; };
+function answer(yes) { const a = asking(); if (a) post('/answer', { id: a.id, yes }); }
 /** Any sound or video as what the ears want: one line of whole numbers, 16000 a second. */
 async function toPcm(data) {
   const buf = await new OfflineAudioContext(1, 1, 16000).decodeAudioData(data), ctx = new OfflineAudioContext(1, Math.max(1, Math.ceil(buf.duration * 16000)), 16000), s = ctx.createBufferSource();
@@ -206,12 +208,23 @@ function signIn() {
 }
 
 // ---- Microphone -------------------------------------------------------------------------------------------------------------
-let micOn = false, stream = null, audio = null, lifeAt = 0, anyMic = false;
+let inFront = window.front !== false;
+let micOn = false, wantMic = false, stream = null, audio = null, lifeAt = 0, anyMic = false, ticked = Date.now(), triedAt = 0, tries = 0, wiring = 0, turn = Promise.resolve(); // wantMic: the owner did not switch it off
 // After the laptop slept, with the lid closed or with another device the microphone can go dead without a word: no sound at all, or only zeros.
-setInterval(() => { if (!micOn || Date.now() - lifeAt < 4000) return; console.error('microphone', 'went dead, starting it again'); anyMic = !anyMic; micOn = false; listen(false).then(() => listen(true)); }, 2000);
-navigator.mediaDevices.addEventListener('devicechange', () => { if (micOn && anyMic) { anyMic = false; listen(false).then(() => listen(true)); } });
-async function listen(on) {
-  if (!on) { stream?.getTracks().forEach((t) => t.stop()); await audio?.close().catch(() => {}); stream = audio = null; micOn = false; mic(); return false; }
+setInterval(() => {
+  const slept = Date.now() - ticked > 6000; ticked = Date.now(); if (slept) { lifeAt = Date.now(); return; } // it first gets the time to wake up
+  if (!wantMic || wiring) return;
+  if (!micOn) { if (Date.now() - triedAt > (tries < 12 ? 5000 : 60_000)) listen(true); return; }
+  if (Date.now() - lifeAt < 4000) return;
+  console.error('microphone', 'went dead, starting it again'); anyMic = !anyMic; listen(true);
+}, 2000);
+navigator.mediaDevices.addEventListener('devicechange', () => { if (wantMic && (anyMic || !micOn)) { anyMic = false; listen(true); } });
+/** One at a time, so there is never a second microphone that stays on. */
+function listen(on) { wantMic = on; wiring += 1; return (turn = turn.then(() => wire(on)).finally(() => { wiring -= 1; })); }
+async function wire(on) {
+  stream?.getTracks().forEach((t) => { t.onended = null; t.stop(); }); await audio?.close().catch(() => {}); stream = audio = null; micOn = false;
+  if (!on) { mic(); return false; }
+  triedAt = Date.now(); tries += 1;
   try {
     // Jarvis's own voice comes out of the speakers: taken out of the microphone here, so the owner can talk over him.
     // The laptop's own microphone also with headphones on: one in a Bluetooth headset makes all sound on the Mac worse, and the owner's voice was paired here.
@@ -221,18 +234,18 @@ async function listen(on) {
     await audio.audioWorklet.addModule('/mic.js');
     const src = audio.createMediaStreamSource(stream), node = new AudioWorkletNode(audio, 'm'), quiet = audio.createGain(); quiet.gain.value = 0;
     let chain = Promise.resolve(), late = 0;
-    lifeAt = Date.now(); node.port.onmessage = ({ data }) => { lifeAt = Date.now(); meter(data); if (late > 40) return; late += 1; chain = chain.then(() => post('/mic', data)).catch(() => {}).finally(() => { late -= 1; }); }; // in order, and never a long line behind
+    lifeAt = Date.now(); node.port.onmessage = ({ data }) => { lifeAt = Date.now(); tries = 0; meter(data); if (late > 40) return; late += 1; chain = chain.then(() => post('/mic', data)).catch(() => {}).finally(() => { late -= 1; }); }; // in order, and never a long line behind
     src.connect(node).connect(quiet).connect(audio.destination);
     // Headphones pulled out or a new microphone: start again with what is there.
-    stream.getTracks()[0].onended = () => { listen(false).then(() => setTimeout(() => listen(true), 1500)); };
+    stream.getTracks()[0].onended = () => { micOn = false; triedAt = Date.now() - 3500; mic(); };
     micOn = true;
-  } catch (e) { console.error('microphone', e); micOn = false; toast('Jarvis has no microphone. Allow it for Jarvis in the privacy settings of this laptop.'); }
+  } catch (e) { if (tries === 1) console.error('microphone', e); micOn = false; if (tries === 1) toast('Jarvis has no microphone. Allow it for Jarvis in the privacy settings of this laptop.'); }
   mic(); setup(); return micOn;
 }
 function mic() { document.body.classList.toggle('deaf', !micOn); $('mic').setAttribute('aria-label', micOn ? 'Listening. Click to switch it off.' : 'Not listening. Click to switch it on.'); talkButton(); }
 $('mic').onclick = () => listen(!micOn);
 let loud = 0;
-function meter(buf) { const a = new Int16Array(buf); let s = 0; for (let i = 0; i < a.length; i += 4) s += a[i] * a[i]; const rms = Math.sqrt(s / (a.length / 4)); dip(rms / 32768); loud = Math.min(1, rms / 5200); const bars = $('mic').children; for (let i = 0; i < 5; i++) bars[i].style.height = `${5 + loud * 17 * [0.5, 0.8, 1, 0.75, 0.45][i]}px`; if (!playing) { const v = document.body.classList.contains('awake') ? loud * 0.55 : 0; sky.level(v); if (Math.abs(v - shownV) > 0.05) say(v); } }
+function meter(buf) { const a = new Int16Array(buf); let s = 0; for (let i = 0; i < a.length; i += 4) s += a[i] * a[i]; const rms = Math.sqrt(s / (a.length / 4)); dip(rms / 32768); loud = Math.min(1, rms / 5200); const bars = $('mic').children; if (inFront) for (let i = 0; i < 5; i++) bars[i].style.height = `${5 + loud * 17 * [0.5, 0.8, 1, 0.75, 0.45][i]}px`; if (!playing) { const v = document.body.classList.contains('awake') ? loud * 0.55 : 0; sky.level(v); if (Math.abs(v - shownV) > 0.05) say(v); } }
 
 // ---- Talking ------------------------------------------------------------------------------------------------------------------
 let soundOn = 0, line_ = [], playing = null, out = null, scope = null, vol = null, still = false;
@@ -292,7 +305,7 @@ function tone(kind) { try { const c = speaker(), t = c.currentTime, g = c.create
 // ---- The conversation on the screen ------------------------------------------------------------------------------------------
 const spans = new Map(); // id of a sentence -> its words on the screen
 let mine = null, his = null, doingRow = null;
-function row(cls, text) { const l = $('log'), e = el('div', text, { className: cls }), low = l.scrollHeight - l.scrollTop - l.clientHeight < 90; l.append(e); while (l.childElementCount > 80) l.firstElementChild.remove(); if (low) l.scrollTop = l.scrollHeight; return e; }
+function row(cls, text) { const l = $('log'), e = el('div', text, { className: cls }), low = l.scrollHeight - l.scrollTop - l.clientHeight < 90; l.append(e); while (l.childElementCount > 80) l.firstElementChild.remove(); if (low) l.scrollTop = l.scrollHeight; down(); return e; }
 const down = () => { const l = $('log'); l.scrollTop = l.scrollHeight; clearTimeout(down.t); down.t = setTimeout(function rest() { if (playing || doingRow) down.t = setTimeout(rest, 4000); else if (l.matches(':hover')) down.t = setTimeout(rest, 3000); else fly(); }, 5000 + 45 * (l.lastElementChild?.textContent.length ?? 0)); };
 /** What was said is pulled into the black hole, to make room for what comes. All of it stays in Chats. */
 function fly() {
@@ -307,7 +320,7 @@ function fly() {
     }
     e.classList.add('gone');
   }
-  his = null;
+  his = mine = null;
 }
 function yours(text, done) { if (!mine) { fly(); mine = row('you hear', text); } mine.textContent = text; if (done) { mine.className = 'you'; mine = null; } down(); }
 /** What he says, sentence by sentence. The one he is at stands out. */
@@ -319,7 +332,8 @@ function proof(file) { const src = `/made?file=${encodeURIComponent(file)}&k=${e
 
 // ---- What comes in ------------------------------------------------------------------------------------------------------------------
 const cards = {
-  ask() { const a = [...state.asks.values()][0]; $('ask').hidden = !a; if (!a) return; $('ask-what').textContent = `${a.who === 'Jarvis' ? '' : `${a.who}: `}${a.what[0].toUpperCase()}${a.what.slice(1)}?`; $('ask-text').textContent = a.text; if (!$('panel').hidden) shut(); },
+  ask() { const a = asking(); $('ask').hidden = !a; const was = cards.ask.id; cards.ask.id = a?.id; if (!a) return; if (was && was !== a.id) { $('yes').disabled = true; setTimeout(() => { $('yes').disabled = false; }, 700); } // another question took its place under the finger
+    $('ask-what').textContent = `${a.who === 'Jarvis' ? '' : `${a.who}: `}${a.what[0].toUpperCase()}${a.what.slice(1)}?`; $('ask-text').textContent = a.text; if (!$('panel').hidden) shut(); },
   agents() { $('agents').hidden = !state.agents.some((a) => a.name !== 'shops'); $('agents').querySelector('ul').replaceChildren(...[...state.agents].reverse().filter((a) => a.name !== 'shops').slice(0, 4).map((a) => { const li = el('li'), b = el('b', a.name), d = el('i'); d.className = `dot ${a.status}`; li.append(d, b, el('small', a.status === 'working' ? JOBS[a.name] ?? a.task.slice(0, 110) : a.result || a.status)); return li; })); },
   people() { $('people').hidden = !state.customers.length; $('people').querySelector('ul').replaceChildren(...state.customers.slice(0, 5).map((c) => { const li = el('li'); li.append(el('b', c.customer), el('small', c.text)); return li; })); },
 };
@@ -331,7 +345,7 @@ const on = {
   },
   you(m) { yours(m.text, true); his = null; $('from').hidden = true; },
   hearing(m) { yours(m.text); }, sound(m) { soundOn = m.on && document.body.classList.contains('awake') ? Date.now() : 0; },
-  jarvis(m) { if (m.text.startsWith('~')) { doingNow(''); row('jarvis', m.text.slice(1).trim()); tone('done'); } else hisText(m.text); },
+  jarvis(m) { if (m.text.startsWith('~')) { doingNow(''); his = row('jarvis', m.text.slice(1).trim()); his.dataset.whole = '1'; tone('done'); } else hisText(m.text); },
   line(m) { line_.push(m); hisLine(m); }, voice(m) { const x = line_.find((y) => y.id === m.id); if (x) x.ready = !m.none; else if (!m.none) line_.push({ id: m.id, text: 'In your voice.', ready: true }); next(); }, hush, still(m) { hold(m.on); },
   update(m) { toast(`${m.who[0].toUpperCase()}${m.who.slice(1)}: ${m.text}`); }, problem(m) { doingNow(''); his = null; row('problem', m.text); }, proof(m) { proof(m.file); },
   busy(m) { const was = document.body.classList.contains('busy'); sky.busy(m.busy); document.body.classList.toggle('busy', m.busy); if (!m.busy) doingNow(''); else { his = null; if (!was) doingNow('Thinking'); } talkButton(); say(); }, doing(m) { his = null; doingNow(m.what); },
@@ -342,16 +356,17 @@ const on = {
   async decode(m) { let pcm = new ArrayBuffer(0); try { pcm = await toPcm(await (await fetch(`/tohear?id=${m.id}`, { headers: { 'x-jarvis': key } })).arrayBuffer()); } catch (e) { console.error('sound', e); } post(`/decoded?id=${m.id}`, pcm); }, chatgpt(m) { state.chatgpt = m.on; setup(); }, picture(m) { picture(m.file); },
   wa(m) { const was = state.wa; state.wa = m.state; if (m.state === 'on' && was === 'scan') toast('WhatsApp Business is linked.'); setup(); },
   point(m) { air.postMessage({ point: [m.x, m.y] }); },
-  settings(m) { state.settings = m.settings; $('level').textContent = NAMES[m.settings.level] ?? 'Auto'; }, pulse(m) { state.pulse = m.pulse; if (view === 'home') home(); }, schedule(m) { state.schedule = m.schedule; if (view === 'home') home(); }, notmine() { mine?.remove(); doingNow(''); }, plan(m) { state.plan = m.plan; if (view === 'home') home(); toast('Your plan for today is ready.'); },
+  settings(m) { state.settings = m.settings; $('level').textContent = NAMES[m.settings.level] ?? 'Auto'; }, pulse(m) { state.pulse = m.pulse; if (view === 'home') home(); }, schedule(m) { state.schedule = m.schedule; if (view === 'home') home(); }, notmine() { mine?.remove(); mine = null; doingNow(''); }, plan(m) { state.plan = m.plan; if (view === 'home') home(); toast('Your plan for today is ready.'); },
   source(m) { sky.light(m.titles); $('from').replaceChildren('From ', ...m.titles.flatMap((t, i) => [i ? ', ' : '', el('a', t, { onclick: () => openNote(t) })])); $('from').hidden = false; },
   remembered(m) { toast(`Saved in ${m.title}`); setTimeout(() => sky.light([m.title]), 900); }, map() { loadMap(); }, view(m) { go(m.view); },
   ears(m) { state.paired = m.paired; if (m.paired && pairing) { pairing = false; toast('Your voice is paired.'); } setup(); },
   pairing(m) { if (!pairing) return; $('setup').querySelector('.meter i').style.width = `${Math.min(100, (m.secs / 14) * 100)}%`; if (m.problem) $('pair-note').textContent = m.problem; else { line = (line + 1) % READ.length; $('setup').querySelector('.read').textContent = READ[line]; } },
 };
 function connect() { const es = new EventSource(`/events?k=${encodeURIComponent(key)}`); es.onmessage = (e) => { const m = JSON.parse(e.data); on[m.type]?.(m); }; }
-connect();
+connect(); post('/talking', { on: false }).catch(() => {}); // a page that fell over in the middle of a word
 // The window never says it is hidden, because he has to hear in the background. So main.cjs says when it is not the one in front, and then nothing is drawn.
-addEventListener('front', (e) => { sky.hide(!e.detail); });
+addEventListener('front', (e) => { inFront = e.detail; sky.hide(!inFront); if (!inFront) handControl(false); }); // the camera is never on behind other apps
+if (!inFront) sky.hide(true);
 
-sky.open(matchMedia('(prefers-reduced-motion: reduce)').matches || location.search.includes('still'), () => { tone('boom'); setTimeout(() => document.body.classList.remove('opening'), 600); }).then(() => document.body.classList.remove('opening'));
+sky.open(matchMedia('(prefers-reduced-motion: reduce)').matches || /still|back/.test(location.search), () => { tone('boom'); setTimeout(() => document.body.classList.remove('opening'), 600); }).then(() => document.body.classList.remove('opening'));
 if (!navigator.webdriver || location.search.includes('mic')) listen(true); else mic();

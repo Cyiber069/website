@@ -9,7 +9,7 @@ const EXE = process.env.JARVIS_HANDS;
 /** Only where the reader is there: on a Mac, inside the Jarvis app. */
 export const canRead = Boolean(EXE);
 /** What is in these is never read. */
-const PRIVATE = /password|keychain|1password|bitwarden|lastpass|dashlane|bank|monzo|revolut|starling|authenticator/i;
+const PRIVATE = /password|keychain|1password|bitwarden|lastpass|dashlane|(?<!\bpower ?)bank(?!\s*(?:account|transfer|holiday|details|statement)\b)|barclays|hsbc|lloyds|natwest|santander|halifax|monzo|revolut|starling|authenticator/i;
 // It answers a failure with an exit code and the reason as JSON on stdout, so the reason goes first.
 /** It keeps what it read in files. Those stay in Jarvis's own folder and are gone at the next start. */
 const KEPT = join(process.env.JARVIS_HOME ?? join(homedir(), 'Jarvis'), '.hands');
