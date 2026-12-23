@@ -4,7 +4,7 @@ import { checkFollowUp, fallbackFollowUp } from '../../src/brain/followup';
 import { cheapChoice } from '../../src/brain/llm';
 import { MOCK_PRODUCT, mockDecide } from '../../src/brain/mock';
 import { DECISION_SCHEMA, decideInstructions, ownerRules, renderConversation, validateDecision, validateSales, type RawDecision } from '../../src/brain/prompt';
-import { SOFT_LINE, confidentHoldingLine, enforceDecision, inventedLinks, isShopping, knowledgeQuery, productLink, soundsUnsure } from '../../src/brain/rules';
+import { ASK_MORE_LINE, confidentHoldingLine, enforceDecision, inventedLinks, isShopping, knowledgeQuery, productLink, soundsUnsure } from '../../src/brain/rules';
 import { analyzeTone } from '../../src/brain/tone';
 import { buildProductPicker } from '../../src/kb/picker';
 import { DEFAULT_SETTINGS } from '../../src/lib/settings';
@@ -109,7 +109,7 @@ describe('never sounding unsure', () => {
     for (const p of ['let me check that for you', 'sure thing', 'make sure the battery is off', 'you know what i mean', 'I can help with that']) expect(soundsUnsure(p), p).toBe(false);
   });
 
-  it('turns an unsure reply into a Teach me question with one honest line and no promise', () => {
+  it('turns an unsure reply into a Teach me question with one step forward and no promise', () => {
     const h = [inMsg('Nah I already have a kit but there is another box under the controller and I think its a cable / Management box')];
     for (const phrase of PHRASES) {
       const d = enforce(raw({ parts: [phrase] }), h);
@@ -118,7 +118,7 @@ describe('never sounding unsure', () => {
       expect(d.escalate!.question).toContain('another box under the controller');
       expect(d.parts).toHaveLength(1);
       expect(soundsUnsure(d.parts[0]!)).toBe(false);
-      expect(d.parts[0]).toBe(SOFT_LINE);
+      expect(d.parts[0]).toBe(ASK_MORE_LINE);
     }
   });
 

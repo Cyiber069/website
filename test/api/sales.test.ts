@@ -109,7 +109,7 @@ describe('never sounding unsure', () => {
     expect(r.jobs).toHaveLength(1);
     const text = r.jobs[0]!.parts.join(' ');
     expect(text).not.toMatch(/not sure|unsure|don.?t know|no idea|check|come back/i);
-    expect(text).toMatch(/exact detail/);
+    expect(text).toContain('more detail');
     expect((await api('/api/urgent')).data.urgent.some((u: any) => u.conversation_id === r.conversation_id)).toBe(false);
     expect(((await api('/api/kb')).data.gaps as { question: string }[]).some((g) => g.question.includes('box under the controller'))).toBe(true);
     await finish(r.jobs[0]!.id, { status: 'sent' });

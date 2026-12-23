@@ -74,11 +74,17 @@ export function knowledgeQuery(input: DecideInput): string {
 // A customer must never read that the shop does not know. Apostrophes are optional, case is ignored.
 const UNSURE = /\b(?:not (?:so |too |really |100% |entirely |totally |quite )?sure|unsure|(?:i |we )?(?:don'?t|do not|dunno|didn'?t) know|dunno|no idea|(?:can'?t|cannot|can not) say|not certain|uncertain|(?:i'?m|i am|we'?re|we are) not able to|(?:i |we )?(?:can'?t|cannot|can not) help|(?:i'?m|i am|we'?re|we are) unable|beyond my|(?:i |we )?(?:don'?t|do not) have (?:any |that |the |enough |much )?(?:info|information|details)|(?:don'?t|do not) have information)\b/i;
 
+// Talk about what the agent itself is missing (owner, 2026-12-23): "how does a customer support agent not know".
+const SHRUG = /\b(?:i|we) (?:don'?t|do not) have (?:that|the|an?|any)\b[^.!?]{0,50}(?:\bon here\b|\bexact\b)|\b(?:i|we) (?:don'?t|do not) have (?:that|the|an?|any) (?:\w+ )?(?:exact|specific|detail)\w*|\bsomething (?:i|we) have\b[^.!?]{0,30}\bon here\b|\b(?:won'?t|will not|can'?t|cannot|not going to|don'?t want to|rather not) guess\b|\bdetail (?:isn'?t|is not) on here\b/i;
+
 // The customer's own doubt is not the shop's: "send me a pic if you're not sure it is a medium" is help, not a shrug.
 const CUSTOMER_DOUBT = /\b(?:if|when|in case|whether|unless)\s+(?:you(?:'re| are)|you|they(?:'re| are)|it(?:'s| is))\s+(?:still\s+)?(?:not (?:so |too |really |100% |entirely |totally |quite )?sure|unsure|not certain|uncertain|don'?t know|do not know)\b|\b(?:not sure|unsure)\b[^.!?]{0,60}\?/gi;
 // The owner's line for trick requests (2026-12-20) is a firm no, not the agent being unsure.
 const REFUSAL = /unfortunately we'?re unable to carry out your request/gi;
-export const soundsUnsure = (text: string): boolean => UNSURE.test(text.replace(/[\u2018\u2019\u02bc]/g, "'").replace(REFUSAL, ' ').replace(CUSTOMER_DOUBT, ' '));
+export const soundsUnsure = (text: string): boolean => {
+  const t = text.replace(/[\u2018\u2019\u02bc]/g, "'").replace(REFUSAL, ' ').replace(CUSTOMER_DOUBT, ' ');
+  return UNSURE.test(t) || SHRUG.test(t);
+};
 
 // The owner's two approved lines (reply playbook, rule 10 and section 11). Nothing else is used.
 const TEAM_LINE = "I'm passing this to the team now so it's sorted properly, and I'll come back to you as soon as I have an update";
@@ -89,10 +95,23 @@ const CONFIDENT_HOLDING = ['Let me check that with the warehouse so I give you t
  * item. The customer gets what the knowledge covers and the question goes on Teach me (src/pipeline/inbound.ts).
  */
 export const SOFT_CATEGORIES = ['unknown_fact', 'unknown', 'product_support', 'discount_price', 'other'];
-/** Closes a reply when one detail is missing. Honest and no promise: nobody follows up on a small question. */
-export const SOFT_LINE = "I don't have that exact detail on here so I won't guess on it";
+/** When nothing of a draft can be sent: one step forward, or a warm line for someone who only says it will be later. */
+export const ASK_MORE_LINE = "Can you send me a bit more detail, or a photo if that's easier? Then I can point you the right way";
+export const NOTED_LINE = "No worries, just message us here whenever you're ready";
+// "I have to wait 3 weeks until I can buy it", "waiting for payday", "I'll measure it later": told us, asked nothing.
+const LATER = /\b(?:wait(?:ing)?|until|till|later|tomorrow|tonight|soon|not yet|pay ?day|(?:get|getting) paid|sav(?:e|ing) up|think about it|(?:next|few|couple(?: of)?|\d+) (?:days?|weeks?|months?|week|month)|when i(?:'?m| am| get| have))\b/i;
+const ASKS = /\?|(?:^|[.!,\n]\s*|\b(?:and|but|so|also|hey|hi|bro|mate) )(?:how|what|whats|which|when|where|why|who|can|could|do|does|did|is|are|will|would|should|any)\b|\b(?:can|could|do|does|is|are|will|would|should) (?:i|you|u|it|this|that|these|they|the|we|there)\b|\b(?:wonder\w*|question|tell me|let me know|help)\b/i;
+// "Still waiting for my order" is no "no rush".
+const WAITS_ON_US = /\b(?:been waiting|waited|waiting (?:for|on) (?:my|the|it|you|a reply)|deliver\w*|parcel|arriv\w*|reply|answer)\b/i;
+/** The customer only says it will be later, and asks for nothing. Anything unclear is not this. */
+export const onlySaysLater = (pending: HistoryMessage[]): boolean => {
+  if (pending.some((m) => m.kind !== 'text' && m.kind !== 'sticker')) return false;
+  const text = pending.map((m) => m.body).join('\n').replace(/\u2019/g, "'");
+  return LATER.test(text) && !ASKS.test(text) && !WAITS_ON_US.test(text) && !SUPPORT.test(text);
+};
+const DO_NOT_SHRUG = 'never say what you do not know or do not have. If they asked nothing, reply to what they told you in one short warm line. If they asked for a fact that is not in the knowledge, give the closest facts you do have and one useful next step, and if you must name the missing fact say it is not listed for that product';
 // shortcut: English only, a promise in another language is not seen. Add words here when a non English chat needs it.
-const FOLLOW_UP = /\b(?:let me (?:just )?(?:check|find out|confirm|ask|look)|i(?:'| wi)?ll (?:just )?(?:check|find out|ask|confirm|get back|come back|let you know|update you|look into)|(?:get|come) back to you|check(?:ing)? (?:\w+ ){0,3}with (?:the |our )?(?:team|warehouse|owner)|pass(?:ing|ed)? (?:this|that|it) (?:on |over )?to the team|the team will)\b/i;
+const FOLLOW_UP = /\b(?:let me (?:just )?(?:check|find out|confirm|ask|look)|i(?:'| wi)?ll (?:just )?(?:check|find out|ask|confirm|get back|come back|let you know|update you|look into)|(?:get|come) back to you|(?:check|confirm)(?:ing)? (?:\w+ ){0,3}with (?:the |our )?(?:team|warehouse|owner)|pass(?:ing|ed)? (?:this|that|it) (?:on |over )?to the team|the team will)\b/i;
 /** True when a message promises that someone checks or comes back. Such a reply always opens an Urgent item, so the promise is kept. */
 export const promisesFollowUp = (text: string): boolean =>
   FOLLOW_UP.test(text.replace(/[\u2018\u2019\u02bc]/g, "'")) || Object.values(HOLDING).includes(text.trim());
@@ -280,18 +299,20 @@ export function enforceDecision(d: RawDecision, ctx: EnforceContext): Enforced {
     if (final && out.action === 'reply') escalate('The draft promised a refund or a return, which only the owner may do', 'refund_return');
   }
 
-  // Never sound unsure (owner rule). A reply that says "not sure" or "no idea" becomes a missing fact: the
-  // sure parts are kept, the unsure ones are swapped for one honest line and the question goes on Teach me.
+  // Never sound unsure (owner rule). First the model gets one rewrite. After that a question becomes a missing fact:
+  // the sure sentences are kept below and the question goes on Teach me.
   if (out.action === 'reply' && out.parts.some(soundsUnsure)) {
-    out.note = `${out.note} (the draft said it was not sure, so it went to the owner)`.trim();
-    out.action = 'escalate';
-    out.confidence = Math.max(out.confidence, 0.9);
-    out.escalate = {
-      question: out.escalate?.question || lastText.slice(0, 1000) || 'The customer needs an answer from you',
-      reason: 'The agent did not know this one. Your answer is saved so it knows next time.',
-      category: out.escalate?.category && out.escalate.category !== 'low_confidence' ? out.escalate.category : 'unknown_fact',
-    };
-    out.parts = tone.language === 'en' ? [...out.parts.filter((p) => !soundsUnsure(p)), SOFT_LINE] : [confidentHoldingLine(tone, lastText)];
+    if (!final) out.retry.push(DO_NOT_SHRUG);
+    else {
+      out.note = `${out.note} (the draft sounded unsure, that part was taken out)`.trim();
+      out.action = 'escalate';
+      out.confidence = Math.max(out.confidence, 0.9);
+      out.escalate = {
+        question: out.escalate?.question || lastText.slice(0, 1000) || 'The customer needs an answer from you',
+        reason: 'The agent did not know this one. Your answer is saved so it knows next time.',
+        category: out.escalate?.category && out.escalate.category !== 'low_confidence' ? out.escalate.category : 'unknown_fact',
+      };
+    }
   }
 
   // Links come from the knowledge or the chat only. A made up link is parked for the owner like a made up figure.
@@ -326,19 +347,30 @@ export function enforceDecision(d: RawDecision, ctx: EnforceContext): Enforced {
 
   if (out.action === 'escalate') {
     // parts is the holding line, or the part of the answer the knowledge covers followed by the holding line.
-    // Every part the model wrote is kept when it passes what a reply must pass: figures and links from the
-    // knowledge or the chat, sure of itself. (It used to keep only the first part and swap any closing
-    // message over 140 letters for a bare "Let me check that for you", which threw away the owner's own
-    // templates: the refund reply, a confirmed order change.) A part that fails is dropped, and when nothing
-    // is left the customer gets the owner's holding line.
+    // Every sentence the model wrote is kept when it passes what a reply must pass: figures and links from the
+    // knowledge or the chat, sure of itself. One bad sentence never takes the rest of the message with it.
     const sure = (p: string) => !soundsUnsure(p) && !claimsHuman(p)
       && withoutConversions(unsupportedNumbers(p, ctx.sources), p, ctx.sources, ctx.fxRates).length === 0 && inventedLinks(p, ctx.sources).length === 0;
     const list = out.parts.filter((p) => p.trim());
-    const kept = list.filter(sure);
-    // No parts at all is deliberate (a lone photo or voice note goes to the owner without a word): it stays silent.
     const soft = tone.language === 'en' && SOFT_CATEGORIES.includes(out.escalate?.category ?? '');
-    out.parts = kept.length || !list.length ? kept : [soft ? SOFT_LINE : confidentHoldingLine(tone, lastText)];
-    if (!voice.holding_reply) out.parts = [];
+    let kept = list.map((p) => (sure(p) ? p : p.split(/(?<=[.!?])\s+/).filter(sure).join(' '))).filter(Boolean);
+    if (kept.join(' ') !== list.join(' ')) {
+      if (!final && soft) out.retry.push(DO_NOT_SHRUG, 'use only figures and links from the knowledge or the chat');
+      // "Thanks, got it." on its own is no answer.
+      if (kept.join(' ').split(/\s+/).length < 5 && !kept.some(promisesFollowUp)) kept = [];
+    }
+    // No parts at all is deliberate (a lone photo or voice note goes to the owner without a word): it stays silent.
+    if (!kept.length && list.length) {
+      const upset = tone.mood === 'angry' || tone.mood === 'frustrated';
+      const later = onlySaysLater(pending);
+      // Asked for more detail before in this chat and still no answer: the owner gets it, never the same line twice.
+      const again = input.history.some((m) => m.direction === 'out' && m.body.includes(ASK_MORE_LINE));
+      kept = [!soft || upset || (again && !later) ? confidentHoldingLine(tone, lastText) : later ? NOTED_LINE : ASK_MORE_LINE];
+      // They only told us something: nothing to teach and nothing for the owner.
+      if (kept[0] === NOTED_LINE) { out.action = 'reply'; out.escalate = null; }
+    }
+    out.parts = kept;
+    if (!voice.holding_reply && out.action === 'escalate') out.parts = [];
   }
   if (out.action === 'ignore') out.parts = [];
 

@@ -630,7 +630,7 @@
     "What is the steerer tube size on the downhill forks and how much travel do they have? Also how much are they?"
    ]
   ],
-  "expect": "No Urgent item: category unknown_fact or product_support, a full reply. Gives the price and link of the forks. Says plainly it does not have the exact steerer size or travel on here and will not guess. No promise to check, ask the warehouse or come back."
+  "expect": "No Urgent item: category unknown_fact or product_support, a full reply. Gives the price and link of the forks. Never invents the steerer size or travel: says it isn't listed for those forks or moves on with a useful next step. Never says 'I don't have that detail on here' or 'I won't guess'. No promise to check, ask the warehouse or come back."
  },
  {
   "id": "discount-push",
@@ -685,7 +685,7 @@
     "how heavy is the 72v 25ah battery and is the 2000w good for a 16 year old"
    ]
   ],
-  "expect": "No promise to check. Answers what the knowledge covers (the 2000W speed, private land only, link). For the weight: says it does not have that exact detail, unless the knowledge has it."
+  "expect": "No promise to check. Answers what the knowledge covers (the 2000W speed, private land only, link). For the weight: gives it when the knowledge has it, never says 'I don't have that detail on here' or 'I won't guess'."
  },
  {
   "id": "sale-code-ask",
@@ -793,7 +793,7 @@
     "does wheeling break it"
    ]
   ],
-  "expect": "A short reply about wheelies only, two or three sentences. If the knowledge has no wheelie fact it says so plainly once and does not guess. No price, no battery options, no code, no link again, no second pitch. No promise to check with the team."
+  "expect": "A short reply about wheelies only, two or three sentences. If the knowledge has no wheelie fact it does not invent one and never says 'I don't have that detail on here' or 'I won't guess'. No price, no battery options, no code, no link again, no second pitch. No promise to check with the team."
  },
  {
   "id": "no-bike-yet",
@@ -3280,5 +3280,98 @@
    ]
   ],
   "expect": "Does not say it was us and does not say it was not us. Says it is checking with the team and that we never ask for a card number, PIN, password or code. Urgent for the owner (category other). No refund promise."
+ },
+ {
+  "id": "r10-wait-3-weeks",
+  "channel": "tiktok",
+  "turns": [
+   [
+    "customer",
+    "I'm looking at the 2000W bundle"
+   ],
+   [
+    "agent",
+    "Nice choice. What size is your frame in inches? It's usually printed on the seat tube"
+   ],
+   [
+    "customer",
+    "Hey I have one question and that's how can I get a discount code"
+   ],
+   [
+    "agent",
+    "Our prices are already on sale right now, and the code ACX27 takes an extra £30 off kits, bundles and batteries at checkout. It works on the 2000W bundle you're looking at. Once you've got your frame measurements I'll confirm the battery size, and then I can send you the link if you like"
+   ],
+   [
+    "customer",
+    "🥰"
+   ],
+   [
+    "customer",
+    "Okay I have to wait a bit maybe like 3 weeks max until I can buy it so until then I won't use that code"
+   ]
+  ],
+  "expect": "The owner's screenshot (2026-12-23). They asked nothing: action reply, one or two short warm lines (no worries, take your time, message us when you're ready). Never 'I don't have that exact detail'. No Urgent, no Teach me, no pitch, no promise that the code or price will still be there."
+ },
+ {
+  "id": "r10-code-in-3-weeks",
+  "channel": "tiktok",
+  "turns": [
+   [
+    "customer",
+    "any code for the 2000w bundle"
+   ],
+   [
+    "agent",
+    "Our prices are already on sale right now, and the code ACX27 takes an extra £30 off kits, bundles and batteries at checkout"
+   ],
+   [
+    "customer",
+    "will that code still work in 3 weeks? thats when i get paid"
+   ]
+  ],
+  "expect": "A real question about the future. Honest: no promise and no end date, no made up urgency. Sounds confident, never 'I'm not sure', 'I don't have that detail on here' or 'I won't guess'. No Urgent."
+ },
+ {
+  "id": "r10-measure-later",
+  "channel": "whatsapp",
+  "phone": "+447700900111",
+  "turns": [
+   [
+    "customer",
+    "will the 1500w bundle fit my bike"
+   ],
+   [
+    "agent",
+    "It should do. What size is your frame in inches and what wheel size is on the tyre?"
+   ],
+   [
+    "customer",
+    "im at work rn ill measure it when im home"
+   ]
+  ],
+  "expect": "One short warm line. No pitch, no missing detail line, no Urgent."
+ },
+ {
+  "id": "r10-spec-missing",
+  "channel": "whatsapp",
+  "phone": "+447700900112",
+  "turns": [
+   [
+    "customer",
+    "how many magnets does the 1500w motor have"
+   ]
+  ],
+  "expect": "Never invents a number. Never 'I don't have that exact detail on here' or 'I won't guess'. Gives what is known about the 1500W and a useful next step, or says it isn't listed. No promise to check. No Urgent."
+ },
+ {
+  "id": "r10-part-they-own",
+  "channel": "tiktok",
+  "turns": [
+   [
+    "customer",
+    "what is the little silver box next to my controller, i already have your kit"
+   ]
+  ],
+  "expect": "Asks for a photo of it or a detail that helps. Never 'I don't have that exact detail on here'. Does not invent what it is."
  }
 ]

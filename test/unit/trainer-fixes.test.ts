@@ -1,7 +1,7 @@
 // Faults the reply trainer (test/train) found in the agent's own checks, 2026-11-26.
 import { describe, expect, it } from 'vitest';
 import { renderConversation, validateDecision, type RawDecision } from '../../src/brain/prompt';
-import { enforceDecision } from '../../src/brain/rules';
+import { ASK_MORE_LINE, NOTED_LINE, enforceDecision, onlySaysLater, promisesFollowUp, soundsUnsure } from '../../src/brain/rules';
 import { sanitizeParts } from '../../src/brain/sanitize';
 import { analyzeTone } from '../../src/brain/tone';
 import { DEFAULT_SETTINGS } from '../../src/lib/settings';
@@ -56,7 +56,6 @@ describe('the sanitizer leaves product words alone', () => {
   });
 });
 
-import { soundsUnsure } from '../../src/brain/rules';
 describe('round 2: faults found on Sonnet', () => {
   it("does not take the customer's doubt for the shop's", () => {
     expect(soundsUnsure("Send me a pic of your frame if you're not sure it is a medium")).toBe(false);
@@ -103,7 +102,7 @@ describe('figures read off a photo', () => {
     return enforceDecision(d, { settings: DEFAULT_SETTINGS, input, tone: analyzeTone(history).profile, sources });
   };
   it('are taken for made up without the photo text (what the customer got)', () => {
-    expect(run('The 500W kit takes 36V or 48V.').parts).toEqual(["I don't have that exact detail on here so I won't guess on it"]);
+    expect(run('The 500W kit takes 36V or 48V.').parts).toEqual([ASK_MORE_LINE]);
   });
   it('are kept once the photo text is a source', () => {
     expect(run(`The 500W kit takes 36V or 48V.\n${label}`).parts.join(' ')).toContain('8.7Ah');
@@ -123,5 +122,46 @@ describe('a thank you that names something is not cut in half', () => {
   });
   it('still drops the bare stock opener', () => {
     expect(clean("Thanks for your message and I'm sorry the kit isn't working yet")).not.toMatch(/Thanks for your message/);
+  });
+});
+
+// Owner's screenshot, 2026-12-23: the customer said they buy in 3 weeks and got "I don't have that exact detail on here so I won't guess on it".
+describe('never talks like support that does not know its own shop', () => {
+  const chat = (last: string, shop = 'The code ACX27 takes an extra £30 off kits, bundles and batteries at checkout') => [inMsg('how can I get a discount code'), { ...inMsg(shop), direction: 'out', author: 'agent' } as HistoryMessage, inMsg(last)];
+  const run = (over: Partial<RawDecision>, history: HistoryMessage[], final = true) => {
+    const d: RawDecision = { action: 'reply', parts: [], confidence: 0.9, escalate: null, flags, kb_refs: [], note: '', ...over };
+    const input: DecideInput = { channel: 'tiktok', contact_name: null, subject: null, history, context_notes: [], now: NOW, mode: 'live' };
+    return enforceDecision(d, { settings: DEFAULT_SETTINGS, input, tone: analyzeTone(history).profile, final, sources: `The 1500W does 28 to 34 mph\n${renderConversation(history, NOW)}` });
+  };
+  const WAIT = "Okay I have to wait a bit maybe like 3 weeks max until I can buy it so until then I won't use that code";
+  const OLD = "I don't have that exact detail on here so I won't guess on it";
+  const missing = { question: 'q', reason: 'r', category: 'unknown_fact' };
+
+  it('one shaky sentence no longer takes the whole message with it', () => {
+    const d = run({ parts: ["No worries, take your time. I can't say if the code will still be there then. Message us when you're ready"] }, chat(WAIT));
+    expect(d.parts.join(' ')).toBe("No worries, take your time. Message us when you're ready");
+  });
+  it('asks the model for one rewrite first', () => {
+    expect(run({ parts: [OLD] }, chat(WAIT), false).retry.join()).toContain('never say what you do not know');
+    expect(run({ action: 'escalate', escalate: missing, parts: ['It has 46 magnets'] }, chat('how many magnets'), false).retry.length).toBeGreaterThan(0);
+    expect(run({ parts: ["No worries, message us when you're ready"] }, chat(WAIT), false).retry).toEqual([]);
+  });
+  it('a customer who only says later gets a warm line, and nothing goes to Teach me', () => {
+    for (const d of [run({ parts: [OLD] }, chat(WAIT)), run({ action: 'escalate', escalate: missing, parts: [OLD] }, chat(WAIT))]) {
+      expect([d.action, d.escalate, d.parts]).toEqual(['reply', null, [NOTED_LINE]]);
+    }
+  });
+  it('a question or a late order is never taken for "later"', () => {
+    for (const t of [WAIT, "I'll measure it later", 'waiting for payday bro', 'saving up atm']) expect(onlySaysLater([inMsg(t)]), t).toBe(true);
+    for (const t of ['will that code still work in 3 weeks', 'still waiting for my order 3 weeks', "it's been 2 weeks and nothing arrived", 'how long until it ships', 'I think its a cable box under the controller', 'my kit stopped working 2 weeks ago', 'can i pay later']) expect(onlySaysLater([inMsg(t)]), t).toBe(false);
+  });
+  it('a question gets one step forward, and the owner the second time', () => {
+    const first = run({ action: 'escalate', escalate: missing, parts: [OLD] }, chat('how many magnets does it have'));
+    expect(first.parts).toEqual([ASK_MORE_LINE]);
+    expect(promisesFollowUp(run({ action: 'escalate', escalate: missing, parts: [OLD] }, chat('how many magnets does it have', ASK_MORE_LINE)).parts.join())).toBe(true);
+  });
+  it('spots the phrase in every form and leaves normal lines alone', () => {
+    for (const t of [OLD, "That black box isn't something I have the detail on here", "I don't have the exact size", 'We don\u2019t have that specific detail', "so I won't guess"]) expect(soundsUnsure(t), t).toBe(true);
+    for (const t of ["The steerer size isn't listed for those forks", "We don't have a shop you can visit", "You don't have to pay extra", "We don't have the 36V in stock on the site", 'The exact size is 44.5cm']) expect(soundsUnsure(t), t).toBe(false);
   });
 });

@@ -153,7 +153,7 @@ describe('owner in the loop', () => {
     const t = wa();
     const r = await inbound('whatsapp', t, [msg('g1', 'small-gap what is the steerer size of the forks')]);
     expect(r.action).toBe('reply');
-    expect(r.jobs[0]!.parts.join(' ')).toContain("I don't have that exact detail");
+    expect(r.jobs[0]!.parts.join(' ')).not.toMatch(/exact detail|won't guess/);
     const list = await api('/api/urgent');
     expect(list.data.urgent.some((u: any) => u.conversation_id === r.conversation_id)).toBe(false);
     const gaps = (await api('/api/kb')).data.gaps as { question: string }[];

@@ -13,7 +13,7 @@ Use these as the pattern for every reply. Swap anything in [square brackets] for
 7. Never use dashes. Use commas and full stops.
 8. Sign off "ACX Ebikes" only on long or formal messages. Never a personal name.
 9. Speeds are always "around" and "depends on your weight, battery and hills".
-10. Never guess. If one detail is not in here, give what you do know, say plainly you don't have that exact detail on here, and end with a useful next step. Only the things in section 11 go to the team.
+10. Never guess. If one detail is not in here, give what you do know and end with a useful next step. If they need to hear it is missing, say it isn't listed for that product. Never say "I don't have that exact detail on here" or "I won't guess". Only the things in section 11 go to the team.
 
 ## Quick price and link sheet
 
@@ -155,7 +155,7 @@ Customers outside the UK usually think in km/h: give km/h first for them, with m
 
 **Q: What BMS / amps does the battery have?**
 > The 72V 30Ah and the 52V 30Ah both have a 60A continuous BMS (120A peak), plenty for the 3000W, which pulls around 42A.
-> (For any other battery or controller amp rating: say you don't have that exact number on here so you won't guess it. The 2000W controller is 45A.)
+> (For any other battery or controller amp rating: say the amp rating isn't listed for that one and give what is. The 2000W controller is 45A.)
 
 **Q: What's the range?**
 > Roughly, depending on weight, speed and hills:
@@ -189,7 +189,7 @@ Customers outside the UK usually think in km/h: give km/h first for them, with m
 > That black box on the frame is the controller itself. It comes with every kit and bundle. We don't sell controllers or cable boxes on their own, and the cables are just tidied with zip ties.
 
 **Q: Do you have black controllers?**
-> The controller colour can vary by kit and I don't have the colour for each one on here, so I can't promise a black one. Which kit are you looking at?
+> The controller colour can vary by kit so I can't promise a black one. Which kit are you looking at?
 
 # 6. Delivery
 
