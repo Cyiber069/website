@@ -68,5 +68,5 @@
   }
   $s = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath('Desktop')) 'Jarvis.lnk')); $s.TargetPath = $made; $s.Save()
   Start-Process $made
-  Write-Host "`nDone. Jarvis is on your desktop and opens by itself with the laptop. Press Sign in to Claude first, then allow the microphone."
+  Write-Host "`nDone. Jarvis is on your desktop. Close his window and he is fully off. He never opens by himself. Press Sign in to Claude first, then allow the microphone."
 }

@@ -1,4 +1,5 @@
-// The Jarvis app: a window of its own, always on in the background, opening by itself with the laptop. The work is in server.mjs.
+// The Jarvis app: a window of its own. It only runs while that window is open: closing it ends everything, and it never opens with
+// the laptop (owner, 2026-12-23). The work is in server.mjs.
 const { app, BrowserWindow, Menu, Notification, Tray, desktopCapturer, globalShortcut, nativeImage, powerMonitor, powerSaveBlocker, screen, session, shell, systemPreferences } = require('electron');
 const { appendFileSync, copyFileSync, createWriteStream, mkdirSync, readFileSync, readdirSync, writeFileSync } = require('node:fs');
 const { homedir } = require('node:os');
@@ -33,7 +34,7 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else if (mark.ok === false) { if (mark.tries >= 2) back('it stopped twice before it was ready'); else marked({ tries: (mark.tries ?? 0) + 1 }); }
 app.on('second-instance', () => showWindow());
 app.on('activate', () => showWindow());
-app.on('before-quit', () => { leaving = true; brain?.quit(); globalThis.jarvisShell?.wa?.quit(); });
+app.on('before-quit', () => { leaving = true; setTimeout(() => app.exit(0), 3000); brain?.quit(); globalThis.jarvisShell?.wa?.quit(); }); // the timer: off is off, also when something hangs
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
 function showWindow() { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
@@ -91,8 +92,8 @@ app.whenReady().then(async () => {
 
   win = new BrowserWindow({ width: 1440, height: 900, minWidth: 900, minHeight: 620, backgroundColor: '#050506', title: 'Jarvis', show: !byItself, titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default', autoHideMenuBar: true, webPreferences: web });
   locked(win, address);
-  win.on('close', (e) => { if (!leaving) { e.preventDefault(); win.hide(); } }); // closing the window leaves Jarvis listening
-  win.loadURL(byItself ? address.replace('/#', '/?back#') : address); if (byItself && mark.seen) win.showInactive();
+  win.on('closed', () => { if (!leaving) app.quit(); }); // however it was closed
+  win.loadURL(byItself ? address.replace('/#', '/?back#') : address); if (byItself) { if (mark.seen) win.showInactive(); else win.minimize(); } // never running without a window to close
   win.webContents.once('did-finish-load', () => { up = true; setTimeout(() => { if (mark.ok === false || mark.quiet) { marked({ ok: true, quiet: false }); console.log('The new version works.'); } }, 15_000); });
   // The sky is only drawn while the owner looks at it. It took the whole graphics chip, also behind other apps and with the window closed.
   const front = (on) => win.webContents.executeJavaScript(`window.front = ${on}; dispatchEvent(new CustomEvent('front', { detail: ${on} }))`).catch(() => {});
@@ -122,6 +123,6 @@ app.whenReady().then(async () => {
   tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open Jarvis', click: showWindow }, { label: 'Quit', click: () => app.quit() }]));
   tray.on('click', showWindow);
   globalShortcut.register('CommandOrControl+Shift+J', () => fetch(`${own}/wake`, { method: 'POST', headers: { 'x-jarvis': new URL(address).hash.slice(1) }, body: '{}' }).catch(() => {}));
-  if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: true });
+  if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: false });
   powerSaveBlocker.start('prevent-app-suspension');
 });

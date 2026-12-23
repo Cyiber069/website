@@ -62,6 +62,6 @@ P
   mkdir -p "$HOME/Applications"; rm -rf "$A"; mv "$T/Jarvis-darwin-$ARCH/Jarvis.app" "$A"; rm -rf "$T"; echo "$EL-$ARCH-2" > "$H/shell/made"
 fi
 open "$A"
-say "Done. Jarvis is in your apps and opens by itself with the laptop. Press Sign in to Claude first, then allow the microphone."
+say "Done. Jarvis is in your apps. Close his window and he is fully off. He never opens by himself. Press Sign in to Claude first, then allow the microphone."
 }
 main

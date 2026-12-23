@@ -950,17 +950,17 @@ function background(name, task, work, quiet) {
   })();
   return `${name} has started.`;
 }
-/** On the laptop itself when the phone cannot be reached, so no news gets lost. */
-const phone = async (title, text) => {
+/** On the laptop itself when the phone cannot be reached, so no news gets lost. ring: also as a reminder, which dings on the Mac, so never for ordinary news (owner, 2026-12-23). */
+const phone = async (title, text, ring = true) => {
   const body = speakable(text).slice(0, 300);
   const there = shop.signedIn() && await shop.call('/api/push/send', { title: title.slice(0, 80), body }).then((r) => r.sent > 0, (e) => { console.error('phone', e.message); return false; });
-  if (!there) { shell.notify?.(title.slice(0, 80), body); if (MAC && settings.siri) macs.remind(`${title}: ${body}`).catch((e) => console.error('remind', e.message)); }
+  if (!there) { shell.notify?.(title.slice(0, 80), body); if (ring && MAC && settings.siri) macs.remind(`${title}: ${body}`).catch((e) => console.error('remind', e.message)); }
   return there;
 };
 /** News the owner did not ask for just now. It goes to the phone and the screen and Jarvis tells it when they ask how things are.
  *  He only speaks first when something is seriously wrong, by day, and never over them. */
 function update(who, text, serious, tries = 0) {
-  if (tries === 0) { show({ type: 'update', who, text, serious }); phone(serious ? `Jarvis: ${who} needs you` : `Jarvis: ${who}`, text); }
+  if (tries === 0) { show({ type: 'update', who, text, serious }); phone(serious ? `Jarvis: ${who} needs you` : `Jarvis: ${who}`, text, Boolean(serious)); }
   if (!serious || new Date().getHours() >= 21 || new Date().getHours() < 8) return; // never out loud in the evening or at night
   if ((busy || voice.talking || asks.size) && tries < 40) return setTimeout(() => update(who, text, serious, tries + 1), 1500);
   muted = false; speak(text);
@@ -1216,4 +1216,4 @@ export const listening = new Promise((ok, no) => {
     ok();
   });
 });
-export function quit() { leaving = true; for (const [role, p] of Object.entries(helpers)) { helpers[role] = null; p?.kill(); } for (const a of agents.values()) a.stop.abort(); brain?.q.close?.(); }
+export function quit() { leaving = true; signing.p?.kill(); for (const [role, p] of Object.entries(helpers)) { helpers[role] = null; p?.kill(); } for (const a of agents.values()) a.stop.abort(); brain?.q.close?.(); }

@@ -211,11 +211,13 @@ function signIn() {
 let inFront = window.front !== false;
 let micOn = false, wantMic = false, stream = null, audio = null, lifeAt = 0, anyMic = false, ticked = Date.now(), triedAt = 0, tries = 0, wiring = 0, turn = Promise.resolve(); // wantMic: the owner did not switch it off
 // After the laptop slept, with the lid closed or with another device the microphone can go dead without a word: no sound at all, or only zeros.
+// Each start can ding in a Bluetooth headset and lights the microphone, so after four quick tries he waits a minute.
+const patience = () => (tries < 4 ? 5000 : 60_000);
 setInterval(() => {
   const slept = Date.now() - ticked > 6000; ticked = Date.now(); if (slept) { lifeAt = Date.now(); return; } // it first gets the time to wake up
   if (!wantMic || wiring) return;
-  if (!micOn) { if (Date.now() - triedAt > (tries < 12 ? 5000 : 60_000)) listen(true); return; }
-  if (Date.now() - lifeAt < 4000) return;
+  if (!micOn) { if (Date.now() - triedAt > patience()) listen(true); return; }
+  if (Date.now() - lifeAt < 4000 || Date.now() - triedAt < patience()) return;
   console.error('microphone', 'went dead, starting it again'); anyMic = !anyMic; listen(true);
 }, 2000);
 navigator.mediaDevices.addEventListener('devicechange', () => { if (wantMic && (anyMic || !micOn)) { anyMic = false; listen(true); } });
@@ -234,7 +236,7 @@ async function wire(on) {
     await audio.audioWorklet.addModule('/mic.js');
     const src = audio.createMediaStreamSource(stream), node = new AudioWorkletNode(audio, 'm'), quiet = audio.createGain(); quiet.gain.value = 0;
     let chain = Promise.resolve(), late = 0;
-    lifeAt = Date.now(); node.port.onmessage = ({ data }) => { lifeAt = Date.now(); tries = 0; meter(data); if (late > 40) return; late += 1; chain = chain.then(() => post('/mic', data)).catch(() => {}).finally(() => { late -= 1; }); }; // in order, and never a long line behind
+    lifeAt = Date.now(); node.port.onmessage = ({ data }) => { lifeAt = Date.now(); if (Date.now() - triedAt > 30_000) tries = 0; meter(data); if (late > 40) return; late += 1; chain = chain.then(() => post('/mic', data)).catch(() => {}).finally(() => { late -= 1; }); }; // in order, and never a long line behind
     src.connect(node).connect(quiet).connect(audio.destination);
     // Headphones pulled out or a new microphone: start again with what is there.
     stream.getTracks()[0].onended = () => { micOn = false; triedAt = Date.now() - 3500; mic(); };
@@ -243,7 +245,7 @@ async function wire(on) {
   mic(); setup(); return micOn;
 }
 function mic() { document.body.classList.toggle('deaf', !micOn); $('mic').setAttribute('aria-label', micOn ? 'Listening. Click to switch it off.' : 'Not listening. Click to switch it on.'); talkButton(); }
-$('mic').onclick = () => listen(!micOn);
+$('mic').onclick = () => { tries = 0; listen(!micOn); };
 let loud = 0;
 function meter(buf) { const a = new Int16Array(buf); let s = 0; for (let i = 0; i < a.length; i += 4) s += a[i] * a[i]; const rms = Math.sqrt(s / (a.length / 4)); dip(rms / 32768); loud = Math.min(1, rms / 5200); const bars = $('mic').children; if (inFront) for (let i = 0; i < 5; i++) bars[i].style.height = `${5 + loud * 17 * [0.5, 0.8, 1, 0.75, 0.45][i]}px`; if (!playing) { const v = document.body.classList.contains('awake') ? loud * 0.55 : 0; sky.level(v); if (Math.abs(v - shownV) > 0.05) say(v); } }
 
@@ -300,7 +302,7 @@ function hush() { line_ = []; const p = playing; playing = null; hold(false); tr
 const wave = new Uint8Array(512);
 setInterval(() => { if (!playing || !scope) return; scope.getByteTimeDomainData(wave); let s = 0; for (const v of wave) s += (v - 128) ** 2; const v = Math.min(1, Math.sqrt(s / wave.length) / 26); sky.level(v); if (Math.abs(v - shownV) > 0.03) say(v); }, 40);
 /** Small sounds made here: a soft tone when he starts to listen, a deep one when the sky opens. */
-function tone(kind) { try { const c = speaker(), t = c.currentTime, g = c.createGain(); g.connect(c.destination); const o = c.createOscillator(); o.connect(g); if (kind === 'boom') { o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(28, t + 1.5); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.55, t + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + 2.1); o.start(t); o.stop(t + 2.2); } else { o.frequency.setValueAtTime(kind === 'done' ? 880 : 620, t); o.frequency.exponentialRampToValueAtTime(kind === 'done' ? 1180 : 930, t + 0.09); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.07, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2); o.start(t); o.stop(t + 0.22); } } catch { /* no sound */ } }
+function boom() { try { const c = speaker(), t = c.currentTime, g = c.createGain(); g.connect(c.destination); const o = c.createOscillator(); o.connect(g); o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(28, t + 1.5); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.55, t + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + 2.1); o.start(t); o.stop(t + 2.2); } catch { /* no sound */ } } // the opening only: no dings (owner, 2026-12-23)
 
 // ---- The conversation on the screen ------------------------------------------------------------------------------------------
 const spans = new Map(); // id of a sentence -> its words on the screen
@@ -345,11 +347,11 @@ const on = {
   },
   you(m) { yours(m.text, true); his = null; $('from').hidden = true; },
   hearing(m) { yours(m.text); }, sound(m) { soundOn = m.on && document.body.classList.contains('awake') ? Date.now() : 0; },
-  jarvis(m) { if (m.text.startsWith('~')) { doingNow(''); his = row('jarvis', m.text.slice(1).trim()); his.dataset.whole = '1'; tone('done'); } else hisText(m.text); },
+  jarvis(m) { if (m.text.startsWith('~')) { doingNow(''); his = row('jarvis', m.text.slice(1).trim()); his.dataset.whole = '1'; } else hisText(m.text); },
   line(m) { line_.push(m); hisLine(m); }, voice(m) { const x = line_.find((y) => y.id === m.id); if (x) x.ready = !m.none; else if (!m.none) line_.push({ id: m.id, text: 'In your voice.', ready: true }); next(); }, hush, still(m) { hold(m.on); },
   update(m) { toast(`${m.who[0].toUpperCase()}${m.who.slice(1)}: ${m.text}`); }, problem(m) { doingNow(''); his = null; row('problem', m.text); }, proof(m) { proof(m.file); },
   busy(m) { const was = document.body.classList.contains('busy'); sky.busy(m.busy); document.body.classList.toggle('busy', m.busy); if (!m.busy) doingNow(''); else { his = null; if (!was) doingNow('Thinking'); } talkButton(); say(); }, doing(m) { his = null; doingNow(m.what); },
-  awake(m) { if (m.on && !document.body.classList.contains('awake')) tone('hi'); document.body.classList.toggle('awake', m.on); talkButton(); say(); }, chime() { tone('hi'); },
+  awake(m) { document.body.classList.toggle('awake', m.on); talkButton(); say(); },
   ask(m) { state.asks.set(m.id, m); cards.ask(); }, asked(m) { state.asks.delete(m.id); cards.ask(); },
   agents(m) { state.agents = m.agents; cards.agents(); }, customers(m) { state.customers = m.customers; cards.people(); }, services(m) { state.services = m.services; if (view === 'apps') apps(); },
   claude(m) { state.claudeOn = m.on; setup(); }, signing(m) { state.signing = { url: m.url }; setup(); }, imported() { state.imported = true; loadMap().then(setup); }, hands(m) { handControl(m.on); },
@@ -368,5 +370,5 @@ connect(); post('/talking', { on: false }).catch(() => {}); // a page that fell 
 addEventListener('front', (e) => { inFront = e.detail; sky.hide(!inFront); if (!inFront) handControl(false); }); // the camera is never on behind other apps
 if (!inFront) sky.hide(true);
 
-sky.open(matchMedia('(prefers-reduced-motion: reduce)').matches || /still|back/.test(location.search), () => { tone('boom'); setTimeout(() => document.body.classList.remove('opening'), 600); }).then(() => document.body.classList.remove('opening'));
+sky.open(matchMedia('(prefers-reduced-motion: reduce)').matches || /still|back/.test(location.search), () => { boom(); setTimeout(() => document.body.classList.remove('opening'), 600); }).then(() => document.body.classList.remove('opening'));
 if (!navigator.webdriver || location.search.includes('mic')) listen(true); else mic();
