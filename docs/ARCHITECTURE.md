@@ -448,6 +448,10 @@ Follow up (`salesTick(env)`, to be called from the every minute job): ONE short 
 
 Conversions: `recordOrder` (orders/create) and checkouts seen completed (webhook or daily pull) call `recordConversions`, which matches by E.164 phone or email, marks every matched chat `bought` with total and time, and writes one `sales_conversions` row per order (same chat within 6 hours counts once).
 
+### "Are you a robot" (`voice.bot_question_policy`, `src/brain/rules.ts`)
+
+Three settings on the Voice screen: `honest_short` (says it is the assistant), `offer_team` (live since 2026-12-24, `migrations/0029_bot_question_offer_team.sql`) and `escalate` (Urgent card). With `offer_team` the agent says one of the team can pick the chat up any time and carries on helping. No Urgent card. It never says what it is, never claims to be a person and never denies being a bot. The same customer asking a second time, asking for a person or taking up the offer still goes to Urgent.
+
 ### Website popup leads (`src/sales/popup.ts`, `migrations/0025_popup_leads.sql`)
 
 The site's "£30 unlock" popup posts Shopify's contact form, so each number reaches the store inbox as an email from mailer@shopify.com. The Gmail pack allows that sender (`classify.allowSenders`), the laptop reads the email like any other, and `handleInbound` stops there: `savePopupLeads` keeps the numbers in `popup_leads` and the thread gets `not_a_customer` (nothing stored, never answered). The owner sends the first WhatsApp message to these numbers by hand (2026-12-20, later the same day): no opener is queued any more, `migrations/0028_popup_openers_off.sql` cancelled the ones still waiting, and ACX Details lists the ticked numbers of the last two days (`shopNow`). `popupTick` is left with one job: each evening from 18:00 UTC the single check up (`ref_id` `checkup:+number`) for numbers the agent itself messaged before that change and that never wrote back in 14 days. Once those are done it has nothing to send.

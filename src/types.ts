@@ -38,7 +38,7 @@ export interface VoiceSettings {
   extra_rules: string;
   banned_phrases: string[];
   /** What to do when a customer sincerely asks if they are talking to a bot. */
-  bot_question_policy: 'honest_short' | 'escalate';
+  bot_question_policy: 'honest_short' | 'offer_team' | 'escalate';
   /** Send a short "let me check" line while a question waits in Urgent. */
   holding_reply: boolean;
 }

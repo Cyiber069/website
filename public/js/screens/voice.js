@@ -43,7 +43,7 @@ export default {
         ${segmented({ legend: 'Emoji', name: 'emojis', value: voice.emojis, options: [['mirror', 'Only if they do'], ['sometimes', 'Sometimes'], ['never', 'Never']] })}
         ${field({ label: 'Your own rules', name: 'extra_rules', value: voice.extra_rules, textarea: true, rows: 3, placeholder: 'For example: never promise a delivery date', hint: 'Plain words. One rule per line.' })}
         ${field({ label: 'Words and phrases it must never use', name: 'banned_phrases', value: (voice.banned_phrases || []).join('\n'), textarea: true, rows: 3, placeholder: 'One per line', hint: 'For example: valued customer' })}
-        ${segmented({ legend: 'When a customer asks "are you a bot?"', name: 'bot_question_policy', value: voice.bot_question_policy, options: [['honest_short', 'Answer honestly in one line'], ['escalate', 'Ask me first']] })}
+        ${segmented({ legend: 'When a customer asks "are you a bot?"', name: 'bot_question_policy', value: voice.bot_question_policy, options: [['honest_short', 'Answer honestly in one line'], ['offer_team', 'Keep helping and offer the team'], ['escalate', 'Ask me first']] })}
         ${switchRow({ name: 'holding_reply', checked: voice.holding_reply, label: 'Send a "let me check" line', hint: 'So the customer is not left on read while a question waits for you' })}
         <p class="form-error" role="alert" hidden></p>
         <div class="actionbar"><span class="meta" id="voice-state">No changes</span><span class="top__spacer"></span><button type="submit" class="btn btn--primary" disabled>Save style</button></div>

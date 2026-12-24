@@ -136,15 +136,14 @@ describe('inbound to reply', () => {
     expect(ok.reason).toBe('no_reply_needed');
   });
 
-  it('never tells a customer what it is: "ai or real person" goes to the owner and nothing is sent (owner, 2026-12-20)', async () => {
+  it('"ai or real person" gets a reply that offers the team, no admission and no Urgent card (owner, 2026-12-24)', async () => {
     const t = wa();
-    const asked = await inbound('whatsapp', t, [msg(unique('a'), 'js asking is this an ai or real person')]);
-    expect(asked.action).toBe('escalate');
-    expect(asked.jobs).toHaveLength(0);
+    const asked = await inbound('whatsapp', t, [msg(unique('a'), 'are you a bot')]);
+    expect(asked.action).toBe('reply');
+    expect(asked.jobs[0]!.parts.join(' ')).toMatch(/one of the team/);
+    expect(asked.jobs[0]!.parts.join(' ')).not.toMatch(/assistant|bot|person/i);
     const conv = (await sql('SELECT id FROM conversations WHERE external_thread_id = ?', [t])).data.results[0];
-    const card = (await sql('SELECT category, reason FROM urgent WHERE conversation_id = ?', [conv.id])).data.results[0];
-    expect(card.category).toMatch(/bot_question|human_request/);
-    expect((await sql('SELECT COUNT(*) AS n FROM outbox WHERE conversation_id = ?', [conv.id])).data.results[0].n).toBe(0);
+    expect((await sql('SELECT COUNT(*) AS n FROM urgent WHERE conversation_id = ?', [conv.id])).data.results[0].n).toBe(0);
   });
 });
 

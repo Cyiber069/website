@@ -215,6 +215,12 @@ export function seriousTopic(history: HistoryMessage[]): boolean {
  */
 const BOT_ASKED = 'They asked if this is AI or a real person. The agent says nothing on that one. Answer it yourself in the chat';
 
+// The setting "Keep helping and offer the team" (owner, 2026-12-24): no Urgent card for that question. True as it stands, and it never says no to being a bot.
+export const TEAM_OFFER = 'Any time you want one of the team on this just say and they can pick it up';
+const ASKED_TWICE = 'They asked a second time if this is AI or a real person. The agent offered the team the first time. Please answer them yourself';
+const WANTS_PERSON = /\b(?:talk|speak|chat) (?:to|with)\b|\b(?:want|need|prefer|get me|give me|put me)\b[^.?!]{0,30}\b(?:human|person|someone)\b/i;
+const asksIfBot = (m: HistoryMessage): boolean => m.direction === 'in' && m.kind === 'text' && looksLikeBotQuestion(m.body) && !WANTS_PERSON.test(m.body);
+
 export function enforceDecision(d: RawDecision, ctx: EnforceContext): Enforced {
   const { settings, input, tone } = ctx;
   const voice = settings.voice;
@@ -255,6 +261,33 @@ export function enforceDecision(d: RawDecision, ctx: EnforceContext): Enforced {
     else {
       if (out.action === 'reply') escalate(BOT_ASKED, 'bot_question');
       out.parts = [];
+    }
+  }
+  if (voice.bot_question_policy === 'offer_team') {
+    const says = (p: string) => saysWhatItIs(p) || claimsHuman(p);
+    const en = (tone.language ?? 'en') === 'en';
+    const upset = tone.mood === 'angry' || tone.mood === 'frustrated';
+    const asked = pending.some(asksIfBot);
+    if (asked && input.history.slice(0, input.history.length - pending.length).some(asksIfBot)) {
+      // Offered the team once already: the same line again would be dodging a straight question.
+      escalate(ASKED_TWICE, 'human_request');
+      out.parts = [];
+    } else {
+      if (out.parts.some(says)) {
+        if (!final) out.retry.push('do not say what you are (assistant, AI, bot, a person, not a person): leave that out and answer what they asked');
+        else out.parts = out.parts.filter((p) => !says(p));
+      }
+      const onlyForThis = out.action === 'escalate' && !upset && ['human_request', 'bot_question'].includes(out.escalate?.category ?? '');
+      if (asked && (onlyForThis || out.action === 'ignore')) {
+        out.action = 'reply';
+        out.escalate = null;
+        out.parts = out.parts.filter((p) => !promisesFollowUp(p));   // nobody is told, so nothing may be promised
+      }
+      if (asked && out.action === 'reply') {
+        if (en && !/\bteam\b/i.test(out.parts.join(' '))) out.parts = [TEAM_OFFER, ...out.parts].slice(0, 3);
+        else if (!out.parts.length) { if (final) out.parts = [TEAM_OFFER]; else out.retry.push('write the reply in their language: one of the team can pick the chat up any time they want, then carry on helping'); }
+        if (pending.every(asksIfBot)) { out.flags.needs_human = false; out.confidence = Math.max(out.confidence, 0.9); }
+      }
     }
   }
   if (out.flags.asked_if_bot && voice.bot_question_policy === 'honest_short' && out.action === 'reply' && !admitsAssistant(out.parts.join(' '))) {

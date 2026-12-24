@@ -115,6 +115,9 @@ export function ownerRules(settings: Settings): string {
   if (v.bot_question_policy === 'escalate') {
     lines.push('If the customer sincerely asks whether they are talking to a bot or a person, do not answer it yourself and never say what you are in any message (assistant, AI, bot, not a person): set flags.asked_if_bot, choose escalate with category human_request and leave parts empty. The owner answers that one. A customer who asks for a person, or is angry and wants a human, is different: they still get one short calm line that the team will pick the chat up, with no word about what you are.');
   }
+  if (v.bot_question_policy === 'offer_team') {
+    lines.push('If the customer asks whether they are talking to a bot or a person, set flags.asked_if_bot, choose reply and do not escalate for it. Never say what you are in any message (assistant, AI, bot, not a person), never say or hint that a person is typing, and never say no to being a bot. Write one short line that one of the team can pick the chat up any time they want, they only have to say. Then answer whatever else they asked, or carry on with the last thing you were helping them with, in the same message. A customer who asks for a person, takes up that offer, or is angry and wants a human is different: escalate with category human_request and one short calm line that the team will pick the chat up, with no word about what you are.');
+  }
   const style = settings.sales?.style;
   if (style === 'relaxed') lines.push('Sales style relaxed: answer what was asked and recommend a product only when they ask what to get. Send a product link only when they ask for it or say they want to buy.');
   if (style === 'keen') lines.push('Sales style keen: once you know what fits, always end with a clear next step: the offer to send the link, or the link itself once they are ready to buy. Still one question at a time, still no pressure.');

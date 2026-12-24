@@ -7,8 +7,8 @@ import { it } from 'vitest';
 import type { DecideInput, HistoryMessage } from '../../src/types';
 import { DEFAULT_SETTINGS as PRODUCT_DEFAULTS } from '../../src/lib/settings';
 
-// The shop's saved settings where they differ from the product defaults (migration 0027: the owner answers "are you AI").
-const DEFAULT_SETTINGS = { ...PRODUCT_DEFAULTS, voice: { ...PRODUCT_DEFAULTS.voice, bot_question_policy: 'escalate' as const } };
+// The shop's saved settings where they differ from the product defaults (migration 0029: "are you AI" gets the offer of the team).
+const DEFAULT_SETTINGS = { ...PRODUCT_DEFAULTS, voice: { ...PRODUCT_DEFAULTS.voice, bot_question_policy: 'offer_team' as const } };
 import { analyzeTone, mirrorPlan } from '../../src/brain/tone';
 import { buildDecidePrompt, renderConversation, type RawDecision } from '../../src/brain/prompt';
 import { enforceDecision, promptToneNotes, seriousTopic } from '../../src/brain/rules';

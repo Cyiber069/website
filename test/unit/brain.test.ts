@@ -8,7 +8,7 @@ import {
   looksLikeOptOut, numbersIn, ownerRules, renderConversation, unsupportedNumbers, validateDecision, type PromptKnowledge, type RawDecision,
 } from '../../src/brain/prompt';
 import { normalizePlaceholders, sanitizeTemplate } from '../../src/brain/recovery';
-import { botLines, confidentHoldingLine, ASK_MORE_LINE, enforceDecision, holdingLine, knowledgeQuery, mediaHoldingLine, pendingInbound, promptToneNotes, protectedCodes, seriousTopic } from '../../src/brain/rules';
+import { TEAM_OFFER, botLines, confidentHoldingLine, ASK_MORE_LINE, enforceDecision, holdingLine, knowledgeQuery, mediaHoldingLine, pendingInbound, promptToneNotes, protectedCodes, seriousTopic } from '../../src/brain/rules';
 import { fallbackFollowUp } from '../../src/brain/followup';
 import { finalizeParts, violations } from '../../src/brain/style';
 import { HOLDING_CODE_LINE } from '../../src/discounts/rules';
@@ -395,6 +395,23 @@ describe('enforceDecision', () => {
     // A normal answer is left alone ("pedal assist" is not the agent talking about itself).
     const normal = enforce(raw({ parts: ['The kit has five pedal assist levels'] }), [inMsg('how many assist levels')], settings({ bot_question_policy: 'escalate' }));
     expect([normal.action, normal.parts.length]).toEqual(['reply', 1]);
+  });
+
+  it('offer the team: "are you robot" gets a reply and no card, never an admission or a denial (owner, 2026-12-24)', () => {
+    const s = settings({ bot_question_policy: 'offer_team' });
+    const card = { question: 'q', reason: 'r', category: 'human_request', suggested: '' };
+    const q = [inMsg('are you robot?')];
+    const flagged = enforce(raw({ action: 'escalate', escalate: card, parts: [], confidence: 0.4, flags: { opt_out: false, asked_if_bot: true, needs_human: true } }), q, s);
+    expect([flagged.action, flagged.escalate, flagged.parts, flagged.flags.needs_human]).toEqual(['reply', null, [TEAM_OFFER], false]);
+    expect(flagged.confidence).toBeGreaterThanOrEqual(0.9);
+    for (const line of ["It's the ACX assistant", "No I'm a real person", 'Not a bot mate']) {
+      expect(enforce(raw({ parts: [line, 'Which battery were you after?'] }), q, s).parts, line).toEqual([TEAM_OFFER, 'Which battery were you after?']);
+    }
+    // Asked again, or asking for a person: that one is still the owner's.
+    const again = enforce(raw({ parts: ['Which battery were you after?'] }), [...q, outMsg(TEAM_OFFER), inMsg('so are you a bot or not')], s);
+    expect([again.action, again.parts]).toEqual(['escalate', []]);
+    expect(enforce(raw({ action: 'escalate', escalate: card, parts: ['The team will pick this up'] }), [inMsg('can i speak to a real person?')], s).action).toBe('escalate');
+    expect(ownerRules(s)).not.toMatch(/[\u2013\u2014]/);
   });
 
   it('detects opt out requests even when the model misses them', () => {
