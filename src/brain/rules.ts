@@ -95,6 +95,14 @@ const CONFIDENT_HOLDING = ['Let me check that with the warehouse so I give you t
  * item. The customer gets what the knowledge covers and the question goes on Teach me (src/pipeline/inbound.ts).
  */
 export const SOFT_CATEGORIES = ['unknown_fact', 'unknown', 'product_support', 'discount_price', 'other'];
+/**
+ * Cards that can wait (owner, 2026-12-24: "some urgent messages are not that urgent"). They sit in their own quiet
+ * list on Urgent: no push, no WhatsApp ping, not on the badge. Everything not named here needs the owner today:
+ * money back, legal, safety, a complaint, an order, a fault, a buyer's budget, someone who wants a person, media nobody answered.
+ */
+export const CAN_WAIT = [...SOFT_CATEGORIES, 'low_confidence', 'bot_question', 'discount_code'];
+export const canWait = (category: string): boolean => CAN_WAIT.includes(category);
+
 /** When nothing of a draft can be sent: one step forward, or a warm line for someone who only says it will be later. */
 export const ASK_MORE_LINE = "Can you send me a bit more detail, or a photo if that's easier? Then I can point you the right way";
 export const NOTED_LINE = "No worries, just message us here whenever you're ready";
@@ -286,7 +294,7 @@ export function enforceDecision(d: RawDecision, ctx: EnforceContext): Enforced {
     const asked = pending.some(asksIfBot);
     if (asked && input.history.slice(0, input.history.length - pending.length).some(asksIfBot)) {
       // Offered the team once already: the same line again would be dodging a straight question.
-      escalate(ASKED_TWICE, 'human_request');
+      escalate(ASKED_TWICE, 'bot_question');
       out.parts = [];
     } else {
       if (out.parts.some(says)) {
@@ -366,33 +374,18 @@ export function enforceDecision(d: RawDecision, ctx: EnforceContext): Enforced {
     }
   }
 
-  // Links come from the knowledge or the chat only. A made up link is parked for the owner like a made up figure.
+  // Links come from the knowledge or the chat only. That sentence comes out below, the rest is sent and the question
+  // goes on Teach me: one made up detail no longer parks a whole reply and leaves a buyer waiting (owner, 2026-12-24).
   if (out.action === 'reply') {
     const madeUp = inventedLinks(out.parts.join(' '), ctx.sources);
-    if (madeUp.length) {
-      out.flags.needs_human = true;
-      out.confidence = Math.min(out.confidence, 0.3);
-      out.note = `${out.note} (link not found in the knowledge: ${madeUp.slice(0, 3).join(', ')})`.trim();
-      out.escalate = {
-        question: lastText.slice(0, 1000) || 'Please check this draft', category: 'low_confidence',
-        reason: `The draft has a link that is not in the knowledge (${madeUp.slice(0, 3).join(', ')}). Check it before it goes out.`,
-      };
-    }
-  }
-
-  // Never invent facts: a figure that appears in the reply but nowhere in the knowledge, the notes or
-  // the conversation was made up. The draft is kept for the owner to check instead of being sent.
-  if (out.action === 'reply') {
+    // Never invent facts: a figure in the reply but nowhere in the knowledge, the notes or the conversation was made up.
     const invented = withoutConversions(unsupportedNumbers(out.parts.join(' '), ctx.sources), out.parts.join(' '), ctx.sources, ctx.fxRates);
-    if (invented.length) {
-      out.flags.needs_human = true;
-      out.confidence = Math.min(out.confidence, 0.3);
-      out.note = `${out.note} (figures not found in the knowledge: ${invented.slice(0, 5).join(', ')})`.trim();
-      // The action stays "reply" so the pipeline parks the draft for the owner, with this as the reason on the card.
-      out.escalate = {
-        question: lastText.slice(0, 1000) || 'Please check this draft', category: 'low_confidence',
-        reason: `The draft contains a figure that is not in the knowledge (${invented.slice(0, 5).join(', ')}). Check it before it goes out.`,
-      };
+    const bad = [...madeUp, ...invented].slice(0, 5).join(', ');
+    if (bad) {
+      out.note = `${out.note} (not found in the knowledge, taken out: ${bad})`.trim();
+      out.action = 'escalate';
+      out.confidence = Math.max(out.confidence, 0.9);
+      out.escalate = { question: lastText.slice(0, 1000) || 'Please check this answer', category: 'unknown_fact', reason: `The agent wanted to say something that is not in the knowledge (${bad}). Your answer is saved so it knows next time.` };
     }
   }
 
@@ -406,9 +399,10 @@ export function enforceDecision(d: RawDecision, ctx: EnforceContext): Enforced {
     const soft = tone.language === 'en' && SOFT_CATEGORIES.includes(out.escalate?.category ?? '');
     let kept = list.map((p) => (sure(p) ? p : p.split(/(?<=[.!?])\s+/).filter(sure).join(' '))).filter(Boolean);
     if (kept.join(' ') !== list.join(' ')) {
-      if (!final && soft) out.retry.push(DO_NOT_SHRUG, 'use only figures and links from the knowledge or the chat');
-      // "Thanks, got it." on its own is no answer.
-      if (kept.join(' ').split(/\s+/).length < 5 && !kept.some(promisesFollowUp)) kept = [];
+      if (!final && SOFT_CATEGORIES.includes(out.escalate?.category ?? '')) out.retry.push(DO_NOT_SHRUG, 'use only figures and links from the knowledge or the chat. A total is fine when the same message shows the price and the delivery it is made of');
+      // "Thanks, got it." on its own is no answer, and neither is "Do you want to go with it?" once the "it" was taken out.
+      const left = kept.join(' ').split(/(?<=[.!?])\s+/).filter(Boolean);
+      if ((kept.join(' ').split(/\s+/).length < 5 || left.every((x) => /\?$/.test(x) && /\b(?:it|that|one)\b/i.test(x))) && !kept.some(promisesFollowUp)) kept = [];
     }
     // No parts at all is deliberate (a lone photo or voice note goes to the owner without a word): it stays silent.
     if (!kept.length && list.length) {
@@ -498,14 +492,31 @@ export function withoutSponsorCodeClaim(text: string): string {
 
 
 /**
+ * Totals of £ figures the reply itself names and the sources hold: price plus delivery, and either of those less the
+ * £30 of ACX27. A kit, bundle or battery price from the sources less that £30 also counts when it is not in the reply.
+ * Code checks the sum, so a buyer who asks "how much all in" gets one number and a wrong one never goes out.
+ */
+export function checkedTotals(text: string, known: string[], sources = ''): string[] {
+  const p = [...new Set(known.map(Number))];
+  const sums = p.flatMap((a, i) => p.slice(i + 1).map((b) => a + b));
+  const prices = () => [...sources.matchAll(/£\s?(\d[\d,]*(?:\.\d+)?)/g)].map((m) => Number(m[1]!.replace(/,/g, ''))).filter((n) => n >= 200);
+  const all = /\bACX27\b/i.test(text) ? [...sums, ...[...p, ...sums, ...prices()].map((n) => n - 30)] : sums;
+  return all.map((n) => String(Math.round(n * 100) / 100));
+}
+
+/**
  * Numbers that are only a currency conversion of a £ price in the same reply which the sources do hold
  * ("£719 (about €856)"): not invented. Within 2% of the price times today's rate for any currency.
  */
 export function withoutConversions(invented: string[], text: string, sources: string, rates?: Record<string, number> | null): string[] {
-  if (!invented.length || !rates) return invented;
+  if (!invented.length) return invented;
   const pounds = [...text.matchAll(/£\s?(\d[\d,]*(?:\.\d+)?)/g)].map((m) => m[1]!.replace(/,/g, '')).filter((n) => new RegExp(`£\\s?${n.replace('.', '\\.')}\\b`).test(sources.replace(/,(?=\d{3})/g, '')));
-  if (!pounds.length) return invented;
-  const values = pounds.flatMap((p) => Object.values(rates).filter((r) => typeof r === 'number' && r > 0).map((r) => Number(p) * r));
+  const totals = checkedTotals(text, pounds, sources);
+  invented = invented.filter((n) => !totals.includes(String(Number(n))) || !new RegExp(`£\\s?${n.replace('.', '\\.')}(?![\\d.]\\d|\\d)`).test(text.replace(/,(?=\d{3})/g, '')));
+  if (!rates) return invented;
+  // Only totals the reply names: a converted figure must belong to a price the customer can read next to it.
+  const named = totals.filter((n) => new RegExp(`£\\s?${n.replace('.', '\\.')}(?!\\d)`).test(text.replace(/,(?=\d{3})/g, '')));
+  const values = [...pounds, ...named].flatMap((p) => Object.values(rates).filter((r) => typeof r === 'number' && r > 0).map((r) => Number(p) * r));
   return invented.filter((n) => { const v = Number(n); return !(v > 0 && values.some((x) => Math.abs(v - x) <= x * 0.02 + 1)); });
 }
 
@@ -522,4 +533,14 @@ export function withoutRefundPromise(text: string): string {
  * answers these. A question about the returns policy before buying does not match: the brain sorts that one.
  */
 const MONEY_BACK = /\b(charge\s?back|dispute|trading standards|small claims|ombudsman|solicitor|lawyer|legal action|take (?:you|this) to court|sue you|report(?:ing)? you|paypal (?:claim|case)|scammed|scammers?|fraudulent|fraudsters?|action fraud)\b|\b(?:go(?:ing)?|went|gone|speak(?:ing)?|spoke|talk(?:ing)?|contact(?:ing|ed)?|call(?:ing|ed)?|ring(?:ing)?|rang|tell(?:ing)?|told|claim(?:ing)?|report(?:ing|ed)?(?: (?:you|this|it))?|through|via)\s+(?:it\s+)?(?:to\s+|with\s+)?(?:my|the) (?:bank|card (?:company|provider))\b|\b(?:this is|that'?s|it'?s|you(?:'re| are)|been|what|such|total|absolute|complete|fucking|bloody)\s+(?:a\s+|an\s+)?(?:\w+\s+)?(?:scam|fraud)\b|\b(?:want|need|give|get|send|process|issue|request|demand|expect|asking for|waiting (?:for|on))\b.{0,30}\b(?:refund|money back)\b|\b(?:refund|money back)\b.{0,12}\b(?:me|now|please|asap|today|immediately|or else|or i)\b|\bwhere(?:'?s| is) my (?:refund|money)\b|\brefund(?:ed)?\b.{0,25}\b(?:not|never|still|hasn'?t|havent|haven'?t)\b/i;
-export const asksMoneyBack = (text: string): boolean => MONEY_BACK.test(text.replace(/[\u2019\u2018]/g, "'"));
+// Someone still deciding, not someone who wants money back: "if it doesn't fit can I get a refund", "what's your refund
+// policy", "I got scammed before". These went to the owner in silence and the buyer heard nothing (found 2026-12-24).
+const STILL_DECIDING = new RegExp([
+  String.raw`\bif\b[^.!?\n]{0,50}\b(?:fit|work|suit|like|compatible)\w*[^.!?\n]{0,30}\b(?:can|could|do|will|would) (?:i|you|u|we)\b[^.!?\n]{0,30}\b(?:refund|money back)\b`,
+  String.raw`\b(?:can|could|do|will|would) (?:i|you|u|we)\b[^.!?\n]{0,30}\b(?:refund|money back)\b[^.!?\n]{0,15}\bif\b[^.!?\n]{0,50}\b(?:fit|work|suit|like|compatible)\w*`,
+  String.raw`\b(?:refund|returns?|money back) (?:policy|guarantee)\b`,
+  String.raw`\bdo (?:you|u) (?:guys )?(?:do|offer|give|accept)\b[^.!?\n]{0,10}\b(?:refunds|returns)\b`,
+  String.raw`\bscammed (?:before|once|last (?:year|time|month)|in the past|(?:by|on|off) (?:another|some|other|a different|facebook|fb|insta\w*|ebay|amazon|temu|ali\w*|tiktok|gumtree|vinted))\b`,
+  String.raw`\b(?:not|don'?t|dont)\b[^.!?\n]{0,25}\b(?:get|be|getting|being) scammed\b`,
+].join('|'), 'gi');
+export const asksMoneyBack = (text: string): boolean => MONEY_BACK.test(text.replace(/[\u2019\u2018]/g, "'").replace(STILL_DECIDING, ' '));

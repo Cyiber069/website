@@ -33,13 +33,17 @@ describe('sales playbook in the prompt', () => {
   const text = decideInstructions(settings());
   it('teaches the whole playbook and keeps the old rules', () => {
     expect(text).toContain('<selling>');
-    expect(text).toMatch(/ask one short question at a time/);
+    expect(text).toMatch(/One question in a reply at most/);
+    expect(text).toMatch(/Once in a chat, never twice/);
+    expect(text).toMatch(/Step 5, let go/);
     expect(text).toMatch(/wheel size/);
-    expect(text).toMatch(/road legal or off road, their budget/);
-    expect(text).toMatch(/Recommend one product/);
+    expect(text).toMatch(/Step 2, recommend one/);
+    expect(text).toMatch(/Say the delivery price in the same message whenever it is not free/);
+    // The rules that pulled against each other are gone (appraisal of 2026-12-24).
+    expect(text).not.toMatch(/4 to 6 sentences|Never tell a buyer to wait|still unhappy after your answer/);
     expect(text).toMatch(/Never write a link that is not in the knowledge/);
     expect(text).toMatch(/This is the one, you can grab it here/);
-    expect(text).toMatch(/Never more than one extra/);
+    expect(text).toMatch(/Never suggest an accessory they did not ask about/);
     expect(text).toMatch(/No made up urgency, no stock levels/);
     expect(text).toMatch(/If the customer is angry, complaining or has a problem with an order, do not sell at all/);
     expect(text).toMatch(/asks about a sponsorship, working with us or their own creator code gets the sponsorship offer/);
@@ -60,7 +64,7 @@ describe('sales playbook in the prompt', () => {
 
   it('has selling examples whose links are examples, and a sales field in every example answer', () => {
     const answers = [...text.matchAll(/<output>\n(\{.*\})\n<\/output>/g)].map((m) => JSON.parse(m[1]!));
-    expect(answers).toHaveLength(14);
+    expect(answers).toHaveLength(15);
     for (const a of answers) {
       expect(Object.keys(a)).toEqual(Object.keys((DECISION_SCHEMA as any).properties));
       expect(validateSales(a.sales)).not.toBeNull();
@@ -159,9 +163,8 @@ describe('selling rules in code', () => {
   it('never sends a link that is not in the knowledge', () => {
     const h = [inMsg('which kit for my mountain bike')];
     const made = enforce(raw({ parts: ['this one https://acxebikes.com/products/acx-mega-monster'] }), h);
-    expect(made.flags.needs_human).toBe(true);
-    expect(made.confidence).toBeLessThanOrEqual(0.3);
-    expect(made.escalate!.reason).toMatch(/link that is not in the knowledge/);
+    expect(made.parts.join(' ')).not.toContain('mega');
+    expect(made.escalate).toMatchObject({ category: 'unknown_fact' });
     const real = enforce(raw({ parts: ['this is the one you can grab it here https://acxebikes.com/products/acx-2000w-bundle'] }), h);
     expect(real.flags.needs_human).toBe(false);
     expect(real.parts.join(' ')).toContain('https://acxebikes.com/products/acx-2000w-bundle');

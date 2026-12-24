@@ -276,7 +276,7 @@ async function parkCodeRequest(
     }
     if (!jobs.length) queued = 1;
   }
-  await alertOwner(env, t.settings, { kind: 'urgent', title: 'Discount code request', body: clip(question, 120), path: '/#/urgent' });
+  // No alert: a code request can wait (CAN_WAIT in src/brain/rules.ts), it sits in its own list on Urgent.
   return { kind: 'done', action: 'escalate', reason: `code request parked: ${p.reason}`, jobs, queued };
 }
 

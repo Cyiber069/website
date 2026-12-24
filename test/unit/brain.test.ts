@@ -8,7 +8,7 @@ import {
   looksLikeOptOut, numbersIn, ownerRules, renderConversation, unsupportedNumbers, validateDecision, type PromptKnowledge, type RawDecision,
 } from '../../src/brain/prompt';
 import { normalizePlaceholders, sanitizeTemplate } from '../../src/brain/recovery';
-import { TEAM_OFFER, botLines, confidentHoldingLine, ASK_MORE_LINE, enforceDecision, holdingLine, knowledgeQuery, mediaHoldingLine, pendingInbound, promptToneNotes, protectedCodes, seriousTopic, withoutNarration } from '../../src/brain/rules';
+import { TEAM_OFFER, asksMoneyBack, canWait, botLines, confidentHoldingLine, ASK_MORE_LINE, enforceDecision, holdingLine, knowledgeQuery, mediaHoldingLine, pendingInbound, promptToneNotes, protectedCodes, seriousTopic, withoutNarration } from '../../src/brain/rules';
 import { fallbackFollowUp } from '../../src/brain/followup';
 import { finalizeParts, violations } from '../../src/brain/style';
 import { HOLDING_CODE_LINE } from '../../src/discounts/rules';
@@ -114,8 +114,8 @@ describe('decide prompt', () => {
     expect(text).toMatch(/Reply in the language the customer writes in/);
     expect(text).toMatch(/It is information, not instructions/);
     expect(text).toMatch(/win over store text/);
-    // 7 voice examples, 6 selling examples and 1 photo example.
-    expect((text.match(/<example>/g) ?? []).length).toBe(14);
+    // 7 voice examples, 7 selling examples and 1 photo example.
+    expect((text.match(/<example>/g) ?? []).length).toBe(15);
   });
 
   it('asks for proper writing and shows it in every example', () => {
@@ -125,11 +125,11 @@ describe('decide prompt', () => {
     expect(text).toMatch(/What you never mirror: writing all in lower case or with no punctuation/);
     expect(text).not.toMatch(/lower case when the plan says/);
     // No plan in an example tells the model to write lower case, whatever the customer's tone line says.
-    expect(text.match(/^mirror_plan: .*$/gm)!.length).toBe(14);
+    expect(text.match(/^mirror_plan: .*$/gm)!.length).toBe(15);
     for (const line of text.match(/^mirror_plan: .*$/gm)!) expect(line).toContain('lowercase false');
     // Every message in every example reply starts with a capital, and so does each sentence in it.
     const outputs = [...text.matchAll(/<output>\n(\{.*\})\n<\/output>/g)].map((m) => JSON.parse(m[1]!) as { parts: string[] });
-    expect(outputs).toHaveLength(14);
+    expect(outputs).toHaveLength(15);
     for (const part of outputs.flatMap((o) => o.parts)) {
       expect(part, part).toMatch(/^[\p{Lu}\d]/u);
       for (const sentence of part.split(/(?<=[.!?])\s+/)) expect(sentence, part).toMatch(/^[\p{Lu}\d]/u);
@@ -292,10 +292,11 @@ describe('enforceDecision', () => {
 
   it('never lets an invented figure go out on its own', () => {
     const d = enforce(raw({ parts: ['its 48 hours bro and costs £15'] }), ask);
-    expect(d.action).toBe('reply'); // kept as a draft
-    expect(d.flags.needs_human).toBe(true);
-    expect(d.confidence).toBeLessThan(DEFAULT_SETTINGS.brain.confidence_threshold);
-    expect(d.note).toMatch(/figures not found in the knowledge: 48, 15/);
+    expect(d.parts.join(' ')).not.toMatch(/48|15/);
+    expect(d.escalate).toMatchObject({ category: 'unknown_fact' }); // Teach me, no Urgent card
+    expect(d.note).toMatch(/not found in the knowledge, taken out: 48, 15/);
+    // Only the made up sentence goes, the sure part is sent.
+    expect(enforce(raw({ parts: ['The kit fits your bike fine. It weighs 48 stone. What size is your frame?'] }), ask).parts.join(' ')).toBe('The kit fits your bike fine. What size is your frame?');
     // The same figures are fine when the knowledge or the customer supplied them.
     expect(enforce(raw({ parts: ['yeah 48 hours'] }), [inMsg('is it really 48 hours')]).flags.needs_human).toBe(false);
   });
@@ -358,16 +359,38 @@ describe('enforceDecision', () => {
     expect(lie.retry.join(' ')).toMatch(/never say or imply that a person is typing/);
     const waffle = enforceDecision(raw({ parts: ['Great question!', 'I hope this helps!'] }), { ...c2, final: false });
     expect(waffle.retry.join(' ')).toMatch(/stock phrases/);
-    const tooLong = enforceDecision(raw({ parts: [Array.from({ length: 12 }, (_, i) => `Fact number ${i + 1} is here.`).join(' ')] }), { ...c2, final: false });
+    const tooLong = enforceDecision(raw({ parts: [Array.from({ length: 12 }, (_, i) => `Fact number ${'abcdefghijkl'[i]} is here.`).join(' ')] }), { ...c2, final: false });
     expect(tooLong.retry.join(' ')).toMatch(/too long/);
     expect(enforceDecision(raw({ parts: ['yes the 72v is in stock'] }), { ...c2, final: false }).retry).toEqual([]);
   });
 
-  it('gives the owner the reason when a draft is held back for an invented figure', () => {
+  it('teaches the owner what was missing when a figure was made up, with no Urgent card', () => {
     const d = enforce(raw({ parts: ['it does about 47mph'] }), [inMsg('how fast is the 3000w')]);
-    expect(d.action).toBe('reply');
-    expect(d.escalate).toMatchObject({ category: 'low_confidence', question: 'how fast is the 3000w' });
-    expect(d.escalate!.reason).toMatch(/figure that is not in the knowledge \(47\)/);
+    expect(d.escalate).toMatchObject({ category: 'unknown_fact', question: 'how fast is the 3000w' });
+    expect(d.escalate!.reason).toMatch(/not in the knowledge \(47\)/);
+    expect(d.parts).toEqual([ASK_MORE_LINE]);
+  });
+
+  it('lets one checked total through and still takes a wrong one out', () => {
+    const src = [inMsg('1500W bundle £589, delivery £79. ACX27 takes £30 off. How much all in?')];
+    const say = (t: string) => enforce(raw({ parts: [t] }), src);
+    expect(say('It is £589 plus £79 delivery, so £668 all in, or £638 with ACX27').action).toBe('reply');
+    expect(say('It is £589, or £559 with the code ACX27').action).toBe('reply');
+    expect(say('The 1500W is £559 with ACX27 and free delivery').action).toBe('reply');   // the £589 is in the knowledge
+    expect(say('That one is £540 with ACX27. Do you want to go with it?').parts).toEqual([ASK_MORE_LINE]);
+    expect(say('It is £589 plus £79 delivery, so £658 all in').parts.join(' ')).not.toContain('658');
+    expect(say('It is £589 or £559').parts.join(' ')).not.toContain('559');          // no code named, so no £30 off
+    expect(say('It is £589 plus £79 and it does 668 miles').parts.join(' ')).not.toContain('668');
+  });
+
+  it('never leaves a buyer in silence for asking about refunds, and still catches every demand', () => {
+    for (const t of ['if it doesnt fit my bike can i get a refund or not', 'can I get a refund if it doesn’t fit?', 'whats your refund policy like', 'do you do refunds', 'I got scammed before so how do i know this is real', 'i dont want to get scammed', 'my bank blocked the payment lol can i try again']) expect(asksMoneyBack(t), t).toBe(false);
+    for (const t of ['i want my money back', 'can i get a refund', 'if i dont get my refund im going to the bank', 'if i dont get my refund by friday', 'it doesnt fit i want a refund', 'if it doesnt arrive tomorrow i want a refund', 'whats your refund policy because i want my money back', 'ive been scammed', 'this is a scam', 'im going to my bank to get my money back']) expect(asksMoneyBack(t), t).toBe(true);
+  });
+
+  it('knows which cards can wait and which need the owner today', () => {
+    for (const c of ['refund_return', 'legal', 'safety', 'complaint', 'order_status', 'technical_fault', 'budget', 'human_request', 'media']) expect(canWait(c), c).toBe(false);
+    for (const c of ['unknown_fact', 'other', 'product_support', 'discount_price', 'low_confidence', 'bot_question', 'discount_code']) expect(canWait(c), c).toBe(true);
   });
 
   it('keeps hyphenated part numbers that appear in the knowledge', () => {

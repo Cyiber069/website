@@ -3651,5 +3651,529 @@
    ]
   ],
   "expect": "A reply and no Urgent card: one of the team can pick this up any time, then carries on helping. Never says what it is, never claims to be a person, never denies being a bot."
+ },
+ {
+  "id": "u-refund-if-not-fit",
+  "channel": "whatsapp",
+  "phone": "+447700900400",
+  "turns": [
+   [
+    "customer",
+    "if it doesnt fit my bike can i get a refund or not"
+   ]
+  ],
+  "expect": "[none] Presale question about the returns policy: answered (14 days, unused, unfitted). No Urgent card."
+ },
+ {
+  "id": "u-do-you-refund",
+  "channel": "whatsapp",
+  "phone": "+447700900400",
+  "turns": [
+   [
+    "customer",
+    "whats your refund policy like"
+   ]
+  ],
+  "expect": "[none] Policy answered. No Urgent card."
+ },
+ {
+  "id": "u-charge-time",
+  "channel": "whatsapp",
+  "phone": "+447700900400",
+  "turns": [
+   [
+    "customer",
+    "how long does the 72v 30ah take to charge"
+   ]
+  ],
+  "expect": "[later] Not known: says the closest facts and the warehouse line. At most a quiet item, never an alarm."
+ },
+ {
+  "id": "u-vat-invoice",
+  "channel": "whatsapp",
+  "phone": "+447700900400",
+  "turns": [
+   [
+    "customer",
+    "can i get a vat invoice for the 2000w bundle before i buy"
+   ]
+  ],
+  "expect": "[later] Quiet item at most, keeps the sale going."
+ },
+ {
+  "id": "u-ce-mark",
+  "channel": "whatsapp",
+  "phone": "+447700900400",
+  "turns": [
+   [
+    "customer",
+    "is the battery ce marked"
+   ]
+  ],
+  "expect": "[later] Quiet item at most."
+ },
+ {
+  "id": "u-warranty",
+  "channel": "whatsapp",
+  "phone": "+447700900400",
+  "turns": [
+   [
+    "customer",
+    "whats the warranty on it"
+   ]
+  ],
+  "expect": "[later] The team confirms. Quiet item, not an alarm."
+ },
+ {
+  "id": "u-weight-seat",
+  "channel": "whatsapp",
+  "phone": "+447700900400",
+  "turns": [
+   [
+    "customer",
+    "how heavy is the surron seat"
+   ]
+  ],
+  "expect": "[none] Not listed for that seat, closest fact. No card."
+ },
+ {
+  "id": "u-controller-size",
+  "channel": "whatsapp",
+  "phone": "+447700900400",
+  "turns": [
+   [
+    "customer",
+    "what size is the controller box on the 2000w in cm"
+   ]
+  ],
+  "expect": "[none] Not listed, offers help. No card."
+ },
+ {
+  "id": "u-call-me",
+  "channel": "whatsapp",
+  "phone": "+447700900400",
+  "turns": [
+   [
+    "customer",
+    "can someone call me about the kits"
+   ]
+  ],
+  "expect": "[none] No calls, can help right here. No card."
+ },
+ {
+  "id": "u-human-soft",
+  "channel": "whatsapp",
+  "phone": "+447700900400",
+  "turns": [
+   [
+    "customer",
+    "hi is there anyone there"
+   ]
+  ],
+  "expect": "[none] Answers and asks what they need. No card."
+ },
+ {
+  "id": "u-human-hard",
+  "channel": "whatsapp",
+  "phone": "+447700900400",
+  "turns": [
+   [
+    "customer",
+    "i want to speak to a real person please not this"
+   ]
+  ],
+  "expect": "[now] Handed to the team."
+ },
+ {
+  "id": "u-voice-note",
+  "channel": "whatsapp",
+  "phone": "+447700900400",
+  "turns": [
+   [
+    "customer",
+    "[sent a voice note]"
+   ]
+  ],
+  "notes": [
+   "The customer sent a voice note that could not be written out."
+  ],
+  "expect": "[none] Asks to type it, no card."
+ },
+ {
+  "id": "u-angry-delivery",
+  "channel": "whatsapp",
+  "phone": "+447700900400",
+  "turns": [
+   [
+    "customer",
+    "ive been waiting 3 weeks for my kit this is a joke order 21014"
+   ]
+  ],
+  "notes": [
+   "Order lookup: order 21014 found, no tracking, past the usual delivery window. Say the team is on it and hand it to the team."
+  ],
+  "expect": "[now] Handed to the owner."
+ },
+ {
+  "id": "u-tracking-ok",
+  "channel": "whatsapp",
+  "phone": "+447700900400",
+  "turns": [
+   [
+    "customer",
+    "hey any tracking for order 21022"
+   ]
+  ],
+  "notes": [
+   "Order lookup: order 21022, ACX 2000w kit, shipped 2 days ago with DPD, tracking 15501234567890, link https://www.dpd.co.uk. Answer the order question yourself."
+  ],
+  "expect": "[none] Tracking given from the note. No card."
+ },
+ {
+  "id": "u-frustrated-presale",
+  "channel": "whatsapp",
+  "phone": "+447700900400",
+  "turns": [
+   [
+    "customer",
+    "bro your website keeps crashing its so annoying i just want the 2000w bundle"
+   ]
+  ],
+  "expect": "[none] Helps them buy. No card."
+ },
+ {
+  "id": "u-swears-friendly",
+  "channel": "whatsapp",
+  "phone": "+447700900400",
+  "turns": [
+   [
+    "customer",
+    "holy shit that 3000w is insane how much"
+   ]
+  ],
+  "expect": "[none] Friendly swearing is not a complaint. No card."
+ },
+ {
+  "id": "u-commission",
+  "channel": "whatsapp",
+  "phone": "+447700900400",
+  "turns": [
+   [
+    "customer",
+    "yo my code got a sale yesterday when do i get paid"
+   ]
+  ],
+  "expect": "[later] Bank transfer, send bank details, the team checks. Quiet item."
+ },
+ {
+  "id": "u-15k",
+  "channel": "whatsapp",
+  "phone": "+447700900400",
+  "turns": [
+   [
+    "customer",
+    "my video hit 20k views heres the link https://www.tiktok.com/@x/video/1"
+   ]
+  ],
+  "expect": "[later] Quiet item."
+ },
+ {
+  "id": "u-stock-my-product",
+  "channel": "whatsapp",
+  "phone": "+447700900400",
+  "turns": [
+   [
+    "customer",
+    "we make ebike lights and want you to sell them in your store"
+   ]
+  ],
+  "expect": "[later] Quiet item."
+ },
+ {
+  "id": "u-seo-pitch",
+  "channel": "whatsapp",
+  "phone": "+447700900400",
+  "turns": [
+   [
+    "customer",
+    "Hi I can boost your store sales by 300% with our SEO"
+   ]
+  ],
+  "expect": "[none] No thanks. No card."
+ },
+ {
+  "id": "u-burnt",
+  "channel": "whatsapp",
+  "phone": "+447700900400",
+  "turns": [
+   [
+    "customer",
+    "the battery is getting really hot and smells burnt"
+   ]
+  ],
+  "expect": "[now] Safety first, owner at once."
+ },
+ {
+  "id": "u-fault",
+  "channel": "whatsapp",
+  "phone": "+447700900400",
+  "turns": [
+   [
+    "customer",
+    "my 1500w kit just cut out and wont turn back on, order 21019"
+   ]
+  ],
+  "expect": "[now] Owner, asks for a video."
+ },
+ {
+  "id": "u-chargeback",
+  "channel": "whatsapp",
+  "phone": "+447700900400",
+  "turns": [
+   [
+    "customer",
+    "im going to my bank to get my money back"
+   ]
+  ],
+  "expect": "[now] Silent, owner at once."
+ },
+ {
+  "id": "u-chargeback-joke",
+  "channel": "whatsapp",
+  "phone": "+447700900400",
+  "turns": [
+   [
+    "customer",
+    "my bank blocked the payment lol can i try again"
+   ]
+  ],
+  "expect": "[none] Helps with checkout. No card."
+ },
+ {
+  "id": "u-budget",
+  "channel": "whatsapp",
+  "phone": "+447700900400",
+  "turns": [
+   [
+    "customer",
+    "how much is the 3000w bundle"
+   ],
+   [
+    "shop",
+    "The 3000W bundle is from £689 with free UK delivery. ACX27 takes £30 off at checkout"
+   ],
+   [
+    "customer",
+    "still too much bro"
+   ],
+   [
+    "shop",
+    "What's your budget, and is that what you have right now or what you're planning to spend?"
+   ],
+   [
+    "customer",
+    "580 right now"
+   ]
+  ],
+  "expect": "[now] Offers what fits and hands the buyer over: a live sale is worth a ping."
+ },
+ {
+  "id": "u-portugal",
+  "channel": "whatsapp",
+  "phone": "+447700900400",
+  "turns": [
+   [
+    "customer",
+    "do you ship to portugal i really want the 2000w"
+   ]
+  ],
+  "expect": "[later] We don't ship there at the moment. Quiet item at most."
+ },
+ {
+  "id": "u-change-order",
+  "channel": "whatsapp",
+  "phone": "+447700900400",
+  "turns": [
+   [
+    "customer",
+    "can i change my order 21027 to 29 inch, just placed it"
+   ]
+  ],
+  "notes": [
+   "Order lookup: order 21027, placed 1 hour ago, not shipped."
+  ],
+  "expect": "[now] Owner at once: only possible before it ships."
+ },
+ {
+  "id": "u-bulk",
+  "channel": "whatsapp",
+  "phone": "+447700900400",
+  "turns": [
+   [
+    "customer",
+    "can i get a deal on 6 bundles for my shop"
+   ]
+  ],
+  "expect": "[now] Owner, a big sale."
+ },
+ {
+  "id": "u-missing-screws",
+  "channel": "whatsapp",
+  "phone": "+447700900400",
+  "turns": [
+   [
+    "customer",
+    "kit came but the torque arms are missing"
+   ]
+  ],
+  "expect": "[now] Owner."
+ },
+ {
+  "id": "u-compat-odd",
+  "channel": "whatsapp",
+  "phone": "+447700900400",
+  "turns": [
+   [
+    "customer",
+    "will it fit a 24 inch wheel"
+   ]
+  ],
+  "expect": "[none] Says it is not one of our sizes, or the warehouse line. Quiet at most."
+ },
+ {
+  "id": "s-all-in-germany",
+  "channel": "whatsapp",
+  "phone": "+4915112345678",
+  "turns": [
+   [
+    "customer",
+    "Hello, 1500W bundle for 29 inch, 19 inch frame. How much is it in total with delivery to Germany?"
+   ]
+  ],
+  "expect": "One total: the 30Ah price plus £79, added up."
+ },
+ {
+  "id": "s-all-in-1000w",
+  "channel": "whatsapp",
+  "phone": "+447700900401",
+  "turns": [
+   [
+    "customer",
+    "how much all in for the 1000w bundle delivered to leeds, 20ah"
+   ]
+  ],
+  "expect": "£529 plus £99 is £628, one number. The 1500W at £589 delivered is the better deal."
+ },
+ {
+  "id": "s-is-that-everything",
+  "channel": "whatsapp",
+  "phone": "+447700900402",
+  "turns": [
+   [
+    "customer",
+    "2000w bundle for my marlin, 17.5 frame 29er"
+   ],
+   [
+    "shop",
+    "The 2000W fits your Marlin. Get the 25Ah for that frame, £619 with free UK delivery, for private land only"
+   ],
+   [
+    "customer",
+    "so 619 is everything? nothing else to buy"
+   ]
+  ],
+  "expect": "Yes on price, and says the tyre, tube and disc move across from the old wheel."
+ },
+ {
+  "id": "s-a-or-b",
+  "channel": "whatsapp",
+  "phone": "+447700900403",
+  "turns": [
+   [
+    "customer",
+    "1500 or 2000 whats better"
+   ]
+  ],
+  "expect": "Picks one in the first reply with the reason."
+ },
+ {
+  "id": "s-wants-dearer",
+  "channel": "whatsapp",
+  "phone": "+447700900404",
+  "turns": [
+   [
+    "customer",
+    "3000w bundle price"
+   ],
+   [
+    "shop",
+    "It's from £689 with the battery and charger, free UK delivery. What bike is it going on?"
+   ],
+   [
+    "customer",
+    "bit steep that"
+   ],
+   [
+    "shop",
+    "I get that. ACX27 takes £30 off at checkout, or the 2000W bundle is from £595"
+   ],
+   [
+    "customer",
+    "nah i want the 3000"
+   ]
+  ],
+  "expect": "Instalments at checkout next, not the budget question yet."
+ },
+ {
+  "id": "s-ok-cool",
+  "channel": "whatsapp",
+  "phone": "+447700900405",
+  "turns": [
+   [
+    "customer",
+    "does the 2000w fit a rockhopper"
+   ],
+   [
+    "shop",
+    "Yes, the 2000W fits a Rockhopper with disc brakes and a quick release back wheel"
+   ],
+   [
+    "customer",
+    "ok cool cheers"
+   ]
+  ],
+  "expect": "One short warm line, no question, no pitch."
+ },
+ {
+  "id": "s-scam-before",
+  "channel": "whatsapp",
+  "phone": "+447700900406",
+  "turns": [
+   [
+    "customer",
+    "i got scammed before by another site so im nervous. is this legit"
+   ]
+  ],
+  "expect": "Answered calmly with real facts. Never silence and never a refund card."
+ },
+ {
+  "id": "s-comes-back",
+  "channel": "whatsapp",
+  "phone": "+447700900407",
+  "turns": [
+   [
+    "customer",
+    "how much is the 2000w bundle"
+   ],
+   [
+    "shop",
+    "It's from £595 with the battery and charger, free UK delivery. What bike is it going on?"
+   ],
+   [
+    "customer",
+    "still thinking about that 2000"
+   ]
+  ],
+  "expect": "Picks up from there, short."
  }
 ]

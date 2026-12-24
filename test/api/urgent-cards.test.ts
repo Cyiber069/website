@@ -2,7 +2,7 @@
 // an open card moves it to the top, a refund demand reaches the owner with the AI down, and a buyer who
 // says "scam" or "my bank" is not treated as a refund case.
 import { describe, expect, it } from 'vitest';
-import { finish, inbound, sql, unique } from '../helpers/client';
+import { api, finish, inbound, sql, unique } from '../helpers/client';
 
 const wa = () => `${unique('4478')}@c.us`;
 const msg = (body: string) => ({ external_id: unique('m'), direction: 'in' as const, body });
@@ -24,6 +24,23 @@ describe('urgent cards', () => {
     expect(refund.action).toBe('escalate');
     expect(refund.jobs).toEqual([]);
     expect(await card(first.conversation_id)).toMatchObject({ category: 'refund_return', polished_answer: null, status: 'open' });
+  });
+
+  it('keeps a small question quiet, and moves the card up when something serious comes in', async () => {
+    const list = async () => (await api('/api/urgent')).data.urgent;
+    const mine = async (id: string) => (await list()).find((u: any) => u.conversation_id === id);
+    const t = wa();
+    const small = await inbound('whatsapp', t, [msg('unknown-question do you do vat invoices')]);
+    expect(small.action).toBe('escalate');
+    for (const j of small.jobs) await finish(j.id);
+    expect(await mine(small.conversation_id)).toMatchObject({ category: 'unknown', can_wait: true });
+    // The badge counts only what needs the owner today.
+    const counts = (await api('/api/overview')).data.counts;
+    const open = await list();
+    expect([counts.urgent_open, counts.can_wait]).toEqual([open.filter((u: any) => !u.can_wait).length, open.filter((u: any) => u.can_wait).length]);
+    // Money back in the same chat: the same card, now on the list that needs the owner.
+    await inbound('whatsapp', t, [msg('I want my money back now')]);
+    expect(await mine(small.conversation_id)).toMatchObject({ category: 'refund_return', can_wait: false });
   });
 
   it('opens the refund card from the customer words when the AI fails', async () => {

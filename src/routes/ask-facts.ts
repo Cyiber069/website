@@ -1,5 +1,6 @@
 // What Ask the agent is shown besides the knowledge: the shop right now and the customer chat the owner means.
 // Read only, a handful of small queries, no AI call. Everything a customer wrote is labelled as their words.
+import { CAN_WAIT, canWait } from '../brain/rules';
 import type { Env } from '../types';
 import { all, one, parseJson } from '../lib/db';
 import { getSettings, getState, secretHints } from '../lib/settings';
@@ -18,12 +19,12 @@ export async function shopNow(env: Env, now: number): Promise<string> {
   const db = env.DB;
   const settings = await getSettings(db);
   const day = startOfLondonDay(now);
-  const [today, urgentCount, urgent, waiting, review, leads, problems, hints, shopify, shopifyOk, laptops, ai, thanks] = await Promise.all([
+  const [today, urgentRows, urgent, waiting, review, leads, problems, hints, shopify, shopifyOk, laptops, ai, thanks] = await Promise.all([
     todayStats(db, day, now),
-    one<{ n: number }>(db, `SELECT COUNT(*) AS n FROM urgent WHERE status = 'open'`),
+    all<{ category: string; n: number }>(db, `SELECT category, COUNT(*) AS n FROM urgent WHERE status = 'open' GROUP BY category`),
     all<{ question: string; category: string; channel: string; created_at: number; title: string; display_name: string }>(db,
       `SELECT u.question, u.category, u.channel, u.created_at, c.title, ct.display_name FROM urgent u JOIN conversations c ON c.id = u.conversation_id JOIN contacts ct ON ct.id = c.contact_id
-       WHERE u.status = 'open' ORDER BY (u.category = 'refund_return') DESC, u.created_at ASC LIMIT 8`),
+       WHERE u.status = 'open' ORDER BY (u.category = 'refund_return') DESC, u.category IN (SELECT value FROM json_each(?)) ASC, u.created_at ASC LIMIT 8`, JSON.stringify(CAN_WAIT)),
     all<{ title: string; display_name: string; channel: string; needs_reply_since: number }>(db,
       `SELECT c.title, ct.display_name, c.channel, c.needs_reply_since FROM conversations c JOIN contacts ct ON ct.id = c.contact_id
        WHERE c.needs_reply_since IS NOT NULL AND c.needs_reply_since < ? ORDER BY c.needs_reply_since ASC LIMIT 5`, now - 10 * MIN),
@@ -40,11 +41,12 @@ export async function shopNow(env: Env, now: number): Promise<string> {
     all<{ ref_id: string; status: string; channel: string; created_at: number }>(db, `SELECT ref_id, status, channel, created_at FROM outbox WHERE created_at >= ? AND source = 'manual' AND ref_id LIKE 'thanks:%' ORDER BY created_at DESC LIMIT 5`, now - 7 * DAY),
   ]);
   const lt = londonTime(now);
+  const cards = (wait: boolean) => urgentRows.filter((r) => canWait(r.category) === wait).reduce((sum, r) => sum + r.n, 0);
   const lines = [
     `Time now: ${String(lt.hour).padStart(2, '0')}:${String(lt.minute).padStart(2, '0')} UK time.`,
     `Agent: ${settings.agent.enabled ? 'on' : 'OFF, nothing is being sent'}. ${Object.entries(settings.channels).map(([k, v]) => `${CHANNEL[k] ?? k}: ${v.mode === 'auto' ? 'answers on its own' : v.mode === 'review' ? 'you approve each reply' : v.mode}`).join('. ')}.`,
     `Today: ${today.inbound_today} customer messages in ${today.conversations_today} chats, ${today.sent_today} messages sent (${today.auto_today} by the agent on its own), ${today.escalated_today} passed to you.`,
-    `Urgent cards open: ${urgentCount?.n ?? 0}.${urgent.length ? ` Oldest first, refunds on top:\n${urgent.map((u) => `  - ${u.title || u.display_name || 'A customer'} on ${CHANNEL[u.channel] ?? u.channel}, ${ago(now - u.created_at)} ago, ${u.category.replace(/_/g, ' ')}: ${clip(u.question, 160)} (customer content)`).join('\n')}` : ''}`,
+    `Urgent cards that need the owner today: ${cards(false)}. Small ones that can wait: ${cards(true)}.${urgent.length ? ` Oldest first, refunds on top:\n${urgent.map((u) => `  - ${u.title || u.display_name || 'A customer'} on ${CHANNEL[u.channel] ?? u.channel}, ${ago(now - u.created_at)} ago, ${u.category.replace(/_/g, ' ')}: ${clip(u.question, 160)} (customer content)`).join('\n')}` : ''}`,
     `Replies waiting for your approval: ${review?.n ?? 0}.`,
     waiting.length ? `Chats with a customer message and no answer for over 10 minutes:\n${waiting.map((w) => `  - ${w.title || w.display_name || 'A customer'} on ${CHANNEL[w.channel] ?? w.channel}, waiting ${ago(now - w.needs_reply_since)}`).join('\n')}` : 'No chat has been waiting over 10 minutes for an answer.',
   ];

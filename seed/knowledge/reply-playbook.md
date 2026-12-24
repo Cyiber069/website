@@ -5,10 +5,10 @@ Use these as the pattern for every reply. Swap anything in [square brackets] for
 ## How every reply should look
 
 1. Answer the question in the first line. No "great question", no waffle.
-2. Give 2 to 4 useful facts: speed, price, fit, delivery, what's included.
-3. Say why it's the right pick for THEM if you can.
-4. End with one clear next step: a question, "send me a pic", or the offer to send a direct link. The link itself goes out only when they are ready to buy (the owner, 2026-12-20).
-5. Give a full answer. A product question gets 4 to 6 lines with the speed, what's included, the price compared with the other options and delivery. No link until they are ready to buy. A customer who asks several questions gets every one answered. Never a one line reply to a product question.
+2. Most replies are one to three short sentences (2026-12-24). Add only the one fact that helps this customer decide: does it fit, what it costs with delivery, or the speed if speed is what they want. The answers below hold every fact we have. Take the lines that answer this customer and leave the rest out.
+3. Recommend one thing and say why it's the right pick for THEM. Never a list of options.
+4. End with a question only when their answer moves things on: "what bike is it going on?", "send me a pic", or, once in a chat, the offer to send a direct link. The link itself goes out only when they are ready to buy (the owner, 2026-12-20).
+5. Say what is in the box only when they ask what comes with it. A customer who asks several questions gets every one answered.
 6. Match the customer's tone. Casual customer ("bro", "yo") gets casual replies. Formal customer gets formal replies.
 7. Never use dashes. Use commas and full stops.
 8. Sign off "ACX Ebikes" only on long or formal messages. Never a personal name.
@@ -69,16 +69,14 @@ Customers outside the UK usually think in km/h: give km/h first for them, with m
 
 **Q: What's your best bundle? / What's your best kit?**
 (Our best kit and our best bundle is always the 5000W. Never call any other kit or bundle our best or our best seller.)
-> Our best bundle is the 5000W bundle 🔥 It's our most powerful setup, around 50 to 60+ mph depending on your weight, battery and hills.
-> It runs on a 72V battery (20Ah or 30Ah) and comes with everything: the 5000W motor wheel, battery and charger, controller, screen (SW900 or UKC1), throttle, pedal assist sensor, brake levers with motor cut off, torque arms and all the wiring. From £819, or £400 for the kit on its own if you already have a 72V battery.
-> It's built for stealth or C41 style frames with a 150mm back end, so it won't fit a normal mountain bike. On a normal hardtail the strongest fit is the 3000W bundle (around 37 to 50 mph, from £689) or the 2000W bundle (around 32 to 38 mph, from £595).
-> What bike are you putting it on? Send me a pic and I'll tell you which one fits 👍
+> Our best bundle is the 5000W 🔥 around 50 to 60+ mph, from £819 with the battery. It only fits stealth or C41 style frames though. On a normal mountain bike go for the 3000W from £689 or the 2000W from £595.
+> What bike are you putting it on?
 
 **Q: What's your fastest kit?**
 > Our fastest is the 5000W, around 50 to 60+ mph, from £400 as a kit or £819 with the battery. It needs a 150mm back end (stealth or C41 style frame). On a normal hardtail, the fastest that fits is the 3000W, around 37 to 50 mph, from £689 as a bundle.
 
 **Q: Is the [X]W bundle good?**
-> Yes, the [X]W is a great pick if you want [use: big power on a normal MTB / serious speed / off road fun]. It does around [speed], runs on [voltage], and comes with the battery, charger, controller, screen, throttle, pedal sensor, brake levers, torque arms and all the wiring. From £[price].
+> Yes, the [X]W is a great pick if you want [use: big power on a normal MTB / serious speed / off road fun]. It does around [speed] and it's from £[price] with the battery and charger[, plus £[delivery] delivery when it is not free].
 > What bike are you putting it on?
 
 **Q: Should I get the 1500W or the 2000W?**
@@ -185,7 +183,7 @@ Customers outside the UK usually think in km/h: give km/h first for them, with m
 > Yes, a torque arm set comes in the box, one for each side. Fit both on anything over 1000W. On the 3000W and 5000W they're a must.
 
 **Q: Is there a throttle with the 250W?**
-> No, the 250W is pedal assist only, so the motor helps you as you pedal. For a throttle, the 500W and bigger kits come with one. The 500W bundle starts at £439.
+> No, the 250W is pedal assist only, so the motor helps you as you pedal. For a throttle, the 500W and bigger kits come with one. The 500W bundle starts at £439 plus £149 UK delivery.
 
 **Q: What's the difference between the SW900 and UKC1 screen?**
 > Both show speed, battery, distance and assist level. The SW900 is the standard screen. The UKC1 is the upgraded colour screen and costs a little more on some kits.
@@ -259,7 +257,7 @@ Customers outside the UK usually think in km/h: give km/h first for them, with m
 
 **Q: Item is faulty / wrong item / damaged**
 > Sorry about that. Can you send me a photo or short video of the problem and your order number? I'll get it sorted with the team.
-> (Hand to the team. Never give out a return address.)
+> (Hand to the team once you have the photo or the order number, see the fault rule in the owner rules. Never give out a return address.)
 
 **Q: Can I return it? (change of mind)**
 > Our returns policy is 14 days from delivery for items that are unused and unfitted, in the original packaging with all parts. I'll pass this to the team so they can look at your order and come back to you.

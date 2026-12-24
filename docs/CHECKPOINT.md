@@ -1,6 +1,6 @@
 # ACX Agent checkpoint
 
-Updated 2026-12-23. Keep this short: what is live, decisions, next action. Private business facts are not kept here (they are in Jarvis's memory on the laptop).
+Updated 2026-12-24. Keep this short: what is live, decisions, next action. Private business facts are not kept here (they are in Jarvis's memory on the laptop).
 
 ## Live (branch claude/brave-mccarthy-rp1440, auto deployed by Cloudflare on push)
 - Site: https://acxagent.kgosimosupi305.workers.dev, extension 0.7.8.
@@ -8,6 +8,8 @@ Updated 2026-12-23. Keep this short: what is live, decisions, next action. Priva
 - Jarvis laptop app: one line install from `/jarvis/install.sh` (Mac) or `/jarvis/install.ps1` (Windows). Voice locked to the owner, memory as a universe, daily agents, ChatGPT beside Claude, phone alerts.
 
 ## Owner decisions
+- Selling (appraisal, 2026-12-24): short replies, one pick, one worry, the order asked for once, then let go. Five steps in `<selling>` of `src/brain/static-prompt.ts`. The next day "just checking in" message stays off (owner, 2026-11-21).
+- Urgent rings only for what needs the owner today. Small things sit under Can wait.
 - Refunds, chargebacks, bank disputes and legal threats: no reply, only a flag.
 - The agent never changes orders or refunds. Discount codes are the one thing it makes in Shopify.
 - Recovery message is only ever approved by the owner.

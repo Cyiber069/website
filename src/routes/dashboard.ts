@@ -22,6 +22,7 @@ import { cachedAnswer, onReset } from '../lib/cache';
 import { DASHBOARD_SECONDS, budget, type Budget, type BudgetLevel } from '../lib/budget';
 import { kbTotals } from '../kb/cache';
 import { learnUnlessLocked } from '../lib/locks';
+import { canWait } from '../brain/rules';
 import { cleanName, normAccount, teamView } from '../pipeline/leader';
 import { tabState as commentsTab } from '../tiktok/comments';
 
@@ -104,7 +105,7 @@ async function urgentView(db: D1Database, rows: UrgentRow[], now: number) {
     const dc = u.discount_id ? dcById.get(u.discount_id) ?? null : null;
     out.push({
       id: u.id, channel: u.channel, status: u.status, question: u.question, customer_message: u.customer_message,
-      reason: u.reason, category: u.category, draft: u.status === 'open' ? u.polished_answer : null,
+      reason: u.reason, category: u.category, can_wait: canWait(u.category), draft: u.status === 'open' ? u.polished_answer : null,
       owner_answer: u.owner_answer, owner_note: u.owner_note, sent_text: u.status !== 'open' ? u.polished_answer : null,
       created_at: u.created_at, answered_at: u.answered_at, sent_at: u.sent_at,
       conversation_id: u.conversation_id, customer: conv?.display_name || conv?.title || 'Customer',
@@ -134,11 +135,12 @@ async function overview(env: Env, db: D1Database, now: number) {
   // The hero talks about a laptop that answers, else the main laptop: never one on another account.
   const team = teamView(devices, list.leaders, list.main, settings);
   const device = team.device;
-  const [urgentOpen, reviewPending, queued] = await Promise.all([
-    count(db, `SELECT COUNT(*) AS n FROM urgent WHERE status = 'open'`),
+  const [urgentRows, reviewPending, queued] = await Promise.all([
+    all<{ category: string; n: number }>(db, `SELECT category, COUNT(*) AS n FROM urgent WHERE status = 'open' GROUP BY category`),
     count(db, `SELECT COUNT(*) AS n FROM outbox WHERE status = 'review'`),
     count(db, `SELECT COUNT(*) AS n FROM outbox WHERE status IN ('pending', 'leased')`),
   ]);
+  const cards = (wait: boolean) => urgentRows.filter((r) => canWait(r.category) === wait).reduce((sum, r) => sum + r.n, 0);
   const lastRun = await one<Record<string, unknown>>(db, `SELECT * FROM recovery_runs WHERE trigger != 'dry_run' ORDER BY started_at DESC LIMIT 1`);
   const hasClaude = Boolean(hints.anthropic_api_key || env.ANTHROPIC_API_KEY);
   const shopifyApi = Boolean(hints.shopify_client_secret || hints.shopify_admin_token);
@@ -162,7 +164,7 @@ async function overview(env: Env, db: D1Database, now: number) {
     // How fast the agent answered today: average and slowest, from the customer's message to sent.
     reply_time: today.reply_time,
     counts: {
-      urgent_open: urgentOpen, review_pending: reviewPending, inbound_today: today.inbound_today, sent_today: today.sent_today,
+      urgent_open: cards(false), can_wait: cards(true), review_pending: reviewPending, inbound_today: today.inbound_today, sent_today: today.sent_today,
       queued, conversations_today: today.conversations_today, auto_today: today.auto_today, escalated_today: today.escalated_today,
     },
     brain: { provider: brainProvider, model: brainProvider === 'anthropic' ? settings.brain.model : settings.brain.workers_ai_model, claude_key: hasClaude },

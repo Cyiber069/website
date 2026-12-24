@@ -641,6 +641,13 @@ The owner locks a settings box with a PIN so it cannot be changed, on every devi
    minute the daily recovery run or store sync starts (the free plan allows 50 D1 queries and fetches per run). In a
    minute the sweeper answered a chat, the sales follow up and the daily cleanup wait (the cleanup is one batch that
    marks the day last).
+   Two kinds of card (owner, 2026-12-24), told apart by the category alone: `canWait` in `src/brain/rules.ts`. Small ones
+   (a missing fact, a code request, a creator's payout, a product pitch, a low confidence draft) sit under "Can wait" on Urgent:
+   no push, no WhatsApp ping, not on the badge (`counts.can_wait` in `GET /api/overview`, `can_wait` on each card). Money back,
+   legal, safety, complaints, orders, faults, budgets, a person asked for and unread media ring as before. A quiet card moves up,
+   with an alert, when something serious comes in. A made up figure or link no longer parks the reply: that sentence comes out,
+   the rest is sent and the question goes on Teach me. `asksMoneyBack` leaves out buyers still deciding ("if it doesn't fit can
+   I get a refund", "I got scammed before"). `checkedTotals` lets a price plus delivery, less ACX27, through as one number.
 7. An escalation opens an Urgent item only when the chat has no open one (one conditional insert), so two overlapping runs
    never send two holding lines or alert twice. Answering on Urgent cancels a one part holding line that has not gone out.
    A chat whose brain call failed there waits 5 min or more (`retry_at`, `brainBackoffMs`) so it never holds up the chats

@@ -72,7 +72,7 @@ describe('code request paths stay under the query limit with a real brain and Sh
     expect(r.queries + OVERHEAD).toBeLessThanOrEqual(LIMIT);
   });
 
-  it('first contact on WhatsApp, Shopify says the code exists: parked with an Urgent item, a push and a WhatsApp ping', async () => {
+  it('first contact on WhatsApp, Shopify says the code exists: parked in the can wait list, no push and no WhatsApp ping', async () => {
     const code = unique('CAT').toUpperCase();
     shop.state.taken.add(code);
     shop.state.requests.length = 0;
@@ -83,8 +83,9 @@ describe('code request paths stay under the query limit with a real brain and Sh
     expect(r.decision.jobs).toHaveLength(1); // the holding line, handed over inline
     const convId = r.decision.conversation_id;
     expect((await sql(`SELECT category FROM urgent WHERE conversation_id = ? AND status = 'open'`, [convId])).data.results).toEqual([{ category: 'discount_code' }]);
-    expect((await sql(`SELECT COUNT(*) AS n FROM outbox WHERE source = 'alert' AND status = 'pending' AND created_at > ?`, [Date.now() - 30_000])).data.results[0].n).toBe(1);
-    expect(ops()).toEqual(expect.arrayContaining(['collections', 'create', 'push']));
+    expect((await sql(`SELECT COUNT(*) AS n FROM outbox WHERE source = 'alert' AND status = 'pending' AND created_at > ?`, [Date.now() - 30_000])).data.results[0].n).toBe(0);
+    expect(ops()).toEqual(expect.arrayContaining(['collections', 'create']));
+    expect(ops()).not.toContain('push');
     // The chat is free again: nothing ran out of queries half way.
     expect((await sql('SELECT processing_until FROM conversations WHERE id = ?', [convId])).data.results[0].processing_until).toBeNull();
     expect(r.queries + OVERHEAD).toBeLessThanOrEqual(LIMIT);

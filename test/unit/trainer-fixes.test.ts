@@ -72,13 +72,13 @@ describe('round 2: faults found on Sonnet', () => {
     expect(out.parts[0]).toContain('The 30Ah only fits XL or stealth frames');
     expect(out.parts[0]).toMatch(/acx-2000w-bundle$/);
     // Already said by the reply: nothing is added.
-    const said = enforceDecision({ ...d, parts: ['The 30Ah only fits XL or stealth frames, so go 25Ah'] }, { settings: DEFAULT_SETTINGS, input, tone: analyzeTone(history).profile, sources: renderConversation(history, NOW) });
+    const said = enforceDecision({ ...d, parts: ['The 30Ah only fits XL or stealth frames, so go 25Ah'] }, { settings: DEFAULT_SETTINGS, input, tone: analyzeTone(history).profile, sources: `The 20Ah, 25Ah, 30Ah packs, 60 to 75 km\n${renderConversation(history, NOW)}` });
     expect(said.parts.join(' ').match(/XL or stealth/g)).toHaveLength(1);
     // The reply already asks for the frame size: the fact is added, the ask is not repeated.
-    const asks = enforceDecision({ ...d, parts: ['Pick the 20Ah, 25Ah or 30Ah by frame. What size is your frame in inches?'] }, { settings: DEFAULT_SETTINGS, input, tone: analyzeTone(history).profile, sources: renderConversation(history, NOW) });
+    const asks = enforceDecision({ ...d, parts: ['Pick the 20Ah, 25Ah or 30Ah by frame. What size is your frame in inches?'] }, { settings: DEFAULT_SETTINGS, input, tone: analyzeTone(history).profile, sources: `The 20Ah, 25Ah, 30Ah packs, 60 to 75 km\n${renderConversation(history, NOW)}` });
     expect(asks.parts[0]).toBe('Pick the 20Ah, 25Ah or 30Ah by frame. The 30Ah only fits XL or stealth frames. What size is your frame in inches?');
     // Any question already in the reply: only the fact goes in, never a second ask (trainer round 5, 2026-12-20).
-    const other = enforceDecision({ ...d, parts: ['A 30Ah pack is around 60 to 75 km. Which kit are you looking at?'] }, { settings: DEFAULT_SETTINGS, input, tone: analyzeTone(history).profile, sources: renderConversation(history, NOW) });
+    const other = enforceDecision({ ...d, parts: ['A 30Ah pack is around 60 to 75 km. Which kit are you looking at?'] }, { settings: DEFAULT_SETTINGS, input, tone: analyzeTone(history).profile, sources: `The 20Ah, 25Ah, 30Ah packs, 60 to 75 km\n${renderConversation(history, NOW)}` });
     expect(other.parts[0]).toBe('A 30Ah pack is around 60 to 75 km. The 30Ah only fits XL or stealth frames. Which kit are you looking at?');
   });
 });

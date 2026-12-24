@@ -148,7 +148,7 @@ export default {
       const ready = CHANNELS.filter((c) => channelState(ov, c).text === 'Connected').length;
       const waiting = urgentCount(ov);
       $('#hero-sub', view).textContent = s.key === 'live'
-        ? `${plural(ready, 'channel')} connected. ${waiting ? `${plural(waiting, 'customer')} waiting on you.` : 'Nobody is waiting on you.'}`
+        ? `${plural(ready, 'channel')} connected. ${waiting ? `${plural(waiting, 'customer')} waiting on you.` : 'Nobody is waiting on you.'}${ov.counts?.can_wait ? ` ${plural(ov.counts.can_wait, 'small thing')} can wait.` : ''}`
         : s.sub;
       const sw = $('#hero-switch', view);
       if (document.activeElement !== sw || sw.checked === ov.agent.enabled) sw.checked = Boolean(ov.agent.enabled);

@@ -35,7 +35,7 @@ function urgentCard(u) {
   return html`<article class="ucard" data-heat="${heat(u.created_at)}" data-since="${u.created_at}" aria-labelledby="q-${id}">
     <header class="ucard__head">${chBadge(u.channel)}<a class="ucard__who" href="#/inbox/${u.conversation_id}">${u.customer}</a><span class="ucard__wait"><span class="sr-only">Waiting </span>${timeTag(u.created_at, 'wait')}</span></header>
     ${u.category === 'refund_return' ? html`<p class="banner banner--down" role="note" style="margin:0"><b>Refund or chargeback. Answer this first.</b> The agent has not replied and will not reply to this customer until you do.</p>` : ''}
-    <p class="ucard__why" style="margin:0"><b>What is urgent</b></p>
+    <p class="ucard__why" style="margin:0"><b>${u.can_wait ? 'What they asked' : 'What is urgent'}</b></p>
     <p class="ucard__q" id="q-${id}">${u.question || quote(u.customer_message)}</p>
     <p class="ucard__why"><b>Why:</b> ${WHY[u.reason] || u.reason || WHY.unknown}</p>
     ${showQuestion ? html`<p class="ucard__why"><b>Their last message:</b> ${quote(latest(u.customer_message))}</p>` : ''}
@@ -149,13 +149,15 @@ export default {
       for (const [id, s] of sent) if (s.until < now) sent.delete(id);
       // Refunds, chargebacks and disputes first (the agent stays silent on those), then oldest first.
       const first = (u) => (u.category === 'refund_return' ? 0 : 1);
-      const open = data.urgent.filter((u) => !gone.has(u.id)).sort((a, b) => first(a) - first(b));
+      const all = data.urgent.filter((u) => !gone.has(u.id)).sort((a, b) => first(a) - first(b));
+      const open = all.filter((u) => !u.can_wait);
+      const later = all.filter((u) => u.can_wait);
       const held = [...sent.values()].map((s) => s.item);
       const review = data.review.filter((r) => !gone.has(r.id));
       const n = open.length + review.length;
       const badge = $('#open-count', view);
       badge.textContent = n; badge.hidden = n === 0;
-      if (!n && !held.length) {
+      if (!n && !held.length && !later.length) {
         setHTML(body, emptyState({ title: 'All clear', text: 'Nobody is waiting on you. The agent is handling the rest.', action: 'See what it is doing', href: '#/live' }));
         return;
       }
@@ -164,13 +166,17 @@ export default {
           <p class="banner banner--wait" id="old-laptop" hidden></p>
           <p class="muted lead" id="lead"></p>
           <div class="ulist" id="open-list"></div>
+          <section id="later-wrap" hidden><div class="sechead"><h2 class="eyebrow">Can wait</h2><p class="meta">Small things. These never ring your phone or count as urgent.</p></div><div class="ulist" id="later-list"></div></section>
           <section id="review-wrap" hidden><div class="sechead"><h2 class="eyebrow">Drafts waiting for your OK</h2><p class="meta">From channels set to "ask me first".</p></div><div class="ulist" id="review-list"></div></section>`);
       }
       const old = data.old_laptops || [];
       $('#old-laptop', body).hidden = !old.length;
       $('#old-laptop', body).textContent = old.length ? `${old.join(' and ')} ${old.length > 1 ? 'have' : 'has'} an old extension. Update it so an answer you type in WhatsApp clears the item here.` : '';
-      $('#lead', body).textContent = open.length ? `${plural(open.length, 'customer is', 'customers are')} waiting on you. Oldest first.` : review.length ? 'No questions. Just drafts to check.' : 'Sent. Nobody else is waiting.';
-      syncList($('#open-list', body), [...held, ...open], { key: (u) => u.id, render: urgentCard, sig: (u) => JSON.stringify([u._sent || 0, u.draft, u.question, u.customer_message, u.recent?.length, photosOf(u).map((m) => [m.media.id, m.media.description || '']), voicesOf(u).map((m) => m.voice.transcript), heat(u.created_at), u.discount]) });
+      $('#lead', body).textContent = open.length ? `${plural(open.length, 'customer is', 'customers are')} waiting on you. Oldest first.` : review.length ? 'No questions. Just drafts to check.' : later.length ? 'Nothing urgent. Just small things for when you have time.' : 'Sent. Nobody else is waiting.';
+      const sig = (u) => JSON.stringify([u._sent || 0, u.draft, u.question, u.customer_message, u.recent?.length, photosOf(u).map((m) => [m.media.id, m.media.description || '']), voicesOf(u).map((m) => m.voice.transcript), heat(u.created_at), u.discount]);
+      syncList($('#open-list', body), [...held.filter((u) => !u.can_wait), ...open], { key: (u) => u.id, render: urgentCard, sig });
+      $('#later-wrap', body).hidden = !later.length && !held.some((u) => u.can_wait);
+      syncList($('#later-list', body), [...held.filter((u) => u.can_wait), ...later], { key: (u) => u.id, render: urgentCard, sig });
       $('#review-wrap', body).hidden = review.length === 0;
       syncList($('#review-list', body), review, { key: (r) => r.id, render: reviewCard });
       refreshTimes(body);

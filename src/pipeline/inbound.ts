@@ -23,7 +23,7 @@ import { applyMeta, describeForBrain, parseMeta, type BrainMedia, type MediaExtr
 import { parseVoiceMeta, transcribeForBrain, type BrainVoice } from '../speech';
 import { wordsOf } from '../brain/prompt';
 import { SHOPIFY_MAILER, savePopupLeads } from '../sales/popup';
-import { SOFT_CATEGORIES, asksMoneyBack, confidentHoldingLine, promisesFollowUp } from '../brain/rules';
+import { SOFT_CATEGORIES, asksMoneyBack, canWait, confidentHoldingLine, promisesFollowUp } from '../brain/rules';
 import { analyzeTone } from '../brain/tone';
 import { noteGap } from '../kb/gaps';
 
@@ -942,15 +942,18 @@ export async function processConversation(env: Env, convId: string, device: Devi
         const other = esc.category !== openUrgent.category && esc.category !== 'low_confidence' && !moneyBack;
         // A refund, chargeback or legal threat on a card that was about something else: it moves to the top and the owner is told.
         const nowFirst = moneyBack && openUrgent.category !== 'refund_return';
+        // A card that could wait, and now something that cannot: it moves up to Needs you and the owner is told.
+        const rises = !moneyBack && canWait(openUrgent.category) && !canWait(esc.category);
         await run(db, `UPDATE urgent SET question = ?, customer_message = ?, reason = ?, category = ?, polished_answer = ${other ? 'COALESCE(polished_answer, ?)' : 'COALESCE(?, polished_answer)'} WHERE id = ?`,
           other ? clip(`${openUrgent.question.split('\nAlso: ')[0]}\nAlso: ${esc.question}`, 900) : clip(esc.question, 500),
           other ? clip(`${openUrgent.customer_message}\n${customerWords}`, 1500) : clip(customerWords, 1500),
-          other ? openUrgent.reason : clip(esc.reason, 300), nowFirst ? 'refund_return' : openUrgent.category, moneyBack ? null : draft, openUrgent.id);
+          other ? openUrgent.reason : clip(esc.reason, 300), nowFirst ? 'refund_return' : rises ? esc.category : openUrgent.category, moneyBack ? null : draft, openUrgent.id);
         if (nowFirst) {
           await run(db, 'UPDATE urgent SET polished_answer = NULL WHERE id = ?', openUrgent.id);
           await logEvent(db, { level: 'warn', type: 'escalated', channel: conv!.channel, conversation_id: convId, message: `Refund or chargeback: ${who} wrote "${clip(customerWords, 160)}". Answer this first.`, data: { urgent_id: openUrgent.id } });
           await alertOwner(env, settings, { kind: 'urgent', first: true, title: 'Refund or chargeback. Answer this first', body: `${who}: ${clip(esc.question, 120)}`, path: '/#/urgent' });
         }
+        if (rises) await alertOwner(env, settings, { kind: 'urgent', title: 'A customer question needs you', body: `${who}: ${clip(esc.question, 120)}`, path: '/#/urgent' });
         // Their holding line was dropped before it went out: send one now.
         if (!told) await holdingLine(openUrgent.id);
       } else {
@@ -969,7 +972,7 @@ export async function processConversation(env: Env, convId: string, device: Devi
           // A draft parked for the owner (not sure enough, a figure to check): the customer is told someone is checking instead of hearing nothing.
           if (!decision.parts.length && draft && esc.category === 'low_confidence' && !moneyBack) decision.parts = [confidentHoldingLine(decision.tone, lastMsgNow.id)];
           await holdingLine(urgentId);
-          await alertOwner(env, settings, { kind: 'urgent', first: moneyBack, title: moneyBack ? 'Refund or chargeback. Answer this first' : 'A customer question needs you', body: `${who}: ${clip(esc.question, 120)}`, path: '/#/urgent' });
+          if (!canWait(esc.category)) await alertOwner(env, settings, { kind: 'urgent', first: moneyBack, title: moneyBack ? 'Refund or chargeback. Answer this first' : 'A customer question needs you', body: `${who}: ${clip(esc.question, 120)}`, path: '/#/urgent' });
         } else {
           reason = 'already_with_owner';
         }
