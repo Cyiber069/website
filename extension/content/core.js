@@ -565,9 +565,28 @@
   // without data, exactly as before, and a note goes to diagnostics.
   const MEDIA = { max_items: 3, budget_ms: 5000, max_base64: 250_000, default_min_side: 48, max_fetch_bytes: 15_000_000 };
   // Longest side and JPEG quality, tried in order until the result fits max_base64.
-  const MEDIA_STEPS = [[1024, 0.7], [896, 0.6], [768, 0.5], [640, 0.45], [512, 0.4], [384, 0.35]];
+  const MEDIA_STEPS = [[1568, 0.7], [1280, 0.7], [1024, 0.7], [896, 0.6], [768, 0.5], [640, 0.45], [512, 0.4], [384, 0.35]];
 
   /** Draw a picture source (img, video, ImageBitmap) into a JPEG no bigger than the cap. Throws SecurityError when the source taints the canvas. */
+  /**
+   * Lift a dark picture (a bike in a shed at night) so the AI sees what a person sees. Goes by the average
+   * brightness: a normal or a bright one is left as it is. Same as brighten() in lib/media.js.
+   */
+  function brighten(ctx, w, h) {
+    const img = ctx.getImageData(0, 0, w, h);
+    const d = img.data;
+    let sum = 0;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 64) { sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; n++; }
+    const mean = sum / n;
+    if (mean >= 80) return;
+    const gamma = Math.max(0.45, Math.log(0.4) / Math.log(Math.max(mean, 4) / 255));
+    const lut = new Uint8ClampedArray(256);
+    for (let i = 0; i < 256; i++) lut[i] = 255 * (i / 255) ** gamma;
+    for (let i = 0; i < d.length; i += 4) { d[i] = lut[d[i]]; d[i + 1] = lut[d[i + 1]]; d[i + 2] = lut[d[i + 2]]; }
+    ctx.putImageData(img, 0, 0);
+  }
+
   function encodeJpeg(source, w, h) {
     if (!w || !h) return null;
     for (const [side, quality] of MEDIA_STEPS) {
@@ -580,6 +599,7 @@
       ctx.fillStyle = '#fff'; // JPEG has no transparency
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+      brighten(ctx, canvas.width, canvas.height);
       const url = canvas.toDataURL('image/jpeg', quality);
       const data = url.slice(url.indexOf(',') + 1);
       if (url.startsWith('data:image/jpeg') && data.length > 100 && data.length <= MEDIA.max_base64) return data;
@@ -834,6 +854,7 @@
         const ctx = canvas.getContext('2d');
         if (!ctx) return null;
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        brighten(ctx, canvas.width, canvas.height);
         const url = canvas.toDataURL('image/jpeg', quality);
         const data = url.slice(url.indexOf(',') + 1);
         if (url.startsWith('data:image/jpeg') && data.length > 100 && data.length <= VIDEO.frame_max_base64) return data;

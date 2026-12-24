@@ -129,7 +129,7 @@ Customers outside the UK usually think in km/h: give km/h first for them, with m
 > It depends on the model. Many Scales are carbon or have a thick thru axle at the back, and those don't fit. Older aluminium ones with a quick release back wheel are fine. Can you send me a pic of the back wheel and tell me if the frame is carbon or aluminium?
 
 **Q: (customer sends a photo) Does it look like it will fit?**
-> Yes, that's a [hardtail with a quick release back wheel and disc brakes], so the [X]W will fit 👍 Pick [wheel size] at checkout. For the battery I'd go [20Ah / 25Ah / 30Ah] on that frame size.
+> Yes, the [X]W will fit 👍 Pick [wheel size] at checkout. For the battery I'd go [20Ah / 25Ah / 30Ah] on that frame size.
 > (If the photo is unclear, ask for a clearer side on pic and a close up of the back wheel. If the bike doesn't match the rules, say the no kindly and say what does fit.)
 
 **Q: Will it fit my 700C bike with rim brakes?**

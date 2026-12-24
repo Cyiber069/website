@@ -316,6 +316,7 @@ export async function storeInbound(env: Env, p: InboundPayload, settings: Settin
   let takeover = false;
   /** The newest message the owner wrote by hand in this report (from the phone or the app), when there is one. */
   let ownerWroteAt = 0;
+  let ownerAt = -1; // where that message is in this report
   let lastTs = storedSeq.length ? storedSeq[storedSeq.length - 1]!.ts : 0;
   let lastInboundAt: number | null = null;
   // Written in one batch below: a first look at a long chat is up to 40 rows, and the free plan allows 50 queries per request.
@@ -370,15 +371,17 @@ export async function storeInbound(env: Env, p: InboundPayload, settings: Settin
     }
 
     // New message.
-    const ts = Math.max(m.ts ?? now, lastTs + 1);
-    lastTs = ts;
+    // Found late, above messages stored already: it keeps its own time, so it never looks newer than what the customer wrote after it.
+    const above = m.ts !== null && p.messages.slice(i + 1).some((n) => n.external_id && byExt.has(n.external_id));
+    const ts = above ? m.ts! : Math.max(m.ts ?? now, lastTs + 1);
+    lastTs = Math.max(lastTs, ts);
     let author: MessageRow['author'] = 'customer';
     let status = 'received';
     if (m.direction === 'out') {
       author = ours.has(key) ? 'agent' : 'owner';
       status = 'sent';
       if (author === 'owner' && !created && (m.ts === null || m.ts > now - settings.pacing.human_takeover_minutes * MIN)) takeover = true;
-      if (author === 'owner' && !created) ownerWroteAt = Math.max(ownerWroteAt, m.ts ?? now);
+      if (author === 'owner' && !created) { ownerWroteAt = Math.max(ownerWroteAt, m.ts ?? now); ownerAt = i; }
     } else {
       const isHistory = (created && i < tailStart) || (m.ts !== null && m.ts < (i >= tailStart ? lateFrom : tooOld));
       if (isHistory) status = 'history';
@@ -414,7 +417,8 @@ export async function storeInbound(env: Env, p: InboundPayload, settings: Settin
   }
   // The owner answered this customer by hand (in the app, without the dashboard): the Urgent items asked
   // before that answer are done, so nobody answers the same thing twice. Their drafts go too.
-  if (ownerWroteAt) await clearUrgentAnswered(db, conv.id, ownerWroteAt, p.channel, contact.display_name);
+  // When the chat ends with our side since then, nothing is left open, also not a card made after that answer.
+  if (ownerWroteAt) await clearUrgentAnswered(db, conv.id, p.messages.slice(ownerAt + 1).every((m) => m.direction === 'out') ? now : ownerWroteAt, p.channel, contact.display_name);
   if (takeover) {
     // The customer wrote again after the owner's own reply (owner, 2026-12-19: "it skips some people"): the chat is
     // the owner's for up to 10 minutes, then the agent answers that message if nobody has. 10, not the full timer,
@@ -825,6 +829,16 @@ export async function processConversation(env: Env, convId: string, device: Devi
 
     // What the decision turns into: a queued reply, an Urgent card, or nothing.
     async function finish(decision: Decision): Promise<Outcome> {
+    // The AI took a while: the owner may have pressed Stop, or answered by hand, in the meantime. Then nothing is
+    // queued and no card is opened. A chat left by Stop still waits for its answer once the agent is on again.
+    // One query, for the budget: a chat on the Claude mix is close to the 50 a request may make.
+    const live = (await one<{ agent: string | null; channels: string | null; answered: number }>(db, `SELECT (SELECT value FROM settings WHERE key = 'agent') AS agent, (SELECT value FROM settings WHERE key = 'channels') AS channels,
+      EXISTS (SELECT 1 FROM messages WHERE conversation_id = ? AND direction = 'out' AND author = 'owner' AND outbox_id IS NULL AND ts > ?) AS answered`, convId, lastMsgNow.ts))!;
+    if (parseJson<{ enabled?: boolean }>(live.agent, {}).enabled === false || parseJson<Partial<Record<Channel, { mode?: string }>>>(live.channels, {})[conv!.channel]?.mode === 'off') return none(convId, 'agent_off', newInbound);
+    if (live.answered) {
+      await clearIfAnswered(db, convId, lastMsgNow.ts);
+      return none(convId, 'owner_replied', newInbound);
+    }
     await run(db, 'UPDATE contacts SET tone_profile = ?, updated_at = ? WHERE id = ?', JSON.stringify(decision.tone), now, contact.id);
     const who = contact.display_name || conv!.title || 'customer';
     const jobs: AgentJob[] = [];

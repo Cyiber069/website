@@ -702,11 +702,47 @@ export async function cancelAgentJobs(db: D1Database, conversationId: string, re
 export async function clearUrgentAnswered(db: D1Database, conversationId: string, at: number, channel: Channel, who: string): Promise<number> {
   const cleared = await run(db, `UPDATE urgent SET status = 'dismissed', answered_at = ?, owner_answer = COALESCE(owner_answer, 'You answered this in the chat yourself') WHERE conversation_id = ? AND status = 'open' AND created_at <= ?`,
     Date.now(), conversationId, at + 2 * MIN);
-  if (!cleared) return 0;
+  // Drafts go also when no card was open: they count as Urgent too, and sending one later answers the customer twice.
+  const dropped = await dropAnsweredJobs(db, conversationId);
+  if (!cleared) return dropped;
   await cancelAgentJobs(db, conversationId, 'you answered in the chat yourself');
   await run(db, `UPDATE conversations SET status = 'open' WHERE id = ? AND status = 'waiting_owner'`, conversationId);
   await logEvent(db, { type: 'urgent_cleared', channel, conversation_id: conversationId, message: `You answered ${who || 'a customer'} yourself, so ${cleared === 1 ? 'their Urgent item was' : `their ${cleared} Urgent items were`} cleared.` });
   return cleared;
+}
+
+/**
+ * SQL: the owner answered chat `x` by hand after the customer's messages (`upTo` narrows which). It goes by the
+ * order of the messages, not by when the card was made: a card can be made late, from messages stored earlier,
+ * after the owner already answered. Only words typed in the app count (no outbox row).
+ */
+const answeredByHand = (x: string, upTo = '') => `EXISTS (SELECT 1 FROM messages o WHERE o.conversation_id = ${x}.conversation_id AND o.direction = 'out' AND o.author = 'owner' AND o.outbox_id IS NULL
+  AND o.ts > (SELECT MAX(i.ts) FROM messages i WHERE i.conversation_id = ${x}.conversation_id AND i.direction = 'in' ${upTo}))`;
+
+/**
+ * Replies and drafts the owner's own answer made out of date, in one chat or in all of them. A follow up is
+ * written after our side spoke last, so it stays. A draft made from the owner's own note, or with a code, goes
+ * only when they wrote in the chat after it was made.
+ */
+async function dropAnsweredJobs(db: D1Database, conversationId: string | null): Promise<number> {
+  const jobs = await all<{ id: string }>(db, `SELECT b.id FROM outbox b WHERE b.status IN ('pending', 'leased', 'review') AND b.conversation_id ${conversationId ? '= ?' : 'IS NOT ?'}
+     AND ((b.source IN ('auto', 'holding') AND COALESCE(b.ref_id, '') != 'followup' AND ${answeredByHand('b', 'AND i.created_at <= b.created_at')})
+       OR (b.source IN ('urgent', 'discount') AND b.status = 'review' AND EXISTS (SELECT 1 FROM messages o WHERE o.conversation_id = b.conversation_id AND o.direction = 'out' AND o.author = 'owner' AND o.outbox_id IS NULL AND o.ts > b.created_at))) LIMIT 40`,
+  conversationId);
+  if (jobs.length) await db.batch(jobs.map((j) => stmt(db, `UPDATE outbox SET status = 'cancelled', last_error = 'you answered in the chat yourself' WHERE id = ? AND status IN ('pending', 'leased', 'review')`, j.id)));
+  return jobs.length;
+}
+
+/**
+ * Every chat the owner already answered by hand whose card or draft is still there (cron): whatever missed it when
+ * the answer was read. A card stays when the customer wrote again since: a later question may have been added to it.
+ */
+export async function sweepAnswered(db: D1Database): Promise<number> {
+  const cards = await all<{ conversation_id: string; channel: Channel; created_at: number; title: string }>(
+    db, `SELECT u.conversation_id, u.channel, u.created_at, cv.title FROM urgent u JOIN conversations cv ON cv.id = u.conversation_id WHERE u.status = 'open' AND ${answeredByHand('u')} LIMIT 5`,
+  );
+  for (const u of cards) await clearUrgentAnswered(db, u.conversation_id, u.created_at, u.channel, u.title);
+  return cards.length + await dropAnsweredJobs(db, null);
 }
 
 /**

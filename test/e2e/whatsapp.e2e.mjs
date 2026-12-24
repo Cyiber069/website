@@ -299,6 +299,22 @@ async function main() {
   await sql('UPDATE conversations SET paused_until = NULL WHERE id = ?', [nat.id]);
   pass(`the owner answered an Urgent question from the phone, the customer wrote nothing more: the laptop saw it and the card went in ${Math.round((Date.now() - byHandAt) / 1000)} s`);
 
+  // The same while the agent is switched off (owner, 2026-12-24: "I just stopped it"): the laptop only looks, the card goes, nothing is sent.
+  await mock('receive', '+44 7700 900135', 'unknown-question: do you fit tandems too');
+  const card3 = await until('third Urgent card', async () => (await api('/api/urgent')).urgent.find((u) => String(u.question).includes('tandems')));
+  await sleep(4000); // the holding line is out
+  await api('/api/agent-toggle', { body: { enabled: false } });
+  await sleep(1000);
+  const sentBefore = (await mock('sent')).length;
+  await mock('ownerSend', '+44 7700 900135', 'No mate, solo bikes only');
+  await mock('receive', '+44 7700 900136', 'hello are you open');
+  await until('the card to go while the agent is off', async () => !(await api('/api/urgent')).urgent.some((u) => u.id === card3.id), { timeout: 90_000 });
+  assert.equal((await mock('sent')).length, sentBefore, 'nothing is sent while the agent is off');
+  assert.equal(await conversation('447700900136@c.us'), undefined, 'other chats are not read while the agent is off');
+  await api('/api/agent-toggle', { body: { enabled: true } });
+  await until('the customer who wrote while it was off to be answered after', async () => (await sentTo('447700900136@c.us'))[0], { timeout: 60_000 });
+  pass('agent off: the owner answered by hand and the card went, no other chat was read, nothing was sent');
+
   // ---- 6. groups are ignored ------------------------------------------------------------------------------------------------------
   assert.equal((await sentTo(GROUP)).length, 0, 'nothing sent to the group');
   assert.equal((await sql(`SELECT COUNT(*) AS n FROM outbox WHERE target LIKE '%@g.us%'`))[0].n, 0, 'no job was ever queued for the group');
@@ -455,7 +471,7 @@ async function main() {
     assert.deepEqual([shot.kind, shot.mime, shot.message_kind, shot.body], ['image', 'image/jpeg', 'image', '[sent a photo]']);
     assert.ok(shot.data.length <= 250_000, `under the size cap (${shot.data.length} characters of base64)`);
     const size = jpegSize(Buffer.from(shot.data, 'base64'));
-    assert.deepEqual(size, { width: 1024, height: 768 }, 'the 1600 x 1200 photo was scaled to 1024 on its longest side');
+    assert.deepEqual(size, { width: 1568, height: 1176 }, 'the 1600 x 1200 photo was scaled to 1568 on its longest side');
     const piaConv = await conversation(PIA);
     assert.equal((await api('/api/urgent')).urgent.filter((u) => u.conversation_id === piaConv.id).length, 0, 'no Urgent card for a photo the agent could read');
     // The owner's thumbnail: the chat view names the picture and the route serves it to the owner only.

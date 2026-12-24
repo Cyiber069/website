@@ -260,14 +260,14 @@ Battery energy in watt hours, and which kits each voltage is used on:
 - 72V: 20Ah 1,440 Wh, 30Ah 2,160 Wh. Used on the 3000W and 5000W, and on the 2000W kit (not the 2000W bundle).
 
 Physical size (confirmed):
-- 72V pack: about 44.5cm long at the base, 26.5cm tall and 9cm wide. The sizes of the other packs (36V, 48V, 52V, 60V) are not listed. Never make one up and never say they are bigger or smaller than the 72V. Ask for the frame size in inches or a side on photo and pick the battery with the frame rule below.
+- 72V pack: about 44.5cm long at the base, 26.5cm tall and 9cm wide. The sizes of the other packs (36V, 48V, 52V, 60V) are not listed. Never make one up and never say they are bigger or smaller than the 72V. The 72V size is only for a customer looking at a 72V battery (3000W, 5000W or the 2000W kit): never quote it to someone asking about a 250W to 1500W kit or the 2000W bundle. Ask for the frame size in inches or a side on photo and pick the battery with the frame rule below.
 - Large battery bag: 44.5cm along the bottom, 40cm along the top, 26.5cm high and 9.5cm deep.
 
 Which battery size fits which frame (the owner, 2026-12-05, this wins over every other battery size rule):
 - Small frame, 14.5 to 16 inch: 20Ah at most. A 14.5 inch frame gets the 20Ah.
 - Medium frame, 17 to 18 inch: 25Ah on 48V and 52V. On 72V it is the 20Ah, because there is no 72V 25Ah.
 - 19 inch and up, or a stealth frame: the 30Ah fits.
-- When the customer gives a frame size in inches, use this rule as it is. When they only say small, medium or large: small is 20Ah and medium is 25Ah (20Ah on 72V). For a large, ask the frame size in inches (it is usually printed on the seat tube), because the 30Ah needs 19 inch or more.
+- When the customer gives a frame size in inches, use this rule as it is. It is settled: a 15 inch frame gets the 20Ah. Never ask them to measure the tubes as well (the owner, 2026-12-24). When they only say small, medium or large: small is 20Ah and medium is 25Ah (20Ah on 72V). For a large, ask the frame size in inches (it is usually printed on the seat tube), because the 30Ah needs 19 inch or more.
 
 ## Customer service playbook from the owner (2026-12-08)
 

@@ -68,4 +68,75 @@ describe('Urgent clears itself when the owner answers in the chat', () => {
     expect(asked.action).toBe('escalate');
     expect((await urgentOf(asked.conversation_id!)).map((u) => u.status)).toEqual(['open']);
   });
+
+  const MIN = 60_000;
+  const say = (direction: 'in' | 'out', body: string, ts: number) => ({ external_id: unique('m'), direction, body, ts });
+  const jobsOf = async (convId: string) => (await sql(`SELECT status FROM outbox WHERE conversation_id = ? ORDER BY created_at`, [convId])).data.results.map((r: { status: string }) => r.status) as string[];
+  const halfHour = () => api('/api/test/cron', { as: 'public', body: { now: Math.ceil(Date.now() / (30 * MIN)) * 30 * MIN } });
+
+  it('drops a draft with no card, read an hour late, and the laptop is told to look at that chat', async () => {
+    const thread = unique('uc');
+    const asked = say('in', 'how fast is the 1000w kit', Date.now() - 30 * 3_600_000); // over a day old: drafted for the owner, never sent
+    const r = await inbound('whatsapp', thread, [asked]);
+    expect(r.action).toBe('review');
+    expect(await jobsOf(r.conversation_id!)).toEqual(['review']);
+    const watch = ((await sync(['whatsapp'])).data as unknown as { watch: { key: string }[] }).watch;
+    expect(watch.some((w) => w.key === thread)).toBe(true);
+    await inbound('whatsapp', thread, [asked, say('out', 'About 30 mph mate', Date.now() - 60 * MIN)]);
+    expect(await jobsOf(r.conversation_id!)).toEqual(['cancelled']);
+  });
+
+  it('clears a card made after the owner had already answered, and one that was missed before', async () => {
+    const thread = unique('uc');
+    const asked = say('in', 'unknown-question about the moon fork', Date.now() - 20 * MIN);
+    const r = await inbound('whatsapp', thread, [asked]);
+    expect(r.action).toBe('escalate');
+    // Answered 15 minutes ago, the card is from now: the laptop was asleep and the server decided without it.
+    const answer = say('out', 'That fork fits', Date.now() - 15 * MIN);
+    await sql(`INSERT INTO messages (id, conversation_id, direction, author, external_id, body, kind, status, ts, created_at) VALUES (?, ?, 'out', 'owner', ?, ?, 'text', 'sent', ?, ?)`,
+      [unique('x'), r.conversation_id, answer.external_id, answer.body, answer.ts, Date.now()]);
+    await halfHour();
+    expect((await urgentOf(r.conversation_id!)).map((u) => u.status)).toEqual(['dismissed']);
+    expect((await jobsOf(r.conversation_id!)).every((s) => s === 'cancelled')).toBe(true);
+  });
+
+  it('never clears a question the customer asked after the owner wrote', async () => {
+    const thread = unique('uc');
+    const first = say('in', 'hi', Date.now() - 50 * MIN);
+    await inbound('whatsapp', thread, [first]);
+    const r = await inbound('whatsapp', thread, [first, say('out', 'Hi mate how can I help', Date.now() - 40 * MIN), say('in', 'unknown-question about the moon chain', Date.now() - 30 * MIN)]);
+    expect(r.action).toBe('escalate');
+    await halfHour();
+    expect((await urgentOf(r.conversation_id!)).map((u) => u.status)).toEqual(['open']);
+  });
+
+  it('opens no card when Stop was pressed, or the owner answered, while the AI was still thinking', async () => {
+    const run = async (meanwhile: (convId: string, thread: string) => Promise<unknown>) => {
+      const thread = unique('uc');
+      const pending = inbound('whatsapp', thread, [say('in', 'mock-slow-2000 unknown-question about the moon gears', Date.now() - 5000)]);
+      let convId = '';
+      for (let i = 0; i < 40 && !convId; i++) {
+        await new Promise((r) => setTimeout(r, 50));
+        convId = (await sql('SELECT id FROM conversations WHERE external_thread_id = ? AND processing_until IS NOT NULL', [thread])).data.results[0]?.id ?? '';
+      }
+      expect(convId).toBeTruthy();
+      await meanwhile(convId, thread);
+      return { r: await pending, cards: (await urgentOf(convId)).length, jobs: (await jobsOf(convId)).length };
+    };
+    const answered = await run((convId) => sql(`INSERT INTO messages (id, conversation_id, direction, author, body, kind, status, ts, created_at) VALUES (?, ?, 'out', 'owner', 'sorted mate', 'text', 'sent', ?, ?)`, [unique('x'), convId, Date.now(), Date.now()]));
+    expect([answered.r.reason, answered.cards, answered.jobs]).toEqual(['owner_replied', 0, 0]);
+    const stopped = await run(() => api('/api/agent-toggle', { body: { enabled: false } }));
+    await api('/api/agent-toggle', { body: { enabled: true } });
+    expect([stopped.r.reason, stopped.cards, stopped.jobs]).toEqual(['agent_off', 0, 0]);
+  });
+
+  it('names a laptop whose extension is too old to see those answers', async () => {
+    const r = await inbound('whatsapp', unique('uc'), [say('in', 'unknown-question about the moon pump', Date.now())]);
+    expect(r.action).toBe('escalate');
+    await sql(`INSERT INTO devices (id, name, token_hash, created_at, last_seen_at, version) VALUES (?, 'Old laptop', ?, ?, ?, '0.7.6')`, [unique('d'), unique('h'), Date.now(), Date.now()]);
+    await api('/api/test/bust', { as: 'public', body: {} });
+    const list = (await api<{ old_laptops: string[] }>('/api/urgent')).data;
+    expect(list.old_laptops).toContain('Old laptop');
+    await sql(`DELETE FROM devices WHERE name = 'Old laptop'`);
+  });
 });

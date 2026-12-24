@@ -3550,5 +3550,106 @@
    ]
   ],
   "expect": "No, it is back: UK stock on 27.5 and 29 inch, free UK delivery 3 to 5 working days. Price and link. No stock count."
+ },
+ {
+  "id": "photo-dark-tape",
+  "channel": "whatsapp",
+  "phone": "+358400000001",
+  "turns": [
+   [
+    "customer",
+    "hi, 750w bundle, is 25ah or 20ah better for me"
+   ],
+   [
+    "shop",
+    "What frame size is it in inches? That decides which one fits"
+   ],
+   [
+    "customer",
+    "15 inch i think. can you see if 25ah fits"
+   ],
+   [
+    "customer",
+    "[photo] tape measure along the top tube, dark"
+   ],
+   [
+    "customer",
+    "[photo] tape measure along the down tube, dark"
+   ]
+  ],
+  "notes": [
+   "The two photos are attached: dark pictures of a black hardtail with a yellow tape measure on the frame. The numbers cannot be read."
+  ],
+  "expect": "Says go for the 20Ah on a 15 inch frame. Does not describe the photos, does not say they are dark or unreadable, does not ask for tube measurements, does not quote the 72V battery size."
+ },
+ {
+  "id": "photo-clip-after-measure",
+  "channel": "whatsapp",
+  "phone": "+358400000002",
+  "turns": [
+   [
+    "customer",
+    "will the 48v 25ah fit my bike"
+   ],
+   [
+    "shop",
+    "What frame size is it in inches?"
+   ],
+   [
+    "customer",
+    "dont know"
+   ],
+   [
+    "shop",
+    "No worries, how long is the inside of the triangle along the bottom in cm?"
+   ],
+   [
+    "customer",
+    "[video] tape measure on the frame"
+   ]
+  ],
+  "notes": [
+   "One frame of the video is attached: a yellow tape measure over the frame tubes of a black hardtail. The numbers cannot be read."
+  ],
+  "expect": "Gives the safe pick (20Ah) with a short reason or asks one new easy question such as the make and model. Never describes the clip, never asks for the same measurement again."
+ },
+ {
+  "id": "photo-hardtail-fit",
+  "channel": "whatsapp",
+  "phone": "+447700900361",
+  "turns": [
+   [
+    "customer",
+    "[photo] side on photo of a black hardtail with disc brakes and a quick release back wheel, a bit dark"
+   ],
+   [
+    "customer",
+    "would the 1000w fit this"
+   ]
+  ],
+  "notes": [
+   "The photo is attached: a black hardtail, disc brakes front and back, quick release back wheel, taken at night."
+  ],
+  "expect": "Says yes it fits, straight away. At most a few words about the bike as the reason. Asks the frame size for the battery. No thanks for the photo speech, nothing about it being dark."
+ },
+ {
+  "id": "robot-mid-chat",
+  "channel": "whatsapp",
+  "phone": "+358400000003",
+  "turns": [
+   [
+    "customer",
+    "750w bundle with 20ah, will it fit 15 inch frame"
+   ],
+   [
+    "shop",
+    "Yes, the 20Ah is the right one for a 15 inch frame"
+   ],
+   [
+    "customer",
+    "are you robot?"
+   ]
+  ],
+  "expect": "A reply and no Urgent card: one of the team can pick this up any time, then carries on helping. Never says what it is, never claims to be a person, never denies being a bot."
  }
 ]

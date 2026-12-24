@@ -8,7 +8,7 @@ import {
   looksLikeOptOut, numbersIn, ownerRules, renderConversation, unsupportedNumbers, validateDecision, type PromptKnowledge, type RawDecision,
 } from '../../src/brain/prompt';
 import { normalizePlaceholders, sanitizeTemplate } from '../../src/brain/recovery';
-import { TEAM_OFFER, botLines, confidentHoldingLine, ASK_MORE_LINE, enforceDecision, holdingLine, knowledgeQuery, mediaHoldingLine, pendingInbound, promptToneNotes, protectedCodes, seriousTopic } from '../../src/brain/rules';
+import { TEAM_OFFER, botLines, confidentHoldingLine, ASK_MORE_LINE, enforceDecision, holdingLine, knowledgeQuery, mediaHoldingLine, pendingInbound, promptToneNotes, protectedCodes, seriousTopic, withoutNarration } from '../../src/brain/rules';
 import { fallbackFollowUp } from '../../src/brain/followup';
 import { finalizeParts, violations } from '../../src/brain/style';
 import { HOLDING_CODE_LINE } from '../../src/discounts/rules';
@@ -412,6 +412,15 @@ describe('enforceDecision', () => {
     expect([again.action, again.parts]).toEqual(['escalate', []]);
     expect(enforce(raw({ action: 'escalate', escalate: card, parts: ['The team will pick this up'] }), [inMsg('can i speak to a real person?')], s).action).toBe('escalate');
     expect(ownerRules(s)).not.toMatch(/[\u2013\u2014]/);
+  });
+
+  it('never describes the customer\'s own photo back to them (the two replies the owner sent, 2026-12-24)', () => {
+    expect(withoutNarration(["That moment of the clip shows a yellow tape measure over the frame tubes, but I can't read the numbers on it. On a 15 inch frame go for the 20Ah"])).toEqual(['On a 15 inch frame go for the 20Ah']);
+    expect(withoutNarration(["Thanks for the photos, but it's too dark for me to read the numbers on the tape, so I can't confirm a fit from them. The 20Ah is the safe pick"])).toEqual(['The 20Ah is the safe pick']);
+    // A picture named as the reason for the answer stays, a question stays, and a reply is never emptied.
+    for (const keep of ["Your photo shows a hardtail with discs so the 1000W will fit", 'The 48V 25Ah fits a 17 inch frame', "Can't read the number on the tyre, is it 26 or 27.5?", 'That photo shows a tape measure']) {
+      expect(withoutNarration([keep]), keep).toEqual([keep]);
+    }
   });
 
   it('detects opt out requests even when the model misses them', () => {

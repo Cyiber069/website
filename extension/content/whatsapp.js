@@ -460,8 +460,15 @@
     return { threads };
   }
 
-  async function scan({ watch } = {}) {
+  // The owner's own last click or key in this tab (the agent's are not trusted events).
+  let touchedAt = 0;
+  for (const type of ['pointerdown', 'keydown', 'wheel']) window.addEventListener(type, (e) => { if (e.isTrusted) touchedAt = Date.now(); }, { capture: true, passive: true });
+
+  /** `only_watched`: the agent is off. Only chats with an Urgent item are looked at, to see if the owner answered. Nothing else is noted. */
+  async function scan({ watch, only_watched: onlyWatched } = {}) {
     if (!Q('state.loggedIn')) return { threads: [] };
+    // Off means the owner may be using this tab: leave it alone while they do, and never move away from words they typed.
+    if (onlyWatched && (Date.now() - touchedAt < 60_000 || composerText())) return { threads: [], busy: true };
     await closeDialogs();
     await resetList();
     if (!q('chatList.grid')) return { threads: [] }; // reports the missing selector
@@ -494,7 +501,8 @@
         ? prev.preview !== preview || ACX.timeMoved(prev.time, r.time)
         : firstScan && !r.pinned && /^\d{1,2}:\d{2}/.test(String(r.time || '')) && earlyPicks++ < 5;
       const sig = rowThreadSig(r);
-      rowSeen.set(r.title, { time: r.time, preview, stamp: ACX.stableTime(prev && prev.stamp, r.time) });
+      if (onlyWatched && !(r.lastMine && isWatched(r))) continue;
+      if (!onlyWatched) rowSeen.set(r.title, { time: r.time, preview, stamp: ACX.stableTime(prev && prev.stamp, r.time) });
       if (r.pinned) continue; // the owner's own chat: never read by the agent
       if (r.lastMine) {
         // Our side wrote last. Read it only when that may be the owner's own answer (typed on the phone or in
@@ -509,6 +517,7 @@
       threads.push({ key: r.title, title: r.title, unread: r.unread || 1, preview: r.preview, is_group: false, sig, ts_max: ACX.labelTimeMax(r.time, now) });
     }
 
+    if (onlyWatched) return { threads };
     // The chat that is open right now never gets an unread badge: watch its last message instead.
     const cur = currentChat();
     if (cur && cur.title && !isPinnedTitle(cur.title) && !threads.some((t) => t.key === cur.title) && !(known[cur.title] && known[cur.title].is_group) && labelInfo(cur.label).kind !== 'group') {

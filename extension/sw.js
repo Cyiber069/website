@@ -271,6 +271,29 @@ function promoted(lane) {
 /** Stopped by the owner or the server (not by the page): queued replies must not go out later. */
 const laneStopped = (lane) => paused || config?.enabled === false || config?.channels?.[lane.channel]?.mode === 'off';
 
+/**
+ * The agent is off, but WhatsApp chats with an Urgent item are still looked at, so an answer the owner types by
+ * hand clears it. It only reads: the server decides nothing and hands out no replies while the agent is off.
+ */
+function mayWatch(lane) {
+  return paired && !paused && config?.enabled === false && lane.channel === 'whatsapp' && config.channels?.whatsapp?.mode !== 'off'
+    && roleActive(lane) && lane.probe.state === 'ready' && lane.tabId != null && watchOf(lane).length > 0;
+}
+const WATCH_EVERY_MS = 30_000;
+async function watchLane(lane) {
+  if (Date.now() - (lane.watchedAt || 0) < WATCH_EVERY_MS) return;
+  lane.watchedAt = Date.now();
+  const scan = await laneOp(lane, 'scan', { watch: watchOf(lane), only_watched: true }, 25_000);
+  if (!scan.ok || !Array.isArray(scan.data?.threads)) return;
+  for (const t of scan.data.threads.slice(0, 5)) {
+    if (!mayWatch(lane)) return;
+    if (!t || !t.key || lane.inflight.has(t.key)) continue;
+    lane.seen[t.key] = core.noteThread(lane.seen[t.key], { ...t, pos: 0 }, Date.now(), 'scan');
+    if (lane.seen[t.key].reported === lane.seen[t.key].sig) continue; // already told the server
+    await readThread(lane, t.key);
+  }
+}
+
 /** One conversation gets one decision at a time: an inbound call or a queued or typing reply. */
 function threadBusy(lane, thread, now = Date.now(), exceptKey = null) {
   if (!thread) return false;
@@ -330,6 +353,7 @@ async function runLane(lane) {
           // server now, so they never pin the lane or come back after a restart.
           dropLeaseOver(lane, Date.now());
         }
+        if (mayWatch(lane)) await watchLane(lane);
         return; // the next probe or sync starts the lane again
       }
       const step = await laneStep(lane);

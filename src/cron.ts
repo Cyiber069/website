@@ -8,7 +8,7 @@ import { DAY, MIN } from './lib/time';
 import { SLOW_CRON_EVERY_MIN, budget } from './lib/budget';
 import { watchHealth, watchUsageOnly } from './pipeline/monitor';
 import { sweepConversations } from './pipeline/inbound';
-import { sweepOutbox } from './pipeline/outbox';
+import { sweepAnswered, sweepOutbox } from './pipeline/outbox';
 import { syncStore } from './kb';
 import { recoveryTick } from './recovery';
 import { salesTick } from './sales';
@@ -76,6 +76,8 @@ export async function runCron(env: Env, opts: { now?: number } = {}): Promise<vo
   if (!busy && level !== 'critical') await safely('popup-leads', async () => { busy = await popupTick(env, now); });
   if (!busy && background) await safely('store-sync', async () => { busy = await dailyStoreSync(env); });
   if (!busy) await safely('conversations', async () => { busy = (await sweepConversations(env, 1)) > 0; });
+  // Urgent items whose customer the owner already answered by hand, if one was missed when the answer was read.
+  if (!busy && Math.floor(now / MIN) % 30 === 0) await safely('answered', async () => { busy = (await sweepAnswered(env.DB)) > 0; });
   // One follow up for warm leads, and the daily cleanup. Skipped in a minute the sweeper answered a
   // chat (that alone can be about 40 queries) or a recovery run or store sync started.
   // New tracking numbers in Shopify: tell the customer before they ask (every 30 minutes, one Shopify call).

@@ -302,12 +302,15 @@ export function register(r: Router): void {
     const rawStatus = (body.status && typeof body.status === 'object' ? body.status : {}) as Record<string, unknown>;
     const held = Array.isArray(rawStatus.held) ? rawStatus.held.filter((x): x is string => typeof x === 'string' && x.length <= 40).slice(0, 40) : [];
     // Chats with an open Urgent card (0.7.7 and up): the laptop looks at them again when our side wrote last, so an
-    // answer the owner sent by hand, on the phone or in the app, clears the card. One indexed read, newest 40.
+    // answer the owner sent by hand, on the phone or in the app, clears the card. A chat with only a draft waiting
+    // counts as Urgent too, so it is on the list as well. Newest 60, the most the laptop keeps.
     const watching = elected.active.some((ch) => ch === 'whatsapp' || ch === 'gmail');
     const [sel, vision, cancelled, guard, watch] = await Promise.all([selectorPack(c.db), visionState(c.db, settings, c.now), droppedJobs(c.db, held), budget(c.db, c.now),
       watching ? all<{ channel: Channel; key: string; title: string; phone: string | null }>(c.db,
-        `SELECT cv.channel, cv.external_thread_id AS key, cv.title, ct.phone FROM urgent u JOIN conversations cv ON cv.id = u.conversation_id JOIN contacts ct ON ct.id = cv.contact_id
-         WHERE u.status = 'open' AND cv.channel IN ('whatsapp', 'gmail') GROUP BY cv.id ORDER BY MAX(u.created_at) DESC LIMIT 40`) : []]);
+        `SELECT cv.channel, cv.external_thread_id AS key, cv.title, ct.phone
+         FROM (SELECT conversation_id, created_at FROM urgent WHERE status = 'open' UNION ALL SELECT conversation_id, created_at FROM outbox WHERE status = 'review' AND conversation_id IS NOT NULL) w
+         JOIN conversations cv ON cv.id = w.conversation_id JOIN contacts ct ON ct.id = cv.contact_id
+         WHERE cv.channel IN ('whatsapp', 'gmail') GROUP BY cv.id ORDER BY MAX(w.created_at) DESC LIMIT 60`) : []]);
     return json({
       server_time: c.now,
       config: clientConfig(settings, sel.version, c.url.origin, vision, legacy, syncSeconds(guard.level, legacy)),

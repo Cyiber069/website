@@ -321,11 +321,18 @@ Error codes: `thread_not_found`, `composer_missing`, `composer_busy`, `draft_in_
   re-read gets one fresh decision for everything. Any other job (a code message, the owner's words) is
   offered again at once, no try used; refused again, each refusal uses a try, so it fails after 3 with a line on Live.
 * The owner answers by hand and the customer writes nothing more (extension 0.7.7): the laptop still notices. Every sync answer
-  carries `watch`, the WhatsApp and Gmail chats with an open Urgent card (`{ channel, key, title, phone }`, newest 40, one read).
+  carries `watch`, the WhatsApp and Gmail chats with an open Urgent card (`{ channel, key, title, phone }`).
   The WhatsApp scan reads a row whose last message is ours when the row just changed or the chat is on that list, unless the
   words are ones this page sent for the agent (`ACX.sentHere`); signature `mine|...`, so once per message. The Gmail sweep reads a
   listed thread whose last sender is us. The read stores the owner's message and `clearUrgentAnswered` closes the card. TikTok
   already read a row that changed to words this page did not send. Older builds ignore `watch`.
+* Urgent clears itself (2026-12-24, extension 0.7.8). `watch` also names chats with only a draft waiting (newest 60). With the
+  agent switched off WhatsApp is still looked at every 30 s, watched chats only and never while the owner uses that tab; nothing
+  is decided or sent. `clearUrgentAnswered` drops drafts too, also with no card. When the owner's message ends the report it
+  clears cards made after it (the cron can decide late). `sweepAnswered` (cron, every 30 minutes) goes over what was missed: a card
+  goes only when the owner's own message is newer than everything the customer wrote. `finish()` checks again for Stop and for the
+  owner's answer, since the AI takes a while. Urgent names laptops on a build before 0.7.8.
+* Photos (0.7.8): longest side 1568 when it fits the 250 KB cap, and dark pictures are brightened (`brighten`, in `content/core.js` and `lib/media.js`).
 * `owner_replied` (newer extensions): an outgoing message that is not the agent's came after the read, so the owner
   answered by hand. `draft_in_chat` (newer extensions): text that is not ours sits in this chat's message box. Both,
   and a `composer_busy` from a build before 0.4.0 whose `error` starts with one of the texts it throws before typing

@@ -8,6 +8,7 @@ import { MEDIA_KEEP_DAYS, base64Bytes, type MediaRef } from '../lib/media';
 import { HttpError, bad, bool, int, json, str, type Router } from '../lib/http';
 import { getSettings, getState, isSettingsGroup, patchSettings, secretHints, setState } from '../lib/settings';
 import { DAY, HOUR, MIN, londonTime, nextLondonHour } from '../lib/time';
+import { missesHandAnswers } from '../lib/version';
 import { cancelAgentJobs, cancelForOptOut, cancelJob, emptyTarget, enqueue } from '../pipeline/outbox';
 import { processConversation } from '../pipeline/inbound';
 import { answerUrgent, answerUrgentWithNote, approvedParts, dismissUrgent, previewUrgentAnswer, sendUrgentDraft } from '../pipeline/urgent';
@@ -199,7 +200,10 @@ async function urgentList(db: D1Database, status: 'open' | 'done', now: number) 
       reviewOut.push(reviewView(row, conv, (row.conversation_id && lastIn.get(row.conversation_id)?.[0]?.body) || ''));
     }
   }
-  return { urgent: await urgentView(db, rows, now), review: reviewOut };
+  // Laptops in use today whose extension does not see every answer the owner types by hand: Urgent says so.
+  const old = status === 'open' && (rows.length || reviewOut.length)
+    ? (await all<{ name: string; version: string }>(db, 'SELECT name, version FROM devices WHERE revoked_at IS NULL AND last_seen_at > ?', now - DAY)).filter((x) => missesHandAnswers(x.version)).map((x) => x.name) : [];
+  return { urgent: await urgentView(db, rows, now), review: reviewOut, old_laptops: old };
 }
 
 /** The customer's name with their order number, the way the Inbox shows and finds them. */

@@ -14,7 +14,7 @@ export const MEDIA_HOSTS = {
 const MAX_BASE64 = 250_000;
 const MAX_FETCH_BYTES = 15_000_000;
 // Longest side and JPEG quality, tried in order until the result fits (same steps as content/core.js).
-const STEPS = [[1024, 0.7], [896, 0.6], [768, 0.5], [640, 0.45], [512, 0.4], [384, 0.35]];
+const STEPS = [[1568, 0.7], [1280, 0.7], [1024, 0.7], [896, 0.6], [768, 0.5], [640, 0.45], [512, 0.4], [384, 0.35]];
 
 export function mediaUrlAllowed(channel, raw) {
   let url;
@@ -31,6 +31,22 @@ function toBase64(buf) {
   return btoa(bin);
 }
 
+/** Lift a dark picture so the AI sees what a person sees. Same as brighten() in content/core.js. */
+function brighten(ctx, w, h) {
+  const img = ctx.getImageData(0, 0, w, h);
+  const d = img.data;
+  let sum = 0;
+  let n = 0;
+  for (let i = 0; i < d.length; i += 64) { sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; n++; }
+  const mean = sum / n;
+  if (mean >= 80) return;
+  const gamma = Math.max(0.45, Math.log(0.4) / Math.log(Math.max(mean, 4) / 255));
+  const lut = new Uint8ClampedArray(256);
+  for (let i = 0; i < 256; i++) lut[i] = 255 * (i / 255) ** gamma;
+  for (let i = 0; i < d.length; i += 4) { d[i] = lut[d[i]]; d[i + 1] = lut[d[i + 1]]; d[i + 2] = lut[d[i + 2]]; }
+  ctx.putImageData(img, 0, 0);
+}
+
 /** Bitmap -> base64 JPEG under the cap, or null. */
 async function encodeJpeg(bmp) {
   for (const [side, quality] of STEPS) {
@@ -40,6 +56,7 @@ async function encodeJpeg(bmp) {
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    brighten(ctx, canvas.width, canvas.height);
     const blob = await canvas.convertToBlob({ type: 'image/jpeg', quality });
     const data = toBase64(await blob.arrayBuffer());
     if (data.length <= MAX_BASE64) return data;

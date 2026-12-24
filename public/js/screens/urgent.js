@@ -161,10 +161,14 @@ export default {
       }
       if (!$('#open-list', body)) {
         setHTML(body, html`
+          <p class="banner banner--wait" id="old-laptop" hidden></p>
           <p class="muted lead" id="lead"></p>
           <div class="ulist" id="open-list"></div>
           <section id="review-wrap" hidden><div class="sechead"><h2 class="eyebrow">Drafts waiting for your OK</h2><p class="meta">From channels set to "ask me first".</p></div><div class="ulist" id="review-list"></div></section>`);
       }
+      const old = data.old_laptops || [];
+      $('#old-laptop', body).hidden = !old.length;
+      $('#old-laptop', body).textContent = old.length ? `${old.join(' and ')} ${old.length > 1 ? 'have' : 'has'} an old extension. Update it so an answer you type in WhatsApp clears the item here.` : '';
       $('#lead', body).textContent = open.length ? `${plural(open.length, 'customer is', 'customers are')} waiting on you. Oldest first.` : review.length ? 'No questions. Just drafts to check.' : 'Sent. Nobody else is waiting.';
       syncList($('#open-list', body), [...held, ...open], { key: (u) => u.id, render: urgentCard, sig: (u) => JSON.stringify([u._sent || 0, u.draft, u.question, u.customer_message, u.recent?.length, photosOf(u).map((m) => [m.media.id, m.media.description || '']), voicesOf(u).map((m) => m.voice.transcript), heat(u.created_at), u.discount]) });
       $('#review-wrap', body).hidden = review.length === 0;
@@ -177,7 +181,7 @@ export default {
       loading = true;
       try {
         const res = await get(`/api/urgent?status=${tab}`);
-        data = { urgent: res.urgent || [], review: res.review || [] };
+        data = { urgent: res.urgent || [], review: res.review || [], old_laptops: res.old_laptops || [] };
         error = null;
         // The server now agrees these are gone.
         const ids = new Set([...data.urgent.map((u) => u.id), ...data.review.map((r) => r.id)]);

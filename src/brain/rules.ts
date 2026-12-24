@@ -209,6 +209,22 @@ export function seriousTopic(history: HistoryMessage[]): boolean {
   return isSeriousTopic(history.filter((m) => m.direction === 'in' && m.kind === 'text').slice(-3).map((m) => m.body).join(' '));
 }
 
+// "That moment of the clip shows a yellow tape measure but I can't read the numbers": the customer took the picture,
+// so a sentence that only says what is in it, or what cannot be read in it, is left out (owner, 2026-12-24).
+const PICTURE = '(?:photos?|pictures?|pics?|images?|clips?|videos?|frame of the (?:clip|video)|moment of the (?:clip|video))';
+const NARRATES = new RegExp(`^(?:(?:that|this|the|your|these|those)\\s+(?:\\w+\\s+)?${PICTURE}\\s+(?:only\\s+|just\\s+)?(?:shows?|is showing|are showing)\\b|(?:i can see|i see|looks like i can see)\\b[^.?!]*\\b${PICTURE}\\b)`, 'i');
+const CANNOT_READ = /\b(?:too (?:dark|blurry|blurred|small)\b[^.?!]*\b(?:read|see|tell|make)|(?:can'?t|cannot|can not|couldn'?t) (?:quite |really )?(?:read|make out) (?:the|any|what|those|your))\b/i;
+const HAS_ANSWER = /\bso\b[^.?!]*\b(?:fits?|will|go|get|need|works?)\b|\b\d+\s?(?:w|ah|v)\b|\bhttps?:/i;
+
+/** The parts without the sentences that only describe the customer's own picture. Unchanged when nothing else would be left. */
+export function withoutNarration(parts: string[]): string[] {
+  const kept = parts.map((p) => p.split(/(?<=[.!?])\s+/).filter((x) => {
+    const s = x.replace(/[\u2018\u2019]/g, "'");
+    return CANNOT_READ.test(s) || (NARRATES.test(s) && !HAS_ANSWER.test(s)) ? /\?\s*$/.test(s) : true;
+  }).join(' ')).filter((p) => p.trim());
+  return kept.length ? kept : parts;
+}
+
 /**
  * The owner's rules, applied in code to whatever the model (or the mock) decided. Returns the parts
  * already sanitized. Exported for tests.
@@ -323,6 +339,8 @@ export function enforceDecision(d: RawDecision, ctx: EnforceContext): Enforced {
     out.note = `${out.note} (removed a line saying sponsors get discount codes)`.trim();
     if (!out.parts.length && out.action === 'reply' && final) escalate('The draft said sponsors get discount codes, which the owner does not allow', 'discount_price');
   }
+
+  if (out.parts.length && input.history.some((m) => m.direction === 'in' && (m.kind === 'image' || m.kind === 'video'))) out.parts = withoutNarration(out.parts);
 
   // Never promise a refund or a return (owner rule): the sentence comes out and the chat goes to the owner.
   if (out.action !== 'ignore' && out.parts.some((x) => promisesRefund(x))) {

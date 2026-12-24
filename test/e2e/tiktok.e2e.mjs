@@ -458,7 +458,7 @@ async function main() {
   const shot = (await mediaRows())[0];
   assert.deepEqual([shot.kind, shot.mime, shot.message_kind], ['image', 'image/jpeg', 'image']);
   assert.ok(shot.data.length <= 250_000, `under the size cap (${shot.data.length} characters of base64)`);
-  assert.deepEqual(jpegSize(Buffer.from(shot.data, 'base64')), { width: 1024, height: 731 }, 'the 1400 x 1000 photo was scaled to 1024 on its longest side');
+  assert.deepEqual(jpegSize(Buffer.from(shot.data, 'base64')), { width: 1400, height: 1000 }, 'the 1400 x 1000 photo was kept at its own size');
   assert.ok(cdnHits.img >= 1 && cdnHits.pageFetch >= 1 && cdnHits.worker >= 1, `canvas tainted, page fetch blocked, then fetched by the service worker (${JSON.stringify(cdnHits)})`);
   pass(`photo with no text: canvas tainted, fetched by the service worker, stored as a ${Math.round(shot.bytes / 1024)} KB JPEG and answered`);
 

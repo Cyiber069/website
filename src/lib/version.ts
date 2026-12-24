@@ -28,3 +28,10 @@ export function canStandBy(version: string | null | undefined): boolean {
   if (!m) return true;
   return Number(m[1]) > 0 || Number(m[2]) >= 6;
 }
+
+/** Builds before 0.7.8 miss some answers the owner types by hand, so Urgent items stay (0.7.6 and older miss nearly all). */
+export function missesHandAnswers(version: string | null | undefined): boolean {
+  const m = /^(\d+)\.(\d+)(?:\.(\d+))?$/.exec(String(version ?? '').trim());
+  if (!m) return false;
+  return Number(m[1]) * 1e6 + Number(m[2]) * 1e3 + Number(m[3] ?? 0) < 7008;
+}
