@@ -354,7 +354,7 @@ button { touch-action: manipulation; }
   .main__inner { gap: var(--sp-4); }
   .tabs {
     position: fixed; inset: auto 0 0 0; z-index: 30;
-    display: grid; grid-template-columns: repeat(6, minmax(max-content, 1fr));   /* six tabs: a long label keeps its own width */
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));   /* five equal tabs, so Urgent sits in the exact middle */
     height: calc(var(--tabbar-h) + var(--safe-b));
     padding: 0 max(4px, var(--safe-r)) var(--safe-b) max(4px, var(--safe-l));
     /* must be the page colour: iOS paints the home indicator strip from html/body */

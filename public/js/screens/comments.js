@@ -72,7 +72,7 @@ function settingsCard(s) {
 }
 
 export default {
-  title: 'TikTok comments',
+  title: 'Comments',
   mount(view) {
     let data = null;
     let error = null;

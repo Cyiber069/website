@@ -104,12 +104,14 @@ export default {
         <button type="button" class="btn btn--ghost" data-action="attach" aria-label="Add a screenshot, photo or video" title="Add a screenshot, photo or video">${icon('i-upload')}</button>
         ${Speech ? html`<button type="button" class="btn btn--ghost" id="ask-mic" data-action="mic" aria-pressed="false" aria-label="Talk and it writes what you say" title="Talk and it writes what you say">${icon('i-voice')}</button>` : ''}
         <label class="sr-only" for="ask-in">Your message</label>
-        <textarea class="input" id="ask-in" rows="1" placeholder="Ask anything, or paste a screenshot"></textarea>
+        <textarea class="input" id="ask-in" rows="1" placeholder="Ask anything"></textarea>
         <button class="btn btn--primary" type="submit">${icon('i-send')}<span class="composer__label">Send</span></button>
       </form>
     </section>`);
     const threadEl = $('#ask-thread', view);
     const input = $('#ask-in', view);
+    // The phone keyboard makes the chat shorter: the newest message stays in view.
+    new ResizeObserver(() => { if (shown().length) threadEl.scrollTop = threadEl.scrollHeight; }).observe(threadEl);
 
     function paint() {
       setHTML($('#ask-pics', view), html`${pics.map((p, i) => html`<button type="button" class="chip" data-drop="${i}" title="Remove"><img src="${p.preview}" alt="" width="28" height="28" style="object-fit:cover;border-radius:4px;vertical-align:middle"> Remove</button>`)}${sound && pics.length ? html`<span class="meta">Video sound added (${sound.seconds} s)</span>` : ''}`);

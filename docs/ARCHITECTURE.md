@@ -448,6 +448,10 @@ Follow up (`salesTick(env)`, to be called from the every minute job): ONE short 
 
 Conversions: `recordOrder` (orders/create) and checkouts seen completed (webhook or daily pull) call `recordConversions`, which matches by E.164 phone or email, marks every matched chat `bought` with total and time, and writes one `sales_conversions` row per order (same chat within 6 hours counts once).
 
+### Phone layout (`public/js/app.js` `TABS`, the phone blocks in `public/css/app.css`)
+
+Five equal tabs: Live, Inbox, Urgent (exact middle), ACX Details, More. Recovery is first under More (owner, 2026-12-24). The laptops in the top bar show a first letter only, so the screen name fits. ACX Details fills the screen: the messages scroll and the box to type in stays above the tabs or the keyboard.
+
 ### "Are you a robot" (`voice.bot_question_policy`, `src/brain/rules.ts`)
 
 Three settings on the Voice screen: `honest_short` (says it is the assistant), `offer_team` (live since 2026-12-24, `migrations/0029_bot_question_offer_team.sql`) and `escalate` (Urgent card). With `offer_team` the agent says one of the team can pick the chat up any time and carries on helping. No Urgent card. It never says what it is, never claims to be a person and never denies being a bot. The same customer asking a second time, asking for a person or taking up the offer still goes to Urgent.

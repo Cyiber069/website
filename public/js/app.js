@@ -25,8 +25,8 @@ const NAV = [
   ['live', 'Live', 'i-live'], ['ask', 'ACX Details', 'i-brain'], ['urgent', 'Urgent', 'i-urgent'], ['inbox', 'Inbox', 'i-inbox'], ['knowledge', 'Knowledge', 'i-knowledge'],
   ['voice', 'Voice', 'i-voice'], ['recovery', 'Recovery', 'i-recovery'], ['sales', 'Sales', 'i-shop'], ['report', 'Weekly report', 'i-health'], ['discounts', 'Discount codes', 'i-tag'], ['connections', 'Connections', 'i-plug'], ['health', 'Health', 'i-health'],
 ];
-const TABS = [['live', 'Live', 'i-live'], ['inbox', 'Inbox', 'i-inbox'], ['urgent', 'Urgent', 'i-urgent'], ['ask', 'ACX Details', 'i-brain'], ['recovery', 'Recovery', 'i-recovery'], ['more', 'More', 'i-more']];
-const UNDER_MORE = ['report', 'knowledge', 'voice', 'sales', 'comments', 'discounts', 'connections', 'health', 'more'];
+const TABS = [['live', 'Live', 'i-live'], ['inbox', 'Inbox', 'i-inbox'], ['urgent', 'Urgent', 'i-urgent'], ['ask', 'ACX Details', 'i-brain'], ['more', 'More', 'i-more']];
+const UNDER_MORE = ['recovery', 'report', 'knowledge', 'voice', 'sales', 'comments', 'discounts', 'connections', 'health', 'more'];
 // How often the page refreshes (every 30 s while in use, every 2 min behind another window or idle, never hidden): poll.js.
 
 const root = $('#root');

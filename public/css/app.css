@@ -23,7 +23,7 @@
 @media (max-width: 767px) {
   /* five tabs: every target at least 44px wide down to 320px */
   .tab { min-height: 52px; }
-  .tab span { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .tab span:not(.count) { overflow: hidden; text-overflow: ellipsis; max-width: 100%; line-height: 1.3; }
   .has-kb .main { padding-bottom: var(--sp-6); }
 }
 
@@ -147,6 +147,7 @@ select.input { appearance: none; -webkit-appearance: none; padding-right: 36px; 
 .chcard { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--sp-2) var(--sp-2); padding: var(--sp-3); background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--edge-top); color: inherit; text-decoration: none; min-width: 0; transition: border-color var(--dur-1) ease; }
 .chcard:hover { border-color: var(--border-strong); color: inherit; }
 .chcard__name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 767px) { .chcard__name { white-space: normal; line-height: 1.2; padding-right: 20px; } }
 .chcard .pill { grid-column: 1 / -1; justify-self: start; max-width: 100%; }
 .chcard__hint { grid-column: 1 / -1; color: var(--text-3); font-size: var(--fs-12); line-height: 1.35; }
 .chcard__seen { grid-column: 1 / -1; font-size: var(--fs-12); line-height: 1.35; color: var(--text-2); font-variant-numeric: tabular-nums; }
@@ -290,6 +291,23 @@ textarea.input[name="content"] { min-height: 160px; }
 .play__thread { flex: 1; min-height: 220px; overflow-y: auto; padding: var(--sp-3); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-md); overscroll-behavior: contain; }
 @media (max-width: 999px) { .play__thread { max-height: 60dvh; } .two > .play { order: -1; } }
 .play__empty { display: grid; gap: var(--sp-3); align-content: center; min-height: 190px; }
+@media (max-width: 767px) {
+  /* ACX Details is a chat: it fills the screen, the messages scroll and the box to type in is always in view */
+  .view--ask { margin: calc(var(--sp-2) * -1) -8px calc(var(--sp-4) * -1); }
+  .view--ask .play { height: calc(100dvh - 52px - var(--safe-t) - var(--tabbar-h) - var(--safe-b) - var(--sp-4)); min-height: 360px; padding: var(--sp-3); }
+  .has-kb .view--ask .play { height: calc(100dvh - 52px - var(--safe-t) - var(--kb, 0px) - var(--sp-4)); min-height: 180px; }
+  .view--ask .card__head { margin: 0; }
+  .view--ask .card__head > :first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .view--ask .play__thread { min-height: 0; max-height: none; }
+  .view--ask .play__empty { flex: none; min-height: 100%; }
+  .view--ask .play__empty .chip:nth-child(n+5) { display: none; }
+  #ask-quick { flex: none; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 calc(var(--sp-3) * -1); padding: 2px var(--sp-3); }
+  #ask-quick::-webkit-scrollbar { display: none; }
+  .has-kb #ask-quick { display: none; }
+  .view--ask .composer { gap: 6px; }
+  .view--ask .composer .btn { width: 44px; }
+  #ask-pics:empty { display: none; }
+}
 .verdict { display: grid; gap: var(--sp-2); padding: var(--sp-3); border-radius: var(--r-md); background: var(--surface-1); border: 1px solid var(--border); }
 .card .actionbar { margin-top: var(--sp-2); }
 @media (max-width: 767px) {
@@ -429,9 +447,13 @@ button.conv:hover { background: var(--surface-1); }
 }
 @media (max-width: 767px) {
   .people--top { display: flex; flex-wrap: nowrap; gap: 4px; margin: 0; padding: 0; min-width: 0; overflow: hidden; }
-  .people--top .pchip { min-height: 32px; padding: 0 8px; }
-  .people--top .pchip__name { max-width: 7ch; }
+  .top .title { font-size: 20px; }
+  /* first letter only, so the screen's name is never cut off (the full name is on the People panel one tap away) */
+  .people--top .pchip { min-height: 40px; min-width: 44px; justify-content: center; padding: 0 8px; }
+  .people--top .pchip__name { display: none; }
+  .people--top .pchip__init { display: inline; }
 }
+@media (max-width: 359px) { .people--top { display: none; } .tab { font-size: 10px; padding: 0 2px; } }
 .dialog--people { width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow-y: auto; }
 .ppl__tabs { display: flex; flex-wrap: wrap; gap: 6px; }
 .pcard { display: grid; gap: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface-2); min-width: 0; }
