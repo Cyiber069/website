@@ -12,7 +12,7 @@ const MAX_PICS = 12;
 const HOUR = 3600_000;
 const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const dayName = (day) => new Date(`${day}T12:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
-const TRY = ['What do I say to this customer? (add a screenshot)', 'What did Jake ask and what should I tell him?', 'Will a 2000W fit a Trek Marlin 7?', 'Make the code JAKE20 for £20 off', 'Email customer 21023 and tell them their kit ships on Monday', 'Message order 21023 and ask for their bank details so we can send their refund'];
+const TRY = ['What do I say to this customer? (add a screenshot)', 'What did Jake ask and what should I tell him?', 'Read the messages with Sam on WhatsApp. Has the new kit arrived?', 'Will a 2000W fit a Trek Marlin 7?', 'Make the code JAKE20 for £20 off', 'Email customer 21023 and tell them their kit ships on Monday', 'Message order 21023 and ask for their bank details so we can send their refund'];
 // One tap questions, answered from the live dashboard numbers.
 const QUICK = ['What needs me right now?', 'How is today going?', 'Any new orders?', 'Is everything working?'];
 const CHANNEL = { whatsapp: 'WhatsApp', gmail: 'email', email: 'email', tiktok: 'TikTok' };
@@ -89,6 +89,7 @@ export default {
     let pics = [];     // waiting to be sent with the next message
     let sound = null;  // the sound of the video among them, for speech to text
     let thinking = false;
+    let reading = '';  // whose WhatsApp chat the laptop is reading right now
     let rec = null;    // speech recognition while the microphone is on
     const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
 
@@ -134,33 +135,34 @@ export default {
         : html`<div class="msg msg--agent"><span class="msg__by">Agent</span><div class="bubble" style="white-space:pre-wrap">${m.text}</div>${looked(m.used) ? html`<span class="meta">Looked at: ${looked(m.used)}</span>` : ''}</div>
           ${m.send ? sendCard(m.send, i, Boolean(old)) : ''}
           ${m.customer_reply ? html`<div class="msg msg--agent"><span class="msg__by">Reply to copy</span><div class="bubble" style="white-space:pre-wrap">${m.customer_reply}</div><button type="button" class="btn btn--ghost btn--sm" data-copy="${i}">${icon('i-copy')}Copy</button></div>` : ''}`)}
-        ${thinking ? html`<div class="msg msg--agent"><span class="msg__by">Agent</span><div class="bubble"><span class="typing" role="img" aria-label="Thinking"><i></i><i></i><i></i></span></div></div>` : ''}`);
+        ${thinking ? html`<div class="msg msg--agent"><span class="msg__by">Agent</span><div class="bubble">${reading ? html`<span class="meta">Opening the WhatsApp chat with ${reading} on the laptop and reading it. This takes up to a minute.</span> ` : ''}<span class="typing" role="img" aria-label="Thinking"><i></i><i></i><i></i></span></div></div>` : ''}`);
       threadEl.scrollTop = threadEl.scrollHeight;
     }
 
     // A message the agent wrote for one order. The owner can change the words, then sends it or drops it.
     function sendCard(d, i, readOnly) {
-      const inChat = Boolean(d.conversation);   // a reply into a customer's chat, not a message about an order
+      const inChat = Boolean(d.conversation || d.read);   // a reply into a customer's chat, not a message about an order
       const how = inChat ? (CHANNEL[d.channel] || d.channel) : d.channel === 'whatsapp' ? 'WhatsApp' : 'Email';
-      const what = inChat ? `Reply to ${d.name}` : `Message for order ${d.order}`;
-      if (d.state === 'sent') return html`<div class="msg msg--note"><div class="bubble">Sent to the laptop. ${inChat ? `The reply to ${d.name} on ${how}` : `${how} to ${d.to[d.channel]} for order ${d.order}`} goes out in a moment and then shows in the Inbox.</div></div>`;
+      const what = inChat ? `Message to ${d.name}` : `Message for order ${d.order}`;
+      if (d.state === 'sent') return html`<div class="msg msg--note"><div class="bubble">Sent to the laptop. ${inChat ? `The message to ${d.name} on ${how}` : `${how} to ${d.to[d.channel]} for order ${d.order}`} goes out in a moment${d.read ? '' : ' and then shows in the Inbox'}.</div></div>`;
       if (d.state === 'dropped') return html`<div class="msg msg--note"><div class="bubble">Not sent.</div></div>`;
       if (readOnly) return html`<div class="msg msg--agent"><span class="msg__by">${what} · not sent</span><div class="bubble" style="white-space:pre-wrap">${d.message}</div></div>`;
       return html`<div class="msg msg--agent"><span class="msg__by">${what} · ${inChat ? `in their ${how} chat` : `${how} to ${d.to[d.channel]}`}</span>
         ${d.channel === 'email' ? html`<label class="sr-only" for="ask-sub-${i}">Subject</label><input class="input" id="ask-sub-${i}" data-send-subject="${i}" value="${d.subject}" maxlength="150">` : ''}
         <label class="sr-only" for="ask-msg-${i}">Message</label><textarea class="input" id="ask-msg-${i}" data-send-text="${i}" rows="12" maxlength="3000">${d.message}</textarea>
-        <div class="wrap"><button type="button" class="btn btn--primary btn--sm" data-send="${i}" ${d.state === 'sending' ? raw('disabled') : ''}>${icon('i-send')}Send to customer</button>
+        <div class="wrap"><button type="button" class="btn btn--primary btn--sm" data-send="${i}" ${d.state === 'sending' ? raw('disabled') : ''}>${icon('i-send')}${inChat ? `Send to ${d.name}` : 'Send to customer'}</button>
         ${!inChat && d.to.email && d.to.whatsapp ? html`<button type="button" class="btn btn--ghost btn--sm" data-send-swap="${i}">Use ${d.channel === 'email' ? 'WhatsApp' : 'email'}</button>` : ''}
         <button type="button" class="btn btn--ghost btn--sm" data-send-drop="${i}">Do not send</button></div></div>`;
     }
+    const inChatName = (d) => (d.name ? ` to ${d.name}` : ' to the customer');
     async function sendDraft(i) {
       const d = chat[i]?.send;
       if (!d || d.state || !d.message.trim()) return;
       d.state = 'sending'; paint();
       try {
-        const res = d.conversation ? await post(`/api/conversations/${d.conversation}/send`, { text: d.message }) : await post('/api/ask/send', { order: d.order, channel: d.channel, subject: d.subject, message: d.message });
+        const res = d.read ? await post('/api/ask/send-read', { read: d.read, message: d.message }) : d.conversation ? await post(`/api/conversations/${d.conversation}/send`, { text: d.message }) : await post('/api/ask/send', { order: d.order, channel: d.channel, subject: d.subject, message: d.message });
         d.state = 'sent';
-        toast(res.queued || res.outbox_id ? 'On its way to the customer.' : 'That message was already sent.');
+        toast(res.queued || res.outbox_id ? `On its way${inChatName(d)}.` : 'That message was already sent.');
       } catch (err) {
         if (err.name === 'AuthError') return;
         d.state = ''; toast(friendly(err, 'Not sent. Try again.'));
@@ -193,8 +195,17 @@ export default {
       const turns = chat.slice(chat.findLastIndex((m) => m.mark) + 1).filter((m) => !m.error);
       const mine = turns.pop();
       const away = turns.length && mine.at - (turns[turns.length - 1].at || 0) > HOUR;
-      const text = (m) => (m.from === 'agent' && m.send ? `${m.text}\n\nMessage drafted for ${m.send.conversation ? m.send.name : `order ${m.send.order}`} (${m.send.state === 'sent' ? 'sent' : 'not sent yet'}): ${m.send.message}` : m.from === 'agent' && m.customer_reply ? `${m.text}\n\nReply to copy: ${m.customer_reply}` : m.heard ? `${m.text}\n\nSaid in the video I added: ${m.heard}` : m.text);
+      const text = (m) => (m.from === 'agent' && m.send ? `${m.text}\n\nMessage drafted for ${m.send.conversation || m.send.read ? m.send.name : `order ${m.send.order}`} (${m.send.state === 'sent' ? 'sent' : 'not sent yet'}): ${m.send.message}` : m.from === 'agent' && m.customer_reply ? `${m.text}\n\nReply to copy: ${m.customer_reply}` : m.heard ? `${m.text}\n\nSaid in the video I added: ${m.heard}` : m.text);
       return [...turns.slice(away ? -2 : -6), mine].map((m) => ({ from: m.from, text: text(m) }));
+    }
+    /** Wait for the laptop: it picks the job up within about 20 seconds. The server says when it took too long. */
+    async function laptopRead(id) {
+      for (const end = Date.now() + 150_000; Date.now() < end;) {
+        await new Promise((ok) => setTimeout(ok, 2000));
+        const got = await get(`/api/ask/read/${id}`).catch((err) => { if (err.name === 'AuthError') throw err; return null; });
+        if (got && got.state !== 'waiting') return got;
+      }
+      return { state: 'failed', error: 'I could not reach the dashboard to see what the laptop read. Ask me again.' };
     }
     async function send(text) {
       if (thinking || old || (!text && !pics.length)) return;
@@ -205,16 +216,27 @@ export default {
       chat.push(mine);
       pics = []; sound = null; thinking = true; paint();
       try {
-        const res = await post('/api/ask', { messages: forAgent(), images, ...(snd ? { sound: snd } : {}) });
+        // What the laptop read earlier in this topic goes along, so "now message him" knows who and what.
+        const readBefore = chat.slice(chat.findLastIndex((m) => m.mark) + 1).findLast((m) => m.read)?.read;
+        const question = { messages: forAgent(), images, can_read: true, ...(readBefore ? { read: readBefore } : {}), ...(snd ? { sound: snd } : {}) };
+        let res = await post('/api/ask', question);
+        let read = null;
+        if (res.reading) {
+          reading = res.reading.name; paint();
+          const got = await laptopRead(res.reading.id);
+          if (got.state !== 'done') throw Object.assign(new Error(got.error), { plain: got.error });
+          read = res.reading.id;
+          res = await post('/api/ask', { ...question, read, just_read: true });
+        }
         if (res.heard) mine.heard = res.heard;
-        chat.push({ from: 'agent', text: res.reply || '', customer_reply: res.customer_reply || '', send: res.send || null, used: res.used || null, at: Date.now() });
+        chat.push({ from: 'agent', text: res.reply || '', customer_reply: res.customer_reply || '', send: res.send || null, used: res.used || null, ...(read ? { read } : {}), at: Date.now() });
         if (res.learned) toast('Saved to Knowledge.');
         if (res.made?.ok) toast(`Code ${res.made.code} is live in Shopify.`);
       } catch (err) {
         if (err.name === 'AuthError') return;
-        chat.push({ from: 'agent', error: friendly(err, 'The agent did not answer. Try again.') });
+        chat.push(err.plain ? { from: 'agent', text: err.plain, at: Date.now() } : { from: 'agent', error: friendly(err, 'The agent did not answer. Try again.') });
       }
-      thinking = false; paint(); save();
+      thinking = false; reading = ''; paint(); save();
     }
     async function showDay(which) {
       if (which === day) { old = null; return paint(); }

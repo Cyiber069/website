@@ -1129,7 +1129,7 @@
   // The longest an operation may hold the queue. A step that never finishes (a promise the page never
   // resolves) would otherwise block every later scan in this tab for good. Longer than the service
   // worker's own limits, so the worker always gives up first.
-  const OP_LIMIT_MS = { scan: 60_000, sweep: 60_000, read: 90_000, prepare: 60_000, send: 240_000, selftest: 120_000 };
+  const OP_LIMIT_MS = { scan: 60_000, sweep: 60_000, read: 90_000, peek: 70_000, prepare: 60_000, send: 240_000, selftest: 120_000 };
 
   /** Run operations strictly one after another: a tab can only do one thing at a time. */
   function serial(op, fn) {
@@ -1169,6 +1169,9 @@
         doneVideos = new Set(Array.isArray(args && args.videos_done) ? args.videos_done.map(String).slice(0, 200) : []);
         return adapter.read(args || {});
       }
+      case 'peek':
+        if (!adapter.peek) throw new Fail('unknown', 'This channel cannot be read on request', false);
+        return adapter.peek(args || {});
       case 'send': return adapter.send(args || {});
       case 'prepare': return adapter.prepare ? adapter.prepare(args || {}) : { ready: true };
       case 'selftest': return adapter.selftest ? adapter.selftest(args || {}) : { checks: [] };

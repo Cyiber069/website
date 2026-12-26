@@ -973,6 +973,13 @@ A video the owner adds is cut in the browser (`public/js/screens/ask.js`): one f
 
 `GET /api/ask/chat?day=YYYY-MM-DD` and `PUT /api/ask/chat { day, chat }` (owner only): the Ask chat saved by the owner's local day in `ask_chats`, kept 30 days. No AI call. The screen sends the AI only the last few turns (under the last "New topic", 6 at most, 2 after an hour away), so a long saved chat costs no more.
 
+### Reading a WhatsApp chat on the laptop (owner, 2026-12-26, extension 0.7.9)
+"Read the messages with Sam on WhatsApp, has the kit arrived?" The model fills `read_chat`; `startRead` (`src/pipeline/chat-read.ts`) queues a `read_chat` command (`src/pipeline/commands.ts`) for the laptop that answers WhatsApp and `/api/ask` answers `{ reading: { id, name } }`. The extension's `peek` (`content/whatsapp.js`) finds the chat (WhatsApp's own list, else the search box), opens it, takes the newest 80 messages and posts them to `POST /api/agent/read-chat`. The screen polls `GET /api/ask/read/:id` and asks again with `read` and `just_read`; later turns of the topic carry `read`, so "now message him" works.
+* Read only: nothing is typed or answered, and it never becomes a customer conversation. Pinned chats and groups are read too, because the owner named them. Opening a chat marks it as read. Voice notes and photos in it are not heard or seen, and the answer says so.
+* Kept on `state:ask_read:<command id>`, usable for 12 hours, deleted by the daily clean up.
+* Send: `/api/conversations/:id/send` when the person is in the Inbox, else `POST /api/ask/send-read` (who it goes to comes from the read, never from the browser). Not to groups, not to Do not contact.
+* Two chats that fit, no chat, an old extension or a laptop that is off: a plain line, no second AI call. Callers that cannot wait (Jarvis) do not send `can_read` and get a hint.
+
 ## Weekly report and shipped message
 `GET /api/reports/weekly` (`src/routes/reports.ts`) counts a London week from the live tables. `src/shopify/shipped.ts` runs from cron every 30 minutes and queues a `new_chat` job (`ref_id` `shipped:<order>`) on WhatsApp, or Gmail when there is no phone. It also queues one thank you per new order (`thanks:<order>`). It looks back to the last look Shopify answered (`shipped_ok`), so a failed look loses nothing, and a sent order message saves the order number on the contact (`contacts.order_name`). The outbox swaps a recovery or shipped job to Gmail when WhatsApp reports `not_on_whatsapp`.
 

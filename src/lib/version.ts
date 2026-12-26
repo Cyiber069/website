@@ -35,3 +35,9 @@ export function missesHandAnswers(version: string | null | undefined): boolean {
   if (!m) return false;
   return Number(m[1]) * 1e6 + Number(m[2]) * 1e3 + Number(m[3] ?? 0) < 7008;
 }
+
+/** 0.7.9 and up (or a test or dev build) can open one chat and read it when the owner asks in ACX Details. */
+export function canReadChats(version: string | null | undefined): boolean {
+  const m = /^(\d+)\.(\d+)(?:\.(\d+))?$/.exec(String(version ?? '').trim());
+  return !m || Number(m[1]) * 1e6 + Number(m[2]) * 1e3 + Number(m[3] ?? 0) >= 7009;
+}

@@ -76,6 +76,9 @@ export const call = (path, body = {}, timeoutMs = 30_000) => json(path, { body, 
 export const sync = (status, selectorsVersion, version) =>
   json('/api/agent/sync', { body: { version, selectors_version: selectorsVersion, status } });
 
+/** The chat the owner asked ACX Details to read. */
+export const readChat = (body) => json('/api/agent/read-chat', { body });
+
 export const jobResult = (jobId, result) => json(`/api/agent/jobs/${encodeURIComponent(jobId)}/result`, { body: result });
 
 export const diagnostics = (channel, kind, data) => json('/api/agent/diagnostics', { body: { channel, kind, data } });

@@ -3,7 +3,8 @@
 Updated 2026-12-26. Keep this short: what is live, decisions, next action. Private business facts are not kept here (they are in Jarvis's memory on the laptop).
 
 ## Live (branch claude/brave-mccarthy-rp1440, auto deployed by Cloudflare on push)
-- Site: https://acxagent.kgosimosupi305.workers.dev, extension 0.7.8. Download: `/acx-agent-extension.zip` (after an extension change: `npm run zip`).
+- Site: https://acxagent.kgosimosupi305.workers.dev, extension 0.7.9. Download: `/acx-agent-extension.zip` (after an extension change: `npm run zip`).
+- ACX Details opens a WhatsApp chat on the laptop, reads it and drafts the follow up (owner, 2026-12-26). WhatsApp only.
 - Hands free voice in the dashboard ("Hey Jarvis", button on every screen).
 - Jarvis laptop app: one line install from `/jarvis/install.sh` (Mac) or `/jarvis/install.ps1` (Windows). Voice locked to the owner, memory as a universe, daily agents, ChatGPT beside Claude, phone alerts.
 
@@ -27,7 +28,7 @@ Updated 2026-12-26. Keep this short: what is live, decisions, next action. Priva
 - Paste the install line one more time on the MacBook. From then on Jarvis brings in each push by himself (`heal.mjs`), only new parts need the line again. Then scan the WhatsApp Business code once, download the new memory pack from the chat (it goes in by itself from Downloads). If something fails read `~/Jarvis/jarvis.log`.
 - Shop: the four home page reviews are the same words as on another shop, six help pages open empty, the Christmas timer ends 25 December.
 - Switch on notifications on the phone (dashboard) for Jarvis alerts. Keep the dashboard Jarvis off when the app is on.
-- Extension 0.7.8 on every laptop (Urgent only clears by itself with it). The four taps on the Recovery screen.
+- Extension 0.7.9 on every laptop (Urgent clears by itself from 0.7.8, ACX Details reads a WhatsApp chat from 0.7.9). The four taps on the Recovery screen.
 
 ## Next action
 Fix what the MacBook shows. First thing to time there: the hands against the picture tools, and talking over him through the laptop's own speakers.

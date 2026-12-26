@@ -192,6 +192,27 @@ async function main() {
   assert.equal((await sentTo(JAKE)).length, 1, 'self test sent nothing');
   pass(`self test: ${checks.length} checks ok, typing ${checks.find((c) => c.name === 'typing').detail}`);
 
+  // ---- 1b. the owner asks ACX Details to read a chat: opened and read, nothing answered, the follow up goes to that chat ------
+  const askDetails = (messages, more = {}) => api('/api/ask', { body: { messages, can_read: true, ...more } });
+  const readChat = async (who) => {
+    const id = (await askDetails([{ from: 'owner', text: `Read the messages with ${who} on WhatsApp` }])).reading.id;
+    return until(`the chat with ${who} to be read`, async () => { const r = await api(`/api/ask/read/${id}`); return r.state !== 'waiting' ? { id, ...r } : null; });
+  };
+  const before = await sql('SELECT id FROM messages WHERE direction = ?', ['in']);
+  const lenaRead = await readChat('lena');
+  assert.equal(lenaRead.state, 'done', lenaRead.error);
+  assert.equal(lenaRead.name, 'Lena');
+  const seenChat = JSON.parse((await sql('SELECT value FROM settings WHERE key = ?', [`state:ask_read:${lenaRead.id}`]))[0].value);
+  assert.equal(seenChat.jid, LENA);
+  assert.ok(seenChat.messages.length >= 1 && seenChat.messages.every((m) => m.body || m.kind !== 'text'), 'its messages came back');
+  const nobody = await readChat('Nobody Here');
+  assert.equal(nobody.state, 'failed');
+  assert.match(nobody.error, /could not find a chat called "Nobody Here"/);
+  await sleep(4000);
+  assert.equal((await sql('SELECT id FROM messages WHERE direction = ?', ['in'])).length, before.length, 'reading a chat never reports it as a customer message');
+  assert.equal((await sentTo(LENA)).length, 0, 'reading a chat answers nothing');
+  pass('ACX Details reads a chat on the laptop, answers nothing there, and says so when the name is not found');
+
   // ---- 2. two part reply, in order, in a chat with a hidden (LID) id ----------------------------------------------------
   await mock('receive', 'Riders Club', 'two-parts for everyone', { author: 'Sam' });
   await mock('receive', 'Lena', 'two-parts please');

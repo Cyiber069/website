@@ -129,4 +129,55 @@ describe('Refund and chargeback messages', () => {
     const sent = (await sql('SELECT COUNT(*) AS n FROM outbox WHERE conversation_id = ?', [out.conversation_id])).data.results[0];
     expect(sent.n).toBe(0);
   });
+
+  it('reads a WhatsApp chat on the laptop, says when it cannot, and sends the follow up to that person only', async () => {
+    const say = (messages: { from: string; text: string }[], more: Record<string, unknown> = {}) => api('/api/ask', { body: { messages, can_read: true, ...more } });
+    const syncAs = (version: string) => api<any>('/api/agent/sync', { as: 'device', body: { version, status: { channels: { whatsapp: { state: 'ready', unread: 0, busy: false } } } } });
+    const name = `Kgotla ${unique('q').replace(/[^a-z]/g, '')}`;
+    const q = { from: 'owner', text: `Read the messages with ${name} on WhatsApp and tell me if the kit came` };
+    // An old extension cannot do it, and the owner is told what to do.
+    await syncAs('0.7.8');
+    const old = await say([q]);
+    expect(old.data.reading).toBeUndefined();
+    expect(old.data.reply).toMatch(/older extension.*0\.7\.9/);
+    // Asked from somewhere that cannot wait for the laptop (Jarvis): nothing is queued.
+    await syncAs('0.7.9');
+    expect((await say([q], { can_read: false })).data.reading).toBeUndefined();
+    const started = (await say([q])).data.reading;
+    expect(started).toMatchObject({ name });
+    const command = (await syncAs('0.7.9')).data.commands.find((x: any) => x.id === started.id);
+    expect(command).toMatchObject({ type: 'read_chat', lane: 'whatsapp:inbox', name });
+    expect((await api(`/api/ask/read/${started.id}`)).data.state).toBe('waiting');
+    // Two chats fit: the owner is asked which one.
+    const report = (body: Record<string, unknown>) => api('/api/agent/read-chat', { as: 'device', body });
+    await report({ id: started.id, ok: false, error_code: 'thread_not_found', candidates: [`${name} One`, `${name} Two`] });
+    expect((await api(`/api/ask/read/${started.id}`)).data).toMatchObject({ state: 'failed', error: expect.stringContaining(`${name} One, ${name} Two`) });
+    // The chat of someone who is in no Inbox. The ages are worked out for the model.
+    const next = (await say([q])).data.reading;
+    const jid = '4479' + String(Date.now()).slice(-8);
+    const day = 86_400_000;
+    expect((await report({ id: next.id, ok: true, title: name, jid: `${jid}@c.us`, phone: `+${jid}`, messages: [
+      { direction: 'out', body: 'your new kit is on the way', kind: 'text', ts: Date.now() - 6 * day }, { direction: 'in', body: 'nice one', kind: 'text', ts: Date.now() - 4.2 * day }] })).status).toBe(200);
+    expect((await api(`/api/ask/read/${next.id}`)).data).toMatchObject({ state: 'done', name });
+    const answer = await say([q], { read: next.id, just_read: true });
+    expect(answer.data.used.chats).toEqual([{ name, channel: 'whatsapp' }]);
+    expect(answer.data.send).toBeNull();
+    // "Now message him": a draft for that person, sent once, and only on the owner's press.
+    const follow = await say([q, { from: 'agent', text: 'Nothing about the kit for 4 days.' }, { from: 'owner', text: 'message him and ask if it came' }], { read: next.id });
+    expect(follow.data.send).toMatchObject({ read: next.id, name, channel: 'whatsapp' });
+    const queued = async () => (await sql(`SELECT kind, source, target, parts FROM outbox WHERE target LIKE ?`, [`%${jid}%`])).data.results;
+    expect(await queued()).toHaveLength(0);
+    for (const again of [true, false]) expect((await api('/api/ask/send-read', { body: { read: next.id, message: follow.data.send.message } })).data.queued).toBe(again);
+    const jobs = await queued();
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]).toMatchObject({ kind: 'reply', source: 'manual', parts: JSON.stringify([follow.data.send.message]) });
+    expect(JSON.parse(jobs[0].target)).toMatchObject({ thread_external_id: `${jid}@c.us`, title: name, phone: `+${jid}` });
+    // It never became a customer chat by being read.
+    expect((await sql('SELECT id FROM conversations WHERE title = ?', [name])).data.results).toHaveLength(0);
+    // The owner names another customer: the draft is for that customer, not for the chat that was read.
+    const other = `Wilhelmina ${unique('z')}`;
+    const conv = (await inbound('whatsapp', `${unique('4478')}@c.us`, [{ external_id: unique('m'), direction: 'in', body: 'hi there' }], { title: other, contact: { name: other } })).conversation_id;
+    expect((await say([q, { from: 'agent', text: 'ok' }, { from: 'owner', text: `tell ${other} yes it fits` }], { read: next.id })).data.send).toMatchObject({ conversation: conv });
+    await sql(`UPDATE outbox SET status = 'cancelled' WHERE target LIKE ?`, [`%${jid}%`]);
+  });
 });

@@ -1858,6 +1858,17 @@ async function openTab(lane, { focus = true } = {}) {
 
 const laneById = (id) => lanes.find((l) => l.id === id) || primaryLane(id) || null;
 
+/** The owner asked ACX Details to read one chat: the tab opens it and what it shows goes back. Nothing is typed or answered. */
+async function readForOwner(c) {
+  const lane = laneById(String(c.lane || c.channel || ''));
+  const res = lane && lane.probe.state === 'ready' ? await tabOp(lane, 'peek', { name: c.name }, 70_000, lane.tabId) : { ok: false, error_code: 'not_ready' };
+  const d = (res.ok && res.data) || {};
+  const ok = Array.isArray(d.messages);
+  const error = ok ? '' : res.ok ? 'thread_not_found' : res.error_code || 'unknown';
+  await api.readChat({ ...d, id: c.id, ok, error_code: error });
+  return { ok, error };
+}
+
 /**
  * Commands from the dashboard for this laptop, handed over by the sync (src/pipeline/commands.ts). Each
  * runs once (the ids are remembered), even while paused: opening a tab sends nothing. The result goes
@@ -1875,7 +1886,7 @@ async function runCommands(list) {
     let result;
     try {
       const lane = c.type === 'open_tab' ? laneById(String(c.lane || c.channel || '')) : null;
-      result = lane ? await openTab(lane, { focus: false }) : { ok: false, error: c.type === 'open_tab' ? 'unknown_lane' : 'unknown_command' };
+      result = c.type === 'read_chat' ? await readForOwner(c) : lane ? await openTab(lane, { focus: false }) : { ok: false, error: c.type === 'open_tab' ? 'unknown_lane' : 'unknown_command' };
     } catch (err) {
       result = { ok: false, error: String(err?.message || err).slice(0, 100) };
     }

@@ -657,16 +657,16 @@
     return m ? { id: m.dataId, direction: directionOf(m, null), body: bodyOf(m.row) } : null;
   }
 
-  /** The last 40 messages of the open chat, oldest first. */
-  async function collectMessages() {
-    let rows = messageRows().slice(-40);
+  /** The last messages of the open chat (40 unless told otherwise), oldest first. */
+  async function collectMessages(limit = 40) {
+    let rows = messageRows().slice(-limit);
     // Long messages are cut behind a "Read more" button: open them so the full text is read.
     let expanded = 0;
     for (const m of rows) {
       const more = Q('conversation.readMore', m.row);
       if (more && expanded < 6) { ACX.click(more); expanded++; }
     }
-    if (expanded) { await sleep(200); rows = messageRows().slice(-40); }
+    if (expanded) { await sleep(200); rows = messageRows().slice(-limit); }
 
     const models = (await bridge('messages', rows.map((m) => m.id.msgId))) || {};
     const textTypes = lookup('bridge.msgTypesText') || ['chat'];
@@ -744,11 +744,14 @@
 
   // ---- opening a chat ------------------------------------------------------------------------------------------------
 
-  /** Row for a wanted chat: by title, else by phone number title. Throws when two rows fit. */
+  /**
+   * Row for a wanted chat: by title, else by phone number title. Throws when two rows fit, unless WhatsApp
+   * itself says one chat has that name (want.single): search results repeat a chat for each message that matches.
+   */
   function findRow(want) {
     const titles = want.titles.map(normTitle).filter(Boolean);
     const hits = parsedRows().filter((r) => titles.includes(normTitle(r.title)) || (want.digits && isPhoneTitle(r.title) && digitsOf(r.title) === want.digits));
-    if (hits.length > 1) throw new Fail('thread_not_found', `More than one chat is called "${hits[0].title}"`, false);
+    if (hits.length > 1 && !want.single) throw new Fail('thread_not_found', `More than one chat is called "${hits[0].title}"`, false);
     return hits[0] || null;
   }
 
@@ -973,6 +976,59 @@
     const out = messages.map(({ external_id, direction, body, kind, ts, media }) => (media ? { external_id, direction, body, kind, ts, media } : { external_id, direction, body, kind, ts }));
     // What the end of the chat looked like: send() refuses the reply if the customer wrote again since.
     return { thread, messages: out, tail: ACX.tailRef(out) };
+  }
+
+  /** Titles of the chats a name (or number) said by the owner fits: the exact title, else every word of it in the title. */
+  async function chatsNamed(asked) {
+    const digits = isPhoneTitle(asked) ? digitsOf(asked) : '';
+    const words = normTitle(asked).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    const pick = (list) => {
+      const exact = list.filter((c) => normTitle(c.title) === normTitle(asked) || (digits.length >= 9 && [c.title, c.phone, c.server === 'c.us' ? c.jid : ''].some((x) => digitsOf(x).endsWith(digits.slice(-9)))));
+      if (exact.length || digits) return exact;
+      return list.filter((c) => { const have = normTitle(c.title).split(/[^\p{L}\p{N}]+/u); return words.length && words.every((w) => have.includes(w)); });
+    };
+    // WhatsApp's own list knows every chat, also the ones far down.
+    const fromBridge = pick(((await bridgeChats()) || []).filter((c) => c.title));
+    if (fromBridge.length) return { titles: fromBridge.map((c) => c.title), single: true };
+    await resetList(true);
+    const input = Q('chatList.searchInput');
+    if (!input) return { titles: pick(parsedRows()).map((r) => r.title), single: false };
+    try {
+      await setSearch(input, asked);
+      await sleep(600); // the list still shows the old rows for a moment
+      const rows = (await waitFor(() => { const r = pick(parsedRows()); return r.length ? r : null; }, { timeout: 4000, interval: 300 }).catch(() => null)) || [];
+      return { titles: [...new Set(rows.map((r) => r.title))], single: false };
+    } finally { await setSearch(input, ''); await sleep(200); }
+  }
+
+  /**
+   * The owner asked ACX Details to read this chat. Pinned chats and groups too, because the owner named it.
+   * Read only: opens it, takes the newest 80 messages (scrolling up a little) and goes back to the bottom.
+   */
+  async function peek({ name }) {
+    const asked = String(name || '').trim();
+    if (!asked) return { missing: true };
+    if (!Q('state.loggedIn')) throw new Fail('not_ready', 'WhatsApp is not signed in', true);
+    await closeDialogs();
+    const { titles, single } = await chatsNamed(asked);
+    if (!titles.length) return { missing: true };
+    if (titles.length > 1) return { candidates: titles.slice(0, 6) };
+    const cur = await openThread({ titles, digits: '', single });
+    await sleep(rand(300, 700));
+    let messages = await collectMessages(80);
+    const box = Q('conversation.messagesPanel');
+    for (let i = 0; i < 3 && messages.length < 80 && box && box.scrollHeight > box.clientHeight + 20; i++) {
+      const top = messageRows()[0]?.dataId;
+      box.scrollTop = 0;
+      if (!(await waitFor(() => messageRows()[0]?.dataId !== top, { timeout: 2000, interval: 200 }).catch(() => null))) break;
+      const have = new Set(messages.map((m) => m.external_id));
+      messages = [...(await collectMessages(80)).filter((m) => !have.has(m.external_id)), ...messages].slice(-80);
+    }
+    if (box) box.scrollTop = box.scrollHeight;
+    const now = currentChat();
+    if (!now || normTitle(now.title) !== normTitle(cur.title)) throw new Fail('timeout', 'Another chat was opened while reading', true);
+    const who = await identify(cur, messages);
+    return { title: cur.title, jid: who.jid, phone: who.phone, is_group: who.is_group, messages: messages.map(({ direction, author, body, kind, ts }) => ({ direction, author, body, kind, ts })) };
   }
 
   // ---- typing and sending -----------------------------------------------------------------------------------------------
@@ -1308,6 +1364,7 @@
     scan: guarded('scan', scan),
     sweep: guarded('sweep', sweep),
     read: guarded('read', read),
+    peek: guarded('peek', peek),
     send: guarded('send', send),
     prepare,
     selftest,

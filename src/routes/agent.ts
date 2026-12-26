@@ -21,6 +21,7 @@ import {
   type InboundGate, type ListedDevice,
 } from '../pipeline/leader';
 import type { LaneLeaderRow } from '../types';
+import { saveRead } from '../pipeline/chat-read';
 import { parseCommandResults, planCommands, type CommandResult } from '../pipeline/commands';
 
 export const ONLINE_WINDOW_MS = 100_000;
@@ -394,6 +395,12 @@ export function register(r: Router): void {
     // which reads only the rows it deletes (it used to read 400 rows on every insert).
     const id = Number(rows[0]?.id ?? 0);
     if (id > DIAGNOSTICS_KEEP && id % DIAGNOSTICS_TRIM_EVERY === 0) await run(c.db, 'DELETE FROM diagnostics WHERE id <= ?', id - DIAGNOSTICS_KEEP);
+    return json({ ok: true });
+  });
+
+  // The chat the owner asked ACX Details to read, as the laptop saw it.
+  r.post('/api/agent/read-chat', 'device', async (c) => {
+    await saveRead(c.db, requireDevice(c), await c.body<Record<string, unknown>>(400_000), c.now);
     return json({ ok: true });
   });
 

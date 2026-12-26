@@ -1,4 +1,4 @@
-// Commands from the dashboard for one laptop (today: open and pin a tab). They wait on the laptop's own
+// Commands from the dashboard for one laptop (open and pin a tab, or read one chat for the owner). They wait on the laptop's own
 // device row (devices.commands, migration 0013) and go out with its syncs, so delivering them costs no
 // extra read: the sync reads that row anyway to check the token.
 //
@@ -24,9 +24,11 @@ export const MAX_RESULTS = 10;
 
 export interface DeviceCommand {
   id: string;
-  type: 'open_tab';
+  type: 'open_tab' | 'read_chat';
   lane: string;
   channel: Channel;
+  /** read_chat: whose chat, a name as WhatsApp shows it or a phone number (src/pipeline/chat-read.ts). */
+  name?: string;
   at: number;
   /** When a sync first handed it over (the dashboard says "sent"). */
   sent_at?: number;
@@ -72,13 +74,13 @@ export function laneFor(raw: unknown): { lane: string; channel: Channel } {
 }
 
 /** Queue a command for a laptop. 409 for a build too old to run it, 404 for a laptop that is gone. */
-export async function addCommand(db: D1Database, deviceId: string, input: { type: 'open_tab'; lane: string; channel: Channel }, now: number): Promise<DeviceCommand> {
+export async function addCommand(db: D1Database, deviceId: string, input: Pick<DeviceCommand, 'type' | 'lane' | 'channel' | 'name'>, now: number): Promise<DeviceCommand> {
   for (let attempt = 0; attempt < 3; attempt++) {
     const row = await one<Pick<DeviceRow, 'id' | 'version' | 'revoked_at' | 'commands'>>(db, 'SELECT id, version, revoked_at, commands FROM devices WHERE id = ?', deviceId);
     if (!row || row.revoked_at) throw new HttpError(404, 'not_found', 'That laptop is not paired any more');
     if (!canStandBy(row.version)) throw new HttpError(409, 'old_extension', 'That laptop has an older extension. Update it to 0.6.0 to open tabs from here');
     const before = row.commands ?? '[]';
-    const cmd: DeviceCommand = { id: commandId(now), type: input.type, lane: input.lane, channel: input.channel, at: now };
+    const cmd: DeviceCommand = { id: commandId(now), type: input.type, lane: input.lane, channel: input.channel, ...(input.name ? { name: input.name } : {}), at: now };
     const list = [...fresh(parseJson<DeviceCommand[]>(before, []), now).filter((c) => !(c.type === cmd.type && c.lane === cmd.lane)), cmd].slice(-MAX_COMMANDS);
     // Only when nobody changed the list meanwhile (a sync marked it, or another tap): else read it again.
     if (await run(db, 'UPDATE devices SET commands = ? WHERE id = ? AND commands = ?', JSON.stringify(list), deviceId, before)) return cmd;
