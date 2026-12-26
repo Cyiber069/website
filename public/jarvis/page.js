@@ -92,6 +92,7 @@ async function allow(what) {
 const againButton = () => (state.again && !state.may?.screen ? [el('button', 'I switched it on. Open Jarvis again', { className: 'again', onclick: () => post('/again') })] : []);
 async function connectGpt() { toast('Sign in to ChatGPT in your browser. I will wait here.'); try { await post('/chatgpt'); toast('ChatGPT is connected.'); } catch (e) { toast(e.message); } setup(); }
 function picture(file) { shut(); const src = `/made?file=${encodeURIComponent(file)}&k=${encodeURIComponent(key)}`; panel(el('h1', 'Made by ChatGPT'), el('img', undefined, { src, alt: 'The picture ChatGPT made' }), Object.assign(el('p', `Saved in Jarvis, work, ${file}`), { className: 'meta' })); }
+function video(file) { shut(); const name = file.split(/[\\/]/).pop(); panel(el('h1', name.replace(/\.mp4$/, '')), el('video', undefined, { src: `/made?file=${encodeURIComponent(file)}&k=${encodeURIComponent(key)}`, controls: true, playsInline: true }), el('button', 'Show me the file', { className: 'again', onclick: () => post('/reveal', { file }).catch((e) => toast(e.message)) }), Object.assign(el('p', `Saved in Jarvis, work, videos, ${name}`), { className: 'meta' })); }
 async function openChat(s) { const n = await get(`/chat?id=${encodeURIComponent(s.chat)}`); if (n) shown({ ...n, title: s.title, date: s.date, file: false }); }
 /** Everything he can use, and one press for what is not connected yet. */
 function apps() {
@@ -355,7 +356,7 @@ const on = {
   ask(m) { state.asks.set(m.id, m); cards.ask(); }, asked(m) { state.asks.delete(m.id); cards.ask(); },
   agents(m) { state.agents = m.agents; cards.agents(); }, customers(m) { state.customers = m.customers; cards.people(); }, services(m) { state.services = m.services; if (view === 'apps') apps(); },
   claude(m) { state.claudeOn = m.on; setup(); }, signing(m) { state.signing = { url: m.url }; setup(); }, imported() { state.imported = true; loadMap().then(setup); }, hands(m) { handControl(m.on); },
-  async decode(m) { let pcm = new ArrayBuffer(0); try { pcm = await toPcm(await (await fetch(`/tohear?id=${m.id}`, { headers: { 'x-jarvis': key } })).arrayBuffer()); } catch (e) { console.error('sound', e); } post(`/decoded?id=${m.id}`, pcm); }, chatgpt(m) { state.chatgpt = m.on; setup(); }, picture(m) { picture(m.file); },
+  async decode(m) { let pcm = new ArrayBuffer(0); try { pcm = await toPcm(await (await fetch(`/tohear?id=${m.id}`, { headers: { 'x-jarvis': key } })).arrayBuffer()); } catch (e) { console.error('sound', e); } post(`/decoded?id=${m.id}`, pcm); }, chatgpt(m) { state.chatgpt = m.on; setup(); }, picture(m) { picture(m.file); }, video(m) { video(m.file); },
   wa(m) { const was = state.wa; state.wa = m.state; if (m.state === 'on' && was === 'scan') toast('WhatsApp Business is linked.'); setup(); },
   point(m) { air.postMessage({ point: [m.x, m.y] }); },
   settings(m) { state.settings = m.settings; $('level').textContent = NAMES[m.settings.level] ?? 'Auto'; }, pulse(m) { state.pulse = m.pulse; if (view === 'home') home(); }, schedule(m) { state.schedule = m.schedule; if (view === 'home') home(); }, notmine() { mine?.remove(); mine = null; doingNow(''); }, plan(m) { state.plan = m.plan; if (view === 'home') home(); toast('Your plan for today is ready.'); },

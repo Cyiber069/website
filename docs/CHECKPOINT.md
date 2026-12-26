@@ -7,6 +7,7 @@ Updated 2026-12-26. Keep this short: what is live, decisions, next action. Priva
 - ACX Details opens a WhatsApp chat on the laptop, reads it and drafts the follow up (owner, 2026-12-26). WhatsApp only.
 - Hands free voice in the dashboard ("Hey Jarvis", button on every screen).
 - Jarvis laptop app: one line install from `/jarvis/install.sh` (Mac) or `/jarvis/install.ps1` (Windows). Voice locked to the owner, memory as a universe, daily agents, ChatGPT beside Claude, phone alerts.
+- Jarvis makes finished videos on the laptop, free and with no questions (owner, 2026-12-26). Tested on Linux with the real model, not yet on a Mac.
 
 ## Owner decisions
 - Selling (appraisal, 2026-12-24): short replies, one pick, one worry, the order asked for once, then let go. Five steps in `<selling>` of `src/brain/static-prompt.ts`. The next day "just checking in" message stays off (owner, 2026-11-21).
@@ -23,6 +24,7 @@ Updated 2026-12-26. Keep this short: what is live, decisions, next action. Priva
 - Short answers with proof. He runs the company with the owner and says when an idea is bad. Customers are on WhatsApp Business.
 - No family and no personal details in his memory.
 - Credits are short: cheapest model for small work.
+- Marketing videos: loud and cheeky, no lectures. Prices only from the shop, and no made up reviews, results, stock or end dates.
 
 ## Waiting for the owner
 - Paste the install line one more time on the MacBook. From then on Jarvis brings in each push by himself (`heal.mjs`), only new parts need the line again. Then scan the WhatsApp Business code once, download the new memory pack from the chat (it goes in by itself from Downloads). If something fails read `~/Jarvis/jarvis.log`.
