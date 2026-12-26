@@ -72,7 +72,7 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   recovery: {
     enabled: true,
-    send_hour_london: 18, // 8pm in South Africa while the UK is on winter time (owner, 2026-12-20)
+    send_hour_london: 20, // 10pm in South Africa while the UK is on winter time (owner, 2026-12-26)
     window_minutes: 90,
     min_age_minutes: 60,
     max_age_hours: 48,

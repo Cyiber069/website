@@ -16,7 +16,7 @@ The database (`acx-agent`) already exists in your Cloudflare account and the sit
 
 ## 2. Install the extension on the laptop (about 5 minutes)
 
-1. On GitHub open the repository, switch to the branch above, press **Code**, then **Download ZIP**. Unzip it somewhere you will not delete, for example Documents.
+1. Open your site address with `/acx-agent-extension.zip` on the end. Unzip the download somewhere you will not delete, for example Documents.
 2. In Chrome open `chrome://extensions`. Switch on **Developer mode** (top right) and leave it on.
 3. Press **Load unpacked** and choose the `extension` folder inside the unzipped folder.
 4. Pin "ACX Agent" to the toolbar.

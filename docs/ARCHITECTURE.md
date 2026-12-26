@@ -937,7 +937,7 @@ The LLM is prompted with them and `sanitizeReply` enforces them deterministicall
 
 ## 8. Checkout recovery
 
-Every minute `recoveryTick` checks the London clock. At `recovery.send_hour_london` (20) it runs once
+Every minute `recoveryTick` checks the London clock. At `recovery.send_hour_london` (20, which is 10pm in South Africa in winter; owner, 2026-12-26) it runs once
 per London date: pull checkouts (Shopify API or the rows fed by webhooks), pick eligible ones, render
 the owner-approved template, queue WhatsApp `new_chat` jobs spaced `spacing_seconds` apart that expire
 `window_minutes` after the start. No approved template means a dry run only. Replies thread into normal

@@ -4,6 +4,7 @@ import { $, html, raw, icon, setHTML, toast, toastError, friendly, unavailable, 
 
 const VARS = { '{first_name}': 'First name', '{product}': 'What they left', '{total}': 'Basket total', '{checkout_link}': 'Checkout link', '{shop}': 'Shop name' };
 const londonClock = (ts) => new Date(ts).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' });
+const hereClock = (ts) => new Date(ts).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 function countdown(ms) {
   const s = Math.max(0, Math.floor(ms / 1000));
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
@@ -55,7 +56,7 @@ export default {
           <div class="hero__top">
             <div class="ring" id="ring" style="--p:0"><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="ring__track" cx="18" cy="18" r="16" pathLength="100"/><circle class="ring__bar" cx="18" cy="18" r="16" pathLength="100"/></svg>${icon('i-recovery', 'ring__icon')}</div>
             <div class="stack hero__words">
-              <span class="eyebrow">Next run at ${londonClock(data.next_run_at)} UK time</span>
+              <span class="eyebrow">Next run at ${londonClock(data.next_run_at)} UK time${londonClock(data.next_run_at) === hereClock(data.next_run_at) ? '' : `, ${hereClock(data.next_run_at)} your time`}</span>
               <p class="hero__state num" id="count" aria-live="off">${countdown(data.next_run_at - Date.now())}</p>
               <p class="hero__sub">${live
                 ? (eligible.length ? `It will message up to ${plural(Math.min(eligible.length, s.daily_cap || eligible.length), 'person', 'people')} for real.` : 'Ready to send for real, but nobody is on the list yet.')
@@ -100,9 +101,9 @@ export default {
         <section class="card stack" id="rec-settings" aria-labelledby="set-h" data-lock="recovery_settings">
           <h2 class="eyebrow" id="set-h">Settings</h2>
           <form class="stack form" id="set-form" novalidate>
-            ${switchRow({ name: 'enabled', checked: s.enabled, label: 'Send checkout reminders', hint: `Every day at ${String(s.send_hour_london ?? 18).padStart(2, '0')}:00 UK time, by WhatsApp and by email when they left both` })}
+            ${switchRow({ name: 'enabled', checked: s.enabled, label: 'Send checkout reminders', hint: `Every day at ${String(s.send_hour_london ?? 20).padStart(2, '0')}:00 UK time, by WhatsApp and by email when they left both` })}
             <div class="grid grid--2">
-              ${field({ label: 'Send time (UK hour)', name: 'send_hour', type: 'number', value: s.send_hour_london ?? 18, attrs: 'min="0" max="23" inputmode="numeric"', hint: '18 is 6 in the evening UK time, which is 8pm in South Africa while the UK is on winter time. WhatsApp first. Email only when they have no WhatsApp.' })}
+              ${field({ label: 'Send time (UK hour)', name: 'send_hour', type: 'number', value: s.send_hour_london ?? 20, attrs: 'min="0" max="23" inputmode="numeric"', hint: '20 is 8 in the evening UK time, which is 10pm in South Africa while the UK is on winter time. WhatsApp first. Email only when they have no WhatsApp.' })}
               ${field({ label: 'Most messages per day', name: 'daily_cap', type: 'number', value: s.daily_cap, attrs: 'min="1" max="50" inputmode="numeric"', hint: 'Keep this small. New chats are what get numbers restricted.' })}
               <div class="field"><span class="field__label" id="gap-l">Wait between messages (minutes)</span><div class="row"><input class="input" type="number" name="space_min" aria-label="Shortest wait in minutes" min="1" max="60" inputmode="numeric" value="${Math.round(spacing[0] / 60)}"><span class="muted">to</span><input class="input" type="number" name="space_max" aria-label="Longest wait in minutes" min="1" max="120" inputmode="numeric" value="${Math.round(spacing[1] / 60)}"></div><p class="field__hint">A random gap looks like a person, not a machine.</p></div>
             </div>
@@ -122,7 +123,7 @@ export default {
             ${p.items?.length ? html`<p class="meta">Left: ${p.items.map((i) => `${i.quantity > 1 ? i.quantity + ' x ' : ''}${i.title}`).join(', ')}</p>` : ''}
             ${p.preview_text ? html`<div class="thread"><div class="msg msg--agent"><div class="bubble">${p.preview_text}</div></div></div>` : html`<p class="meta">No preview yet. Write the message above.</p>`}
             <div><button type="button" class="btn btn--ghost btn--sm" data-action="skip" data-id="${p.id}">Do not message ${p.first_name || 'this one'}</button></div>
-          </li>`)}</ul>` : html`<p class="voice muted pad">When someone leaves a checkout with a phone number, they show up here before ${String(s.send_hour_london ?? 18).padStart(2, '0')}:00 UK time.</p>`}
+          </li>`)}</ul>` : html`<p class="voice muted pad">When someone leaves a checkout with a phone number, they show up here before ${String(s.send_hour_london ?? 20).padStart(2, '0')}:00 UK time.</p>`}
         </section>
 
         ${skipped.length ? html`<details class="card fold"><summary><span class="eyebrow">Left out (${skipped.length})</span><span class="meta">and why</span></summary>
@@ -133,7 +134,7 @@ export default {
           ${runs.length ? html`<ul class="rows">${runs.map((r) => html`<li class="rowline rowline--run"><span class="num meta">${dayClock(r.started_at)}</span>
             <span class="tag ${r.status === 'error' ? 'tag--down' : r.summary?.mode === 'live' ? 'tag--live' : ''}">${r.status === 'error' ? 'Failed' : r.status === 'running' ? 'Running' : r.summary?.mode === 'live' ? 'Sent for real' : 'Practice'}</span>
             <span class="muted break">${r.summary?.line || `${num(r.queued)} queued, ${num(r.skipped)} left out`}</span></li>`)}</ul>`
-            : html`<p class="voice muted pad">No runs yet. The first one happens at ${String(s.send_hour_london ?? 18).padStart(2, '0')}:00 UK time, or press "Run a dry run now".</p>`}
+            : html`<p class="voice muted pad">No runs yet. The first one happens at ${String(s.send_hour_london ?? 20).padStart(2, '0')}:00 UK time, or press "Run a dry run now".</p>`}
         </section>`);
       tickClock();
     }

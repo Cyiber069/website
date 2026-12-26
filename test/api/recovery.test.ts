@@ -668,6 +668,20 @@ describe('the run', () => {
     for (const j of await recoveryJobs()) expect(j.not_before).toBeLessThan(j.expires_at);
   });
 
+  it('sends for real on its own at the send hour, and only once that day', async () => {
+    const id = await seed();
+    await goLive();
+    const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
+    await setRecovery({ send_hour_london: hour, window_minutes: 180 });
+    try {
+      await cron();
+      await cron();
+      const runs = (await sql(`SELECT status, queued FROM recovery_runs WHERE trigger = 'schedule'`)).data.results;
+      expect(runs).toEqual([{ status: 'done', queued: 1 }]);
+      expect((await recoveryJobs()).filter((j: any) => j.channel === 'whatsapp').map((j: any) => j.ref_id)).toEqual([id]);
+    } finally { await setRecovery({ send_hour_london: (hour + 12) % 24 }); }
+  });
+
   it('leaves the daily schedule alone outside the send hour', async () => {
     await seed();
     await goLive();

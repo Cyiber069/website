@@ -11,7 +11,7 @@ const fx: FxRates = { date: '2026-11-20', fetched_at: 0, rates: { EUR: 1.17, USD
 describe('currency from the phone number', () => {
   it('reads the country code', () => {
     expect(countryFromPhone('+353871234567')?.currency).toBe('EUR');
-    expect(countryFromPhone('+4915238452770')?.currency).toBe('EUR');
+    expect(countryFromPhone('+4915100000001')?.currency).toBe('EUR');
     expect(countryFromPhone('+447501483801')?.currency).toBe('GBP');
     expect(countryFromPhone('+12025550123')?.currency).toBe('USD');
     expect(countryFromPhone('+41791234567')?.currency).toBe('CHF');
@@ -75,7 +75,7 @@ describe('prices and speeds for a customer abroad, filled in by code', () => {
   it('adds the euro price and km/h for an Irish number', () => {
     expect(localise('Our best bundle is the 5000W, around 50 to 60+ mph, from £819, and it ships fast.', '+353871234567', rates))
       .toBe('Our best bundle is the 5000W, around 50 to 60+ mph (80 to 97+ km/h), from £819 (about €975), and it ships fast.');
-    expect(localise('The 2000W does around 32 to 38 mph.', '+4915238452770', rates)).toContain('32 to 38 mph (51 to 61 km/h)');
+    expect(localise('The 2000W does around 32 to 38 mph.', '+4915100000001', rates)).toContain('32 to 38 mph (51 to 61 km/h)');
   });
   it('leaves what is already there, links, UK numbers and unknown numbers alone', () => {
     const done = 'From £819 (about €975), around 80 to 97+ km/h (50 to 60+ mph). https://acxebikes.com/products/acx-5000w-bundle';

@@ -171,7 +171,7 @@ export default {
       }
       const old = data.old_laptops || [];
       $('#old-laptop', body).hidden = !old.length;
-      $('#old-laptop', body).textContent = old.length ? `${old.join(' and ')} ${old.length > 1 ? 'have' : 'has'} an old extension. Update it so an answer you type in WhatsApp clears the item here.` : '';
+      setHTML($('#old-laptop', body), old.length ? html`<span>${old.join(' and ')} ${old.length > 1 ? 'have' : 'has'} an old extension. Update it so an answer you type in WhatsApp clears the item here. <a href="/acx-agent-extension.zip" download>Download the new one</a></span>` : '');
       $('#lead', body).textContent = open.length ? `${plural(open.length, 'customer is', 'customers are')} waiting on you. Oldest first.` : review.length ? 'No questions. Just drafts to check.' : later.length ? 'Nothing urgent. Just small things for when you have time.' : 'Sent. Nobody else is waiting.';
       const sig = (u) => JSON.stringify([u._sent || 0, u.draft, u.question, u.customer_message, u.recent?.length, photosOf(u).map((m) => [m.media.id, m.media.description || '']), voicesOf(u).map((m) => m.voice.transcript), heat(u.created_at), u.discount]);
       syncList($('#open-list', body), [...held.filter((u) => !u.can_wait), ...open], { key: (u) => u.id, render: urgentCard, sig });

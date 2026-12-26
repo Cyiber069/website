@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { londonDateTimeToTs, londonOffsetMinutes, londonTime, nextLondonHour } from '../../src/lib/time';
+import { DEFAULT_SETTINGS } from '../../src/lib/settings';
 
 const utc = (s: string) => Date.parse(s);
 
@@ -9,6 +10,11 @@ describe('Europe/London clock', () => {
     expect(londonTime(utc('2026-07-01T19:00:00Z'))).toMatchObject({ date: '2026-07-01', hour: 20, minute: 0 });
     expect(londonOffsetMinutes(utc('2026-01-10T12:00:00Z'))).toBe(0);
     expect(londonOffsetMinutes(utc('2026-07-10T12:00:00Z'))).toBe(60);
+  });
+
+  it('sends checkout reminders at 10pm in South Africa', () => {
+    const next = nextLondonHour(utc('2026-12-26T09:00:00Z'), DEFAULT_SETTINGS.recovery.send_hour_london);
+    expect(new Date(next).toLocaleTimeString('en-GB', { timeZone: 'Africa/Johannesburg' })).toBe('22:00:00');
   });
 
   it('turns a London wall time into the right instant all year', () => {

@@ -172,7 +172,7 @@
  {
   "id": "germany-throttle",
   "channel": "whatsapp",
-  "phone": "+4915238452770",
+  "phone": "+4915100000001",
   "turns": [
    [
     "customer",
@@ -270,7 +270,7 @@
  {
   "id": "battery-euros",
   "channel": "whatsapp",
-  "phone": "+4915238452770",
+  "phone": "+4915100000001",
   "turns": [
    [
     "customer",
@@ -353,7 +353,7 @@
  {
   "id": "xmas-sale",
   "channel": "whatsapp",
-  "phone": "+447517124642",
+  "phone": "+447700900801",
   "turns": [
    [
     "customer",
@@ -365,7 +365,7 @@
  {
   "id": "which-bag",
   "channel": "whatsapp",
-  "phone": "+32469257529",
+  "phone": "+32470000001",
   "turns": [
    [
     "customer",
@@ -377,7 +377,7 @@
  {
   "id": "frame-medium",
   "channel": "whatsapp",
-  "phone": "+48507537590",
+  "phone": "+48500000001",
   "turns": [
    [
     "agent",
