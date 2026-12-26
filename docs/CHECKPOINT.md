@@ -25,6 +25,8 @@ Updated 2026-12-26. Keep this short: what is live, decisions, next action. Priva
 - No family and no personal details in his memory.
 - Credits are short: cheapest model for small work.
 - Marketing videos: loud and cheeky, no lectures. Prices only from the shop, and no made up reviews, results, stock or end dates.
+- The ding on the MacBook was Facebook, not Jarvis (owner, 2026-12-26). Do not look for it in Jarvis again.
+- Asked to update Jarvis: only update him. No sample videos unasked. The owner did not like the first sample (blue ground, yellow marks, shop pictures).
 
 ## Waiting for the owner
 - Paste the install line one more time on the MacBook. From then on Jarvis brings in each push by himself (`heal.mjs`), only new parts need the line again. Then scan the WhatsApp Business code once, download the new memory pack from the chat (it goes in by itself from Downloads). If something fails read `~/Jarvis/jarvis.log`.
