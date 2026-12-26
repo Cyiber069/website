@@ -10,6 +10,7 @@ import { watchHealth, watchUsageOnly } from './pipeline/monitor';
 import { sweepConversations } from './pipeline/inbound';
 import { sweepAnswered, sweepOutbox } from './pipeline/outbox';
 import { syncStore } from './kb';
+import { waitingTick } from './pipeline/waiting';
 import { recoveryTick } from './recovery';
 import { salesTick } from './sales';
 import { popupTick } from './sales/popup';
@@ -93,4 +94,6 @@ export async function runCron(env: Env, opts: { now?: number } = {}): Promise<vo
   if (!busy && background) await safely('teach-me', () => harvestGaps(env, now));
   // Today's exchange rates from pounds, once a day (one fetch, one write).
   if (!busy && background) await safely('fx-rates', () => refreshRates(env, now));
+  // The line on an Urgent card that says what the customer is waiting for, one card a minute.
+  if (!busy && background) await safely('urgent-line', () => waitingTick(env, now));
 }

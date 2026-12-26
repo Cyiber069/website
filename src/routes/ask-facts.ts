@@ -23,7 +23,7 @@ export async function shopNow(env: Env, now: number): Promise<string> {
     todayStats(db, day, now),
     all<{ category: string; n: number }>(db, `SELECT category, COUNT(*) AS n FROM urgent WHERE status = 'open' GROUP BY category`),
     all<{ question: string; category: string; channel: string; created_at: number; title: string; display_name: string }>(db,
-      `SELECT u.question, u.category, u.channel, u.created_at, c.title, ct.display_name FROM urgent u JOIN conversations c ON c.id = u.conversation_id JOIN contacts ct ON ct.id = c.contact_id
+      `SELECT COALESCE(u.waiting || ' ' || COALESCE(u.waiting_facts, ''), u.question) AS question, u.category, u.channel, u.created_at, c.title, ct.display_name FROM urgent u JOIN conversations c ON c.id = u.conversation_id JOIN contacts ct ON ct.id = c.contact_id
        WHERE u.status = 'open' ORDER BY (u.category = 'refund_return') DESC, u.category IN (SELECT value FROM json_each(?)) ASC, u.created_at ASC LIMIT 8`, JSON.stringify(CAN_WAIT)),
     all<{ title: string; display_name: string; channel: string; needs_reply_since: number }>(db,
       `SELECT c.title, ct.display_name, c.channel, c.needs_reply_since FROM conversations c JOIN contacts ct ON ct.id = c.contact_id
@@ -46,7 +46,7 @@ export async function shopNow(env: Env, now: number): Promise<string> {
     `Time now: ${String(lt.hour).padStart(2, '0')}:${String(lt.minute).padStart(2, '0')} UK time.`,
     `Agent: ${settings.agent.enabled ? 'on' : 'OFF, nothing is being sent'}. ${Object.entries(settings.channels).map(([k, v]) => `${CHANNEL[k] ?? k}: ${v.mode === 'auto' ? 'answers on its own' : v.mode === 'review' ? 'you approve each reply' : v.mode}`).join('. ')}.`,
     `Today: ${today.inbound_today} customer messages in ${today.conversations_today} chats, ${today.sent_today} messages sent (${today.auto_today} by the agent on its own), ${today.escalated_today} passed to you.`,
-    `Urgent cards that need the owner today: ${cards(false)}. Small ones that can wait: ${cards(true)}.${urgent.length ? ` Oldest first, refunds on top:\n${urgent.map((u) => `  - ${u.title || u.display_name || 'A customer'} on ${CHANNEL[u.channel] ?? u.channel}, ${ago(now - u.created_at)} ago, ${u.category.replace(/_/g, ' ')}: ${clip(u.question, 160)} (customer content)`).join('\n')}` : ''}`,
+    `Urgent cards that need the owner today: ${cards(false)}. Small ones that can wait: ${cards(true)}.${urgent.length ? ` Oldest first, refunds on top:\n${urgent.map((u) => `  - ${u.title || u.display_name || 'A customer'} on ${CHANNEL[u.channel] ?? u.channel}, ${ago(now - u.created_at)} ago, ${u.category.replace(/_/g, ' ')}: ${clip(u.question, 260)} (customer content)`).join('\n')}` : ''}`,
     `Replies waiting for your approval: ${review?.n ?? 0}.`,
     waiting.length ? `Chats with a customer message and no answer for over 10 minutes:\n${waiting.map((w) => `  - ${w.title || w.display_name || 'A customer'} on ${CHANNEL[w.channel] ?? w.channel}, waiting ${ago(now - w.needs_reply_since)}`).join('\n')}` : 'No chat has been waiting over 10 minutes for an answer.',
   ];
@@ -110,7 +110,7 @@ export async function findChats(db: D1Database, text: string, now: number): Prom
   for (const { row, how } of [...found.values()].slice(0, 2)) {
     const [msgs, card, jobs, seen] = await Promise.all([
       all<{ id: string; direction: string; author: string; body: string; kind: string; ts: number }>(db, 'SELECT id, direction, author, body, kind, ts FROM messages WHERE conversation_id = ? ORDER BY ts DESC, created_at DESC LIMIT 24', row.id),
-      one<{ question: string; category: string; reason: string | null; created_at: number }>(db, `SELECT question, category, reason, created_at FROM urgent WHERE conversation_id = ? AND status = 'open' LIMIT 1`, row.id),
+      one<{ question: string; category: string; reason: string | null; created_at: number }>(db, `SELECT COALESCE(waiting || ' ' || COALESCE(waiting_facts, ''), question) AS question, category, reason, created_at FROM urgent WHERE conversation_id = ? AND status = 'open' LIMIT 1`, row.id),
       all<{ status: string; last_error: string | null; source: string }>(db, 'SELECT status, last_error, source FROM outbox WHERE conversation_id = ? ORDER BY created_at DESC LIMIT 3', row.id),      // What the agent saw or heard in their photos, videos and voice notes (saved when it looked, no new AI call).
       all<{ message_id: string; kind: string; description: string }>(db, `SELECT message_id, kind, description FROM media WHERE conversation_id = ? AND description IS NOT NULL AND description != '' ORDER BY created_at DESC LIMIT 12`, row.id),
     ]);

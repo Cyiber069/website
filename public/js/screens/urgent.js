@@ -35,13 +35,13 @@ function urgentCard(u) {
   return html`<article class="ucard" data-heat="${heat(u.created_at)}" data-since="${u.created_at}" aria-labelledby="q-${id}">
     <header class="ucard__head">${chBadge(u.channel)}<a class="ucard__who" href="#/inbox/${u.conversation_id}">${u.customer}</a><span class="ucard__wait"><span class="sr-only">Waiting </span>${timeTag(u.created_at, 'wait')}</span></header>
     ${u.category === 'refund_return' ? html`<p class="banner banner--down" role="note" style="margin:0"><b>Refund or chargeback. Answer this first.</b> The agent has not replied and will not reply to this customer until you do.</p>` : ''}
-    <p class="ucard__why" style="margin:0"><b>${u.can_wait ? 'What they asked' : 'What is urgent'}</b></p>
-    <p class="ucard__q" id="q-${id}">${u.question || quote(u.customer_message)}</p>
-    <p class="ucard__why"><b>Why:</b> ${WHY[u.reason] || u.reason || WHY.unknown}</p>
+    <p class="ucard__why" style="margin:0"><b>${u.waiting ? 'What they are waiting for' : u.can_wait ? 'What they asked' : 'What is urgent'}</b></p>
+    <p class="ucard__q" id="q-${id}">${u.waiting || u.question || quote(u.customer_message)}</p>
+    ${u.waiting ? (u.waiting_facts ? html`<p class="ucard__why"><b>Good to know:</b> ${u.waiting_facts}</p>` : '') : html`<p class="ucard__why"><b>Why:</b> ${WHY[u.reason] || u.reason || WHY.unknown}</p>`}
     ${showQuestion ? html`<p class="ucard__why"><b>Their last message:</b> ${quote(latest(u.customer_message))}</p>` : ''}
     ${told(u) ? html`<p class="ucard__why"><b>The agent only told them this so far:</b> ${quote(told(u))} They still need your answer.</p>` : ''}
     ${photoRow(u)}${voiceRow(u)}
-    ${u.recent?.length ? html`<details class="ucard__ctx"><summary>Recent chat (${u.recent.length})</summary><div class="thread thread--mini">${bubbles(u.recent)}</div></details>` : ''}
+    ${u.recent?.length ? html`<details class="ucard__ctx"><summary>Recent chat (${u.recent.length})</summary>${u.waiting && u.question ? html`<p class="ucard__why"><b>The agent's first note:</b> ${u.question}</p>` : ''}<div class="thread thread--mini">${bubbles(u.recent)}</div></details>` : ''}
     ${u.category === 'discount_code' ? codeBlock(u) : ''}
     ${u.draft ? html`<div class="draft"><span class="eyebrow">Suggested reply</span><p class="draft__text">${u.draft}</p>
       <div class="wrap"><button type="button" class="btn btn--sm" data-action="send-draft" data-id="${id}">Send this draft</button><button type="button" class="btn btn--ghost btn--sm" data-action="edit-draft" data-id="${id}">Edit it first</button></div></div>` : ''}
@@ -173,7 +173,7 @@ export default {
       $('#old-laptop', body).hidden = !old.length;
       setHTML($('#old-laptop', body), old.length ? html`<span>${old.join(' and ')} ${old.length > 1 ? 'have' : 'has'} an old extension. Update it so an answer you type in WhatsApp clears the item here. <a href="/acx-agent-extension.zip" download>Download the new one</a></span>` : '');
       $('#lead', body).textContent = open.length ? `${plural(open.length, 'customer is', 'customers are')} waiting on you. Oldest first.` : review.length ? 'No questions. Just drafts to check.' : later.length ? 'Nothing urgent. Just small things for when you have time.' : 'Sent. Nobody else is waiting.';
-      const sig = (u) => JSON.stringify([u._sent || 0, u.draft, u.question, u.customer_message, u.recent?.length, photosOf(u).map((m) => [m.media.id, m.media.description || '']), voicesOf(u).map((m) => m.voice.transcript), heat(u.created_at), u.discount]);
+      const sig = (u) => JSON.stringify([u._sent || 0, u.draft, u.question, u.waiting, u.waiting_facts, u.customer_message, u.recent?.length, photosOf(u).map((m) => [m.media.id, m.media.description || '']), voicesOf(u).map((m) => m.voice.transcript), heat(u.created_at), u.discount]);
       syncList($('#open-list', body), [...held.filter((u) => !u.can_wait), ...open], { key: (u) => u.id, render: urgentCard, sig });
       $('#later-wrap', body).hidden = !later.length && !held.some((u) => u.can_wait);
       syncList($('#later-list', body), [...held.filter((u) => u.can_wait), ...later], { key: (u) => u.id, render: urgentCard, sig });

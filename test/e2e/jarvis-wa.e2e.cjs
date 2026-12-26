@@ -1,5 +1,6 @@
 // The WhatsApp Business of Jarvis (public/jarvis/wa.cjs) in the real Electron, against the WhatsApp mock of the extension tests. Under a minute.
 //   xvfb-run -a <electron 45> test/e2e/jarvis-wa.e2e.cjs --no-sandbox
+// Before noon run it with TZ=Asia/Tokyo: the mock writes yesterday's messages as a clock time, the real WhatsApp says Yesterday.
 const electron = require('electron');
 const assert = require('node:assert/strict');
 const { existsSync, mkdtempSync, readFileSync, rmSync } = require('node:fs');
@@ -70,8 +71,8 @@ async function main() {
 
   await page(() => { window.swap = (e) => { if (e.target.closest('[role="row"]')?.querySelector('[title="Jake Miller"]')) { e.stopImmediatePropagation(); mock.open('Lena'); } }; document.addEventListener('mousedown', window.swap, true); });
   await none(wa.send('Jake Miller', 'x'), /did not open/); await page(() => document.removeEventListener('mousedown', window.swap, true));
-  await page(() => { window.t = setInterval(() => { if (document.querySelector('#main [aria-label="Send"]')) document.querySelector('[data-testid="conversation-info-header-chat-title"]').textContent = 'Lena'; }, 5); });
-  await none(wa.send('Jake Miller', 'secret'), /Another chat/); await page(() => clearInterval(window.t)); assert.ok((await page(() => mock.chats())).every((c) => !c.draft.includes('secret'))); pass('a wrong header is refused, before typing and before sending');
+  await page(() => { const at = () => document.querySelector('[data-testid="conversation-info-header-chat-title"]'); window.t = new MutationObserver(() => { if (document.querySelector('#main [aria-label="Send"]') && at().textContent !== 'Lena') at().textContent = 'Lena'; }); window.t.observe(document.body, { subtree: true, childList: true, attributes: true }); });
+  await none(wa.send('Jake Miller', 'secret'), /Another chat/); await page(() => window.t.disconnect()); assert.ok((await page(() => mock.chats())).every((c) => !c.draft.includes('secret'))); pass('a wrong header is refused, before typing and before sending');
 
   await page(() => { window.eat = (e) => { if (e.target.closest('.send-slot')) e.stopImmediatePropagation(); }; document.addEventListener('click', window.eat, true); });
   await none(wa.send('Jake Miller', 'dead button'), /was not sent/); await page(() => document.removeEventListener('click', window.eat, true)); assert.equal(await page(() => mock.chats().find((c) => c.title === 'Jake Miller').draft), ''); pass('a dead Send button: not sent, and the box is empty again');

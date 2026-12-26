@@ -2,7 +2,7 @@
 // an open card moves it to the top, a refund demand reaches the owner with the AI down, and a buyer who
 // says "scam" or "my bank" is not treated as a refund case.
 import { describe, expect, it } from 'vitest';
-import { api, finish, inbound, sql, unique } from '../helpers/client';
+import { api, cron, finish, inbound, sql, unique } from '../helpers/client';
 
 const wa = () => `${unique('4478')}@c.us`;
 const msg = (body: string) => ({ external_id: unique('m'), direction: 'in' as const, body });
@@ -41,6 +41,27 @@ describe('urgent cards', () => {
     // Money back in the same chat: the same card, now on the list that needs the owner.
     await inbound('whatsapp', t, [msg('I want my money back now')]);
     expect(await mine(small.conversation_id)).toMatchObject({ category: 'refund_return', can_wait: false });
+  });
+
+  it('says what the customer is waiting for from the whole chat, and again when they write more', async () => {
+    await sql(`UPDATE urgent SET status = 'dismissed' WHERE status = 'open'`);
+    const t = wa();
+    const later = (id: string, body: string, ago: number) => sql(`INSERT INTO messages (id, conversation_id, direction, author, body, kind, status, ts, created_at) VALUES (?, ?, 'in', 'customer', ?, 'text', 'received', ?, ?)`, [unique('m'), id, body, Date.now() - ago, Date.now() - ago]);
+    const out = await inbound('whatsapp', t, [msg('unknown-question when does order 1050 arrive')]);
+    for (const j of out.jobs) await finish(j.id);
+    const id = out.conversation_id!;
+    const at = (ms: number) => sql('UPDATE conversations SET last_inbound_at = ?, needs_reply_since = NULL WHERE id = ?', [Date.now() - ms, id]);
+    const line = async () => { for (let i = 0; i < 3; i++) await cron(); return (await api('/api/urgent')).data.urgent.find((u: any) => u.conversation_id === id).waiting; };
+    expect(await line()).toBeNull(); // their message is not a minute old
+    await at(120_000);
+    expect(await line()).toContain('order 1050');
+    await later(id, 'any update?', 90_000);
+    expect(await line()).not.toContain('any update'); // nothing newer on the chat: not asked again
+    await sql('UPDATE urgent SET waiting_at = ? WHERE conversation_id = ?', [Date.now() - 600_000, id]);
+    await at(90_000);
+    const both = await line();
+    expect(both).toContain('order 1050');
+    expect(both).toContain('any update');
   });
 
   it('opens the refund card from the customer words when the AI fails', async () => {

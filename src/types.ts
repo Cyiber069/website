@@ -450,6 +450,8 @@ export interface UrgentRow {
   discount_id: string | null;
   /** The owner's note when they told the agent what is going on instead of typing the reply. */
   owner_note: string | null;
+  /** What the customer is waiting for, read from the whole chat (src/pipeline/waiting.ts). Null until it is written. */
+  waiting: string | null; waiting_facts: string | null; waiting_at: number | null;
 }
 
 export interface DeviceRow {

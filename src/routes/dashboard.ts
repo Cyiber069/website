@@ -104,7 +104,7 @@ async function urgentView(db: D1Database, rows: UrgentRow[], now: number) {
     const recent = recentBy.get(u.conversation_id) ?? [];
     const dc = u.discount_id ? dcById.get(u.discount_id) ?? null : null;
     out.push({
-      id: u.id, channel: u.channel, status: u.status, question: u.question, customer_message: u.customer_message,
+      id: u.id, channel: u.channel, status: u.status, question: u.question, waiting: u.waiting, waiting_facts: u.waiting_facts, customer_message: u.customer_message,
       reason: u.reason, category: u.category, can_wait: canWait(u.category), draft: u.status === 'open' ? u.polished_answer : null,
       owner_answer: u.owner_answer, owner_note: u.owner_note, sent_text: u.status !== 'open' ? u.polished_answer : null,
       created_at: u.created_at, answered_at: u.answered_at, sent_at: u.sent_at,

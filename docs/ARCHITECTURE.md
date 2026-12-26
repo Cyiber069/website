@@ -648,6 +648,9 @@ The owner locks a settings box with a PIN so it cannot be changed, on every devi
    with an alert, when something serious comes in. A made up figure or link no longer parks the reply: that sentence comes out,
    the rest is sent and the question goes on Teach me. `asksMoneyBack` leaves out buyers still deciding ("if it doesn't fit can
    I get a refund", "I got scammed before"). `checkedTotals` lets a price plus delivery, less ACX27, through as one number.
+   What they are waiting for (owner, 2026-12-26): `waitingTick` (`src/pipeline/waiting.ts`, cron, one card a minute, cheapest Claude model,
+   usage `urgent_line`) reads the whole chat of an open card and writes `urgent.waiting` and `urgent.waiting_facts`, again when the customer
+   writes more. The card shows them on top; the agent's first note (`question`) moves under Recent chat. A failed try waits for the half hour.
 7. An escalation opens an Urgent item only when the chat has no open one (one conditional insert), so two overlapping runs
    never send two holding lines or alert twice. Answering on Urgent cancels a one part holding line that has not gone out.
    A chat whose brain call failed there waits 5 min or more (`retry_at`, `brainBackoffMs`) so it never holds up the chats
