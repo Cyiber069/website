@@ -433,7 +433,7 @@ Template variables: `{first_name}` `{product}` `{total}` `{checkout_link}` `{sho
 * `POST /api/discounts/:id/approve { message_text?, confirm_exists? }` -> `{ ok, discount, already_queued, shopify, parts }`. The Urgent "Approve code" button: same as send (409 `needs_confirm` when Shopify says no and nothing is confirmed), job `source: 'discount'`, then closes the Urgent item that points at the draft.
 * `DELETE /api/discounts/:id` drafts only (409 `not_a_draft` otherwise).
 * `GET /api/discounts` also returns `settings` (the `discounts` group) and each row's `made_by`. `defaults` follow the settings.
-* Settings group `discounts` (`PUT /api/settings/discounts`, checked by `checkDiscountPatch`): `mode` `auto` | `ask` | `off` (default `auto`), `amount` 20, `currency` GBP, `applies_to`, `message` (template with `{CODE}` and `{AMOUNT}`, must contain `{CODE}`), `daily_cap` 10, `one_per_customer` true.
+* Settings group `discounts` (`PUT /api/settings/discounts`, checked by `checkDiscountPatch`): `mode` `auto` | `ask` | `off` (default `auto`), `amount` 20, `currency` GBP, `applies_to`, `message` (template with `{CODE}` and `{AMOUNT}`, must contain `{CODE}`), `daily_cap` 10, `one_per_customer` false (owner, 2026-12-28: someone who asks to change their code gets a new one and both stay live).
 
 Create and send live in `src/discounts/index.ts` (`insertDiscount`, `makeLive`, `queueDiscountMessage`, `liveThenSend`) and are shared by the routes and the agent. In test mode only, the state key `test_fake_shopify` (`"created"` or `"taken"`) stands in for Shopify (`shopifyCreator`).
 

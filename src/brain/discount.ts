@@ -31,6 +31,7 @@ const SYSTEM = `You read the end of a chat between an ebike shop and one of its 
 Decide one thing: in their unanswered messages, is the customer asking the shop to make them their own personal discount code, creator code or sponsorship code (for example a creator who wants a code for their followers)?
 Read all the unanswered customer messages together as one request, with the chat before them for context. People split a request over several short messages, and the shop may already have asked them what they want their code to be. For example "hey can it be" then "acxjohn" is a request for the code acxjohn, and "I want a code" earlier, then the shop asking what it should be, then "make it JAKE20" is a request for JAKE20.
 wants_code is true only for that. It is false when they ask whether a sale is on or whether there is a discount code, ask for a generic discount for themselves, ask about or report a problem with a code that already exists (for example "my code didn't work" or "I used code SUMMER10"), tell the shop their username or handle for another reason, or just mention a code.
+A customer who already has a code and asks to change it, rename it or swap it for a different one is asking for a new code: wants_code is true and code is the new name they typed (for example "can I change the name for my code to rider_sam" gives "rider_sam"). The shop makes the new one and the old one stays.
 code is the exact code they want, copied exactly as they typed it, keeping upper and lower case, dots, underscores and dashes (for example "User_1.5kw" stays "User_1.5kw"), when they name one (for example "I would like to make my discount code MACCA5" gives "MACCA5"). Only ever copy a code the customer typed themselves. Use null when they did not name one, or when it is unclear which word is the code.
 confidence is how sure you are of both answers, from 0 to 1.
 Reply with the JSON object only.`;
@@ -38,10 +39,10 @@ Reply with the JSON object only.`;
 const STOP = new Set(['UK', 'USA', 'OK', 'LOL', 'PLS', 'PLZ', 'THX', 'ACX', 'EBIKE', 'EBIKES', 'TIKTOK', 'DM', 'DMS', 'BIO', 'GBP', 'IM', 'HI', 'HEY', 'YO']);
 
 // Mock wording only (test mode). The real model reads the chat itself.
-const MOCK_REQUEST = /\b(discount|creator|sponsor(ship)?|promo|affiliate)\s+code\b|\bcoupon\b|\bmy own code\b|\bmake (me )?a code\b|\b(want|get|need|like)( me)? (a|my( own)?) (personal |own )?code\b/;
+const MOCK_REQUEST = /\b(discount|creator|sponsor(ship)?|promo|affiliate)\s+code\b|\bcoupon\b|\bmy own code\b|\bmake (me )?a code\b|\bchange (the name (for|of) )?my code\b|\b(want|get|need|like)( me)? (a|my( own)?) (personal |own )?code\b/;
 const MOCK_NOT_A_REQUEST = /\b(didn'?t|doesn'?t|does not|did not|won'?t|not) work|\bnot working\b|\bfailed\b|\binvalid\b|\bexpired\b|\bused (the |my |a |code )|\bat checkout\b|\b(is|are) there (a |any )?(discount|promo|coupon)|\b(do|have) you (have |got )?(any|a) (discount|promo|coupon)|\bany (discount|promo|coupon)/;
 const MOCK_SHOP_ASKS = /\b(what|which)\b[^?]{0,30}\b(want|like|should)\b[^?]{0,30}\bcode\b|\bcode to be\b|\bwhat should (it|your code) be\b/;
-const MOCK_PICK = /\b(?:code (?:is|be|as)|make it|call it|can it be|it'?s|its|should be|i want|i'?d like)\s+["'“‘]?([A-Za-z0-9][A-Za-z0-9._-]{1,28}[A-Za-z0-9])/i;
+const MOCK_PICK = /\b(?:code (?:is|be|as|to)|make it|call it|can it be|it'?s|its|should be|i want|i'?d like)\s+["'“‘]?([A-Za-z0-9][A-Za-z0-9._-]{1,28}[A-Za-z0-9])/i;
 
 /** Deterministic stand in for tests (ACX_TEST_MODE=1). Tests rely on these triggers. */
 export function mockDiscountRequest(history: HistoryMessage[]): DiscountRequest {

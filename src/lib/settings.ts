@@ -105,7 +105,7 @@ export const DEFAULT_SETTINGS: Settings = {
     applies_to: 'bundles and batteries',
     message: "Your discount code {CODE} is now live!! It's £{AMOUNT} off all bundles and batteries",
     daily_cap: 10,
-    one_per_customer: true,
+    one_per_customer: false,
   },
   // Selling (src/sales): one message to a buyer who went quiet, and the sales style in the prompt.
   sales: {

@@ -11,7 +11,7 @@ What the creator does:
 They add our link to their bio and tag us in their clips.
 
 Codes are 3 to 30 long with no spaces. Letters, numbers and symbols like @ _ - . are fine.
-One code per creator.
+A creator who wants a different code gets a new one with the name they ask for. The old one stays live too.
 If someone wants a code but has not said what it should be, ask them what they want their code to be.
 Never tell anyone a code is live until the shop has made it. The shop sends a message when the code is live.
 There is no sponsorship email. Details and screenshots go in the TikTok chat or on WhatsApp.

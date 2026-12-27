@@ -280,8 +280,9 @@ describe('agent makes discount codes', () => {
     expect((await api('/api/discounts')).data.discounts.find((d: any) => d.id === row.id).status).toBe('sent');
   });
 
-  it('one code per customer: a second code for the same person goes to the owner', async () => {
+  it('a customer who asks to change their code gets a new one, and the old one stays live', async () => {
     await fakeShopify('created');
+    await setDiscounts({ one_per_customer: false });
     const first = newCode('ONE');
     const { res, thread, handle, msgId } = await ask(`can i get a discount code ${first}`);
     expect(res.action).toBe('reply');
@@ -291,15 +292,13 @@ describe('agent makes discount codes', () => {
       { external_id: msgId, direction: 'in' as const, body: `can i get a discount code ${first}` },
       { direction: 'out' as const, body: TEMPLATE(first) },
     ];
-    const next = await ask(`actually can my discount code be ${second}`, handle, thread, before);
-    expect(next.res.action).toBe('escalate');
+    const next = await ask(`yo can i change the name for my code to ${second}`, handle, thread, before);
+    expect(next.res.action, JSON.stringify(next.res)).toBe('reply');
     const convId = res.conversation_id!;
-    expect(await codeJobs(convId)).toHaveLength(1);
+    expect(await codeJobs(convId)).toHaveLength(2);
     const rows = await rowsFor(convId);
-    const [u] = await urgentFor(convId);
-    expect(u?.reason, JSON.stringify(next.res)).toContain(`already have the code ${first}`);
-    expect(rows.map((r: any) => [r.code, r.status])).toEqual([[first, 'live'], [second, 'draft']]);
-    expect(u.reason).toContain(`already have the code ${first}`);
+    expect(rows.map((r: any) => r.code)).toEqual([first, second]);
+    expect(await urgentFor(convId)).toHaveLength(0);
     for (const job of next.res.jobs) await finish(job.id);
   });
 
@@ -397,8 +396,8 @@ describe('code request rules (no server)', async () => {
     expect(planCodeRequest({ ...base, settings: { ...base.settings, mode: 'off' } }).kind).toBe('none');
     expect(planCodeRequest({ ...base, request: { ...base.request, confidence: 0.5 } }).kind).toBe('park');
     expect(planCodeRequest({ ...base, taken_here: true }).kind).toBe('park');
-    expect(planCodeRequest({ ...base, contact_code: 'OLD1' }).kind).toBe('park');
-    expect(planCodeRequest({ ...base, contact_code: 'OLD1', settings: { ...base.settings, one_per_customer: false } }).kind).toBe('create');
+    expect(planCodeRequest({ ...base, contact_code: 'OLD1' }).kind).toBe('create');
+    expect(planCodeRequest({ ...base, contact_code: 'OLD1', settings: { ...base.settings, one_per_customer: true } }).kind).toBe('park');
     expect(planCodeRequest({ ...base, made_today: 10 }).kind).toBe('park');
     expect(planCodeRequest({ ...base, problem: 'rude' }).kind).toBe('park');
     expect(planCodeRequest({ ...base, request: { ...base.request, code: null }, code: null }).kind).toBe('ask_customer');

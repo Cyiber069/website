@@ -66,7 +66,7 @@ function settingsCard(s) {
         <textarea class="input" id="dc-set-msg" name="message" rows="3" maxlength="1000">${s?.message || ''}</textarea>
         <p class="field__hint">{CODE} becomes their code and {AMOUNT} the amount. Sent exactly as written.</p></div>
       <p class="form-error" role="alert" hidden></p>
-      <div class="wrap"><button type="submit" class="btn btn--primary">${icon('i-check')}Save</button><span class="meta">One code per customer. Bad words or just the shop name always come to you.</span></div>
+      <div class="wrap"><button type="submit" class="btn btn--primary">${icon('i-check')}Save</button><span class="meta">Bad words or just the shop name always come to you.</span></div>
     </form>
   </section>`;
 }
