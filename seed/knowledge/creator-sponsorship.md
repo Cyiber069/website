@@ -3,8 +3,8 @@
 ACX Ebikes sponsors creators on TikTok, WhatsApp and Gmail. This is the only deal (the owner, 2026-12-12).
 
 What the creator gets:
-A custom £20 code of their choice for their followers. It works on kits, bundles and batteries.
-5% commission on every kit sold through the code.
+A custom £20 code of their choice for their followers. It works on bundles and batteries.
+5% commission on every bundle sold through the code.
 £20 for every video that hits 15K views.
 
 What the creator does:

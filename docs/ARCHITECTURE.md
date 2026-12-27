@@ -425,7 +425,7 @@ Template variables: `{first_name}` `{product}` `{total}` `{checkout_link}` `{sho
 
 * `GET /api/discounts` -> `{ discounts: [{ id, conversation_id, contact_id, customer, channel, code, amount, currency, applies_to, expires_at, usage_limit, shopify_id, shopify_status, message_text, outbox_id, message_status, sent_at, status, error, created_at, updated_at }], shopify: { connected }, defaults: { amount, currency, applies_to, message } }`
 * `POST /api/discounts { conversation_id, code, amount?, applies_to?, expires_at?, usage_limit?, message_text?, send?, confirm_exists? }` -> 201 `{ discount, shopify: { ok, status, error_code, message, discount_status }, queued, needs_confirm }`.
-  Makes the code in Shopify when the API is connected (`discountCodeBasicCreate`, fixed amount, only the collections titled Kits, Bundles and Batteries, needs `write_discounts` and `read_products`).
+  Makes the code in Shopify when the API is connected (`discountCodeBasicCreate`, fixed amount, only the collections titled Bundles and Batteries, needs `write_discounts` and `read_products`).
   With `send: true` the message is queued only once the code is live (made in Shopify, or `confirm_exists: true` when the owner made it by hand). Otherwise the row stays a `draft` and `needs_confirm` is true.
   Errors `invalid_code` (3 to 30 of A to Z and 0 to 9), `invalid_amount` (1 to 500), `invalid_expiry` (`YYYY-MM-DD`, in the future), `invalid_usage_limit`, `conversation_not_found`, `code_taken` (409).
 * `POST /api/discounts/:id/send { message_text?, confirm_exists? }` -> `{ ok, discount, already_queued, shopify }`. Not live yet and no `confirm_exists`: Shopify is tried again, then 409 `needs_confirm`.

@@ -144,7 +144,7 @@ export interface DiscountSettings {
   /** Pounds off, fixed amount. */
   amount: number;
   currency: string;
-  /** Wording for the message and the knowledge note. In Shopify the code always covers Kits, Bundles and Batteries. */
+  /** Wording for the message and the knowledge note. In Shopify the code always covers Bundles and Batteries. */
   applies_to: string;
   /** What the customer gets once the code is live. {CODE} and {AMOUNT} are filled in. */
   message: string;

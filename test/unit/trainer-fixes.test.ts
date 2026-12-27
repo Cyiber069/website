@@ -127,7 +127,7 @@ describe('a thank you that names something is not cut in half', () => {
 
 // Owner's screenshot, 2026-12-23: the customer said they buy in 3 weeks and got "I don't have that exact detail on here so I won't guess on it".
 describe('never talks like support that does not know its own shop', () => {
-  const chat = (last: string, shop = 'The code ACX27 takes an extra £30 off kits, bundles and batteries at checkout') => [inMsg('how can I get a discount code'), { ...inMsg(shop), direction: 'out', author: 'agent' } as HistoryMessage, inMsg(last)];
+  const chat = (last: string, shop = 'The code ACX27 takes an extra £30 off bundles and batteries at checkout') => [inMsg('how can I get a discount code'), { ...inMsg(shop), direction: 'out', author: 'agent' } as HistoryMessage, inMsg(last)];
   const run = (over: Partial<RawDecision>, history: HistoryMessage[], final = true) => {
     const d: RawDecision = { action: 'reply', parts: [], confidence: 0.9, escalate: null, flags, kb_refs: [], note: '', ...over };
     const input: DecideInput = { channel: 'tiktok', contact_name: null, subject: null, history, context_notes: [], now: NOW, mode: 'live' };

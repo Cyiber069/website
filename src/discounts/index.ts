@@ -10,7 +10,7 @@ import { emptyTarget, enqueue, type EnqueueInput } from '../pipeline/outbox';
 import { createShopifyDiscount, type DiscountInput, type DiscountResult } from '../shopify/discounts';
 
 export const DEFAULT_AMOUNT = 20;
-export const DEFAULT_APPLIES_TO = 'kits, bundles and batteries';
+export const DEFAULT_APPLIES_TO = 'bundles and batteries';
 
 export interface DiscountRow {
   id: string; conversation_id: string | null; contact_id: string | null; contact_name: string; channel: Channel;

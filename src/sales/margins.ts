@@ -41,10 +41,12 @@ export function profitAt(m: Margin, price: number, off: number): number {
   return money(paid - (m.fees ? 0 : paid * FEE_RATE) - m.cost);
 }
 
-/** ACX27 takes this much off kits, bundles and batteries. A code of the owner's replaces it at checkout. */
+/** ACX27 takes this much off bundles and batteries. A code of the owner's replaces it at checkout. */
 export const ACX27_OFF = 30;
 
 export interface Deal { off: number; profit: number | null; verdict: 'ask' | 'loss' | 'acx27' }
+/** A kit without a battery: no code works on it (owner, 2026-12-27). */
+export const isKit = (product: string | null): boolean => /\bkit\b/i.test(product ?? '') && !/bundle|batter/i.test(product ?? '');
 export type BuyerMoney = { product: string | null; price: number | null; delivery: number | null; budget: number | null };
 
 /** The discount that brings the price down to their budget, and whether we can afford it. Null when a number is missing. */

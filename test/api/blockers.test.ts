@@ -47,6 +47,14 @@ describe('what is stopping them from ordering', () => {
     expect((await answer(b.id, { yes: true, off: 60 })).data.error).toBe('not_open');
   });
 
+  it('never asks for a kit on its own: no code works on it', async () => {
+    const b = await buyer('kit-only over-budget 600');
+    expect(b.action).toBe('reply');
+    expect(b.said).toMatch(/can't go lower on the kit/);
+    expect(b.said).not.toContain('ACX27');
+    expect(await card(b.id)).toMatchObject({ ask: false, answer: 'kit' });
+  });
+
   it('a no sends the best price line', async () => {
     const b = await buyer('over-budget 590');
     expect((await answer(b.id, { yes: false })).status).toBe(200);

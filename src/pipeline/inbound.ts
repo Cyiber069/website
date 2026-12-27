@@ -870,13 +870,13 @@ export async function processConversation(env: Env, convId: string, device: Devi
     // price line at once and the owner is not asked. Anything else about a budget becomes a card with yes and no.
     const overBudget = decision.action === 'escalate' && decision.escalate?.category === 'budget';
     let blocker = decision.sales?.blocker ?? null;
-    let tooLow = false;
+    let settled: 'loss' | 'kit' | null = null;
     if (overBudget && !blocker) blocker = { reason: 'price', detail: decision.escalate!.question, budget: 0, currency: '', price: 0, delivery: 0, when: '' };
     if (blocker) blocker = { ...blocker, budget: await inPounds(db, blocker, contact.phone).catch(() => 0) };
     if (overBudget && !openUrgent) {
       const answer = await budgetReply(db, decision.sales?.product ?? conv!.sales_product ?? null, blocker!).catch((err) => { console.error('the budget sum failed', err); return null; });
       if (answer) {
-        tooLow = answer.loss;
+        settled = answer.answer;
         decision.action = 'reply';
         decision.escalate = null;
         decision.confidence = 1;
@@ -1003,7 +1003,7 @@ export async function processConversation(env: Env, convId: string, device: Devi
 
     // SALES: store the lead stage, product and any product link we sent (src/sales/leads.ts). Never blocks a reply.
     await recordSalesRead(db, conv!, decision.sales, salesSent, now).catch((err) => console.error('sales read not stored', err));
-    if (blocker && !moneyBack) await saveBlocker(db, convId, decision.sales?.product ?? conv!.sales_product ?? null, blocker, tooLow ? 'loss' : null, now).catch((err) => console.error('blocker not stored', err));
+    if (blocker && !moneyBack) await saveBlocker(db, convId, decision.sales?.product ?? conv!.sales_product ?? null, blocker, settled, now).catch((err) => console.error('blocker not stored', err));
 
     // Jobs may be leased to the laptop already: a failing clear (a database limit) must not lose them.
     // The lock then runs out by itself.

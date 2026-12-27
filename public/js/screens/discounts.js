@@ -4,7 +4,7 @@ import { get, post, put, del } from '../api.js';
 import { $, html, raw, icon, setHTML, chBadge, chName, toast, toastError, friendly, unavailable, skeletonCards, emptyState, busy, confirmDialog, timeTag, refreshTimes, syncList, segmented } from '../ui.js';
 
 const DEFAULT_AMOUNT = 20;
-const DEFAULT_APPLIES = 'kits, bundles and batteries';
+const DEFAULT_APPLIES = 'bundles and batteries';
 
 const pounds = (n) => `£${Number.isInteger(Number(n)) ? Number(n) : Number(n).toFixed(2)}`;
 const cleanCode = (s) => String(s || '').replace(/[^A-Za-z0-9@_.\-!$*+]/g, '').replace(/^[.\-!*+]+|[.!]+$/g, '');
@@ -57,7 +57,7 @@ function settingsCard(s) {
       <div class="grid grid--2">
         <div class="field"><label class="field__label" for="dc-set-amount">Amount off</label>
           <div class="moneyin"><span aria-hidden="true">£</span><input class="input num" id="dc-set-amount" name="amount" type="number" min="1" max="500" step="0.01" inputmode="decimal" value="${s?.amount ?? DEFAULT_AMOUNT}"></div>
-          <p class="field__hint">On all kits, bundles and batteries.</p></div>
+          <p class="field__hint">On all bundles and batteries.</p></div>
         <div class="field"><label class="field__label" for="dc-set-cap">Most codes a day</label>
           <input class="input num" id="dc-set-cap" name="daily_cap" type="number" min="0" max="200" inputmode="numeric" value="${s?.daily_cap ?? 10}">
           <p class="field__hint">After that the agent asks you.</p></div>
@@ -170,7 +170,7 @@ export default {
           </div>
           <div class="field"><label class="field__label" for="dc-applies">What it works on</label>
             <input class="input" id="dc-applies" name="applies" value="${f.applies}" maxlength="120" autocomplete="off">
-            <p class="field__hint">In Shopify it works on your Kits, Bundles and Batteries collections. This wording is for the message.</p></div>
+            <p class="field__hint">In Shopify it works on your Bundles and Batteries collections, never on a kit on its own. This wording is for the message.</p></div>
           <details class="fold fold--in" ${f.expires || f.uses ? raw('open') : ''}><summary><span><b>Last day and how many uses</b> <span class="meta">optional</span></span></summary>
             <div class="grid grid--2 fold__body">
               <div class="field"><label class="field__label" for="dc-exp">Last day it works</label><input class="input" id="dc-exp" name="expires" type="date" value="${f.expires}"><p class="field__hint">Empty means it never runs out.</p></div>

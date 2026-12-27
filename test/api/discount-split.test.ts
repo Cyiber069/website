@@ -8,7 +8,7 @@ import { DEFAULT_SETTINGS } from '../../src/lib/settings';
 import { codeTrigger, codeTrouble, confirmRequest, inCustomerWords, planCodeRequest } from '../../src/discounts/rules';
 import type { HistoryMessage } from '../../src/types';
 
-const TEMPLATE = (code: string) => `Your discount code ${code} is now live!! It's £20 off all kits, bundles and batteries`;
+const TEMPLATE = (code: string) => `Your discount code ${code} is now live!! It's £20 off all bundles and batteries`;
 const ASK = 'Nice one, what do you want your code to be?';
 const NOW = Date.now();
 const h = (direction: 'in' | 'out', body: string, extra: Partial<HistoryMessage> = {}): HistoryMessage =>

@@ -9,9 +9,12 @@ import { HttpError, bad } from '../lib/http';
 import { DAY } from '../lib/time';
 import { sendUrgentDraft } from '../pipeline/urgent';
 import type { Blocker, Channel, ContactRow, ConversationRow, Env } from '../types';
-import { ACX27_OFF, dealFor, loadMargins, marginFor, profitAt, type BuyerMoney } from './margins';
+import { ACX27_OFF, dealFor, loadMargins, isKit, marginFor, profitAt, type BuyerMoney } from './margins';
 
 export const BEST_PRICE_LINE = "I can't go lower on this one sorry. The site price is already the sale price and the code ACX27 takes £30 off at checkout. You can also spread the cost with Klarna or Shop Pay.";
+
+/** The same for a kit on its own, which no code works on. */
+const KIT_PRICE_LINE = "I can't go lower on the kit sorry. The site price is already the sale price. You can spread the cost with Klarna or Shop Pay.";
 
 /** Their budget in pounds. Unknown currency or no rate: 0, so no sum is made from it. */
 export async function inPounds(db: D1Database, b: Blocker, phone: string | null): Promise<number> {
@@ -23,17 +26,18 @@ export async function inPounds(db: D1Database, b: Blocker, phone: string | null)
 
 /**
  * A buyer the brain wants to hand over because of their budget. Returns the line to send them when the owner
- * does not need to be asked (we would lose money, or ACX27 already covers it), else null.
+ * does not need to be asked (we would lose money, it is a kit on its own, or ACX27 already covers it), else null.
  */
-export async function budgetReply(db: D1Database, product: string | null, b: Blocker): Promise<{ line: string; loss: boolean } | null> {
+export async function budgetReply(db: D1Database, product: string | null, b: Blocker): Promise<{ line: string; answer: 'loss' | 'kit' | null } | null> {
+  if (isKit(product)) return { line: KIT_PRICE_LINE, answer: 'kit' };
   const deal = dealFor({ product, price: b.price, delivery: b.delivery, budget: b.budget }, await loadMargins(db));
-  if (deal?.verdict === 'loss') return { line: BEST_PRICE_LINE, loss: true };
-  if (deal?.verdict === 'acx27') return { line: `The code ACX27 takes £30 off at checkout so that comes to £${b.price + b.delivery - ACX27_OFF}. Do you want to go with it?`, loss: false };
+  if (deal?.verdict === 'loss') return { line: BEST_PRICE_LINE, answer: 'loss' };
+  if (deal?.verdict === 'acx27') return { line: `The code ACX27 takes £30 off at checkout so that comes to £${b.price + b.delivery - ACX27_OFF}. Do you want to go with it?`, answer: null };
   return null;
 }
 
 /** Keep what is stopping them. A later message fills in what was missing and never wipes what they said before. */
-export async function saveBlocker(db: D1Database, conversationId: string, product: string | null, b: Blocker, answer: 'loss' | null, now: number): Promise<void> {
+export async function saveBlocker(db: D1Database, conversationId: string, product: string | null, b: Blocker, answer: 'loss' | 'kit' | null, now: number): Promise<void> {
   await run(
     db,
     `INSERT INTO sales_blockers (conversation_id, reason, detail, product, price, delivery, budget, buy_when, answer, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -45,7 +49,7 @@ export async function saveBlocker(db: D1Database, conversationId: string, produc
 }
 
 type Row = BuyerMoney & {
-  conversation_id: string; reason: string; detail: string; buy_when: string | null; answer: 'yes' | 'no' | 'loss' | null; off: number | null; created_at: number; updated_at: number;
+  conversation_id: string; reason: string; detail: string; buy_when: string | null; answer: 'yes' | 'no' | 'loss' | 'kit' | null; off: number | null; created_at: number; updated_at: number;
   channel: Channel; title: string; display_name: string | null; bought_at: number | null; urgent_id: string | null;
 };
 
@@ -91,6 +95,7 @@ export async function answerBlocker(env: Env, conversationId: string, a: { yes: 
     await done('no', null);
     return { text: BEST_PRICE_LINE, code: null };
   }
+  if (isKit(row.product)) throw bad('kit', 'Codes only work on bundles and batteries, so it would not take anything off this kit.');
   const off = a.off ?? dealFor(row, [])?.off ?? 0;
   if (!Number.isInteger(off) || off < 1 || off > 500) throw bad('invalid_amount', 'Pick a whole number of pounds from 1 to 500.', { field: 'off' });
   if (row.price && off >= row.price) throw bad('invalid_amount', 'That is the whole price.', { field: 'off' });
@@ -103,7 +108,7 @@ export async function answerBlocker(env: Env, conversationId: string, a: { yes: 
   const code = newCode(contact?.display_name ?? null, off);
   const link = conv.sales_link ? ` You can order here ${conv.sales_link}` : '';
   const text = localise(`Good news, we can do £${off} off for you. Use the code ${code} at checkout. It works one time and goes in place of ACX27.`, contact?.phone, (await storedRates(db))?.rates) + link;
-  const draft = await insertDiscount(db, { conv, contact, code, amount: off, applies_to: 'kits, bundles and batteries', expires_at: null, usage_limit: 1, message_text: text, made_by: 'owner', now });
+  const draft = await insertDiscount(db, { conv, contact, code, amount: off, applies_to: 'bundles and batteries', expires_at: null, usage_limit: 1, message_text: text, made_by: 'owner', now });
   // Tied to the card, so approving it also closes the card (src/discounts/agent.ts).
   await run(db, 'UPDATE urgent SET discount_id = ? WHERE id = ?', draft.id, row.urgent_id);
   try {

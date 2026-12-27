@@ -102,8 +102,8 @@ export const DEFAULT_SETTINGS: Settings = {
     mode: 'auto',   // the agent makes creator codes itself (owner, 2026-11-23)
     amount: 20,
     currency: 'GBP',
-    applies_to: 'kits, bundles and batteries',
-    message: "Your discount code {CODE} is now live!! It's £{AMOUNT} off all kits, bundles and batteries",
+    applies_to: 'bundles and batteries',
+    message: "Your discount code {CODE} is now live!! It's £{AMOUNT} off all bundles and batteries",
     daily_cap: 10,
     one_per_customer: true,
   },

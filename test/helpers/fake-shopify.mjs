@@ -31,7 +31,6 @@ export async function startFakeShopify() {
       if (/AcxDiscountCollections/.test(query)) {
         state.requests.push({ path, op: 'collections' });
         json(res, 200, { data: {
-          kits: { nodes: [{ id: 'gid://shopify/Collection/1', title: 'Kits' }] },
           bundles: { nodes: [{ id: 'gid://shopify/Collection/2', title: 'Bundles' }] },
           batteries: { nodes: [{ id: 'gid://shopify/Collection/3', title: 'Batteries' }] },
         } });

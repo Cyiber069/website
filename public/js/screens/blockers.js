@@ -36,7 +36,7 @@ function askCard(b, noLine) {
 }
 
 function row(b) {
-  const tag = b.bought ? ['Bought', 'tag--live'] : b.answer === 'yes' ? [`You gave ${pounds(b.off)} off`, 'tag--live'] : b.answer === 'no' ? ['You said no', ''] : b.answer === 'loss' ? ['Too low, we would lose money', ''] : null;
+  const tag = b.bought ? ['Bought', 'tag--live'] : b.answer === 'yes' ? [`You gave ${pounds(b.off)} off`, 'tag--live'] : b.answer === 'no' ? ['You said no', ''] : b.answer === 'loss' ? ['Too low, we would lose money', ''] : b.answer === 'kit' ? ['No codes on kits', ''] : null;
   return html`<li><a class="conv" href="#/inbox/${b.conversation_id}">${chBadge(b.channel, true)}
     <span class="conv__main">
       <span class="conv__top"><b class="truncate">${b.customer}</b><span class="meta">${timeTag(b.updated_at, 'short')}</span></span>

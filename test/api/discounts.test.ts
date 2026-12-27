@@ -36,8 +36,8 @@ describe('discount codes', () => {
     const { status, data } = await api('/api/discounts');
     expect(status).toBe(200);
     expect(data.shopify.connected).toBe(false);
-    expect(data.defaults).toMatchObject({ amount: 20, currency: 'GBP', applies_to: 'kits, bundles and batteries' });
-    expect(data.defaults.message).toBe("Your discount code {CODE} is now live!! It's £20 off all kits, bundles and batteries");
+    expect(data.defaults).toMatchObject({ amount: 20, currency: 'GBP', applies_to: 'bundles and batteries' });
+    expect(data.defaults.message).toBe("Your discount code {CODE} is now live!! It's £20 off all bundles and batteries");
     expect(data.defaults.message).not.toMatch(/[–—-]/);
   });
 
@@ -51,7 +51,7 @@ describe('discount codes', () => {
     expect(res.data.needs_confirm).toBe(true);
     expect(res.data.queued).toBe(false);
     expect(res.data.discount).toMatchObject({ code, amount: 20, currency: 'GBP', status: 'draft', shopify_status: 'not_connected', channel: 'whatsapp', customer: 'Jake', outbox_id: null });
-    expect(res.data.discount.message_text).toBe(`Your discount code ${code} is now live!! It's £20 off all kits, bundles and batteries`);
+    expect(res.data.discount.message_text).toBe(`Your discount code ${code} is now live!! It's £20 off all bundles and batteries`);
     expect(await manualJobs(res.data.discount.id)).toHaveLength(0);
 
     // Sending without confirming asks again, with the same honest reason.
@@ -65,10 +65,10 @@ describe('discount codes', () => {
   it('once confirmed queues exactly one manual message in the same chat, and a second send does not duplicate', async () => {
     const c = await chat('Mia');
     const code = 'MIA' + Date.now().toString(36).toUpperCase().slice(-6);
-    const created = (await make({ conversation_id: c.id, code, amount: 35, applies_to: 'kits and batteries' })).data.discount;
+    const created = (await make({ conversation_id: c.id, code, amount: 35, applies_to: 'bundles and batteries' })).data.discount;
     expect(created.status).toBe('draft');
     // Edited text goes out exactly as typed, no style clean up (the dash stays).
-    const text = `Your code ${code} is live!! £35 off kits and batteries - enjoy`;
+    const text = `Your code ${code} is live!! £35 off bundles and batteries - enjoy`;
     const sent = await api(`/api/discounts/${created.id}/send`, { body: { confirm_exists: true, message_text: text } });
     expect(sent.status).toBe(200);
     expect(sent.data.already_queued).toBe(false);
@@ -169,7 +169,7 @@ describe('discount codes', () => {
 
 // ---- the agent making codes by itself -------------------------------------------------------------
 
-const TEMPLATE = (code: string) => `Your discount code ${code} is now live!! It's £20 off all kits, bundles and batteries`;
+const TEMPLATE = (code: string) => `Your discount code ${code} is now live!! It's £20 off all bundles and batteries`;
 const fakeShopify = (v: 'created' | 'taken' | null) => v
   ? sql(`INSERT INTO settings (key, value, updated_at) VALUES ('state:test_fake_shopify', ?, 0) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, [JSON.stringify(v)])
   : sql(`DELETE FROM settings WHERE key = 'state:test_fake_shopify'`);
@@ -203,8 +203,8 @@ describe('agent makes discount codes', () => {
   it('has the discounts settings group with the owner defaults', async () => {
     const { data } = await api('/api/settings');
     expect(data.settings.discounts).toMatchObject({
-      mode: 'auto', amount: 20, currency: 'GBP', applies_to: 'kits, bundles and batteries', daily_cap: 10, one_per_customer: true,
-      message: "Your discount code {CODE} is now live!! It's £{AMOUNT} off all kits, bundles and batteries",
+      mode: 'auto', amount: 20, currency: 'GBP', applies_to: 'bundles and batteries', daily_cap: 10, one_per_customer: true,
+      message: "Your discount code {CODE} is now live!! It's £{AMOUNT} off all bundles and batteries",
     });
     expect(data.settings.discounts.message).not.toMatch(/[–—-]/);
     expect((await setDiscounts({ mode: 'sometimes' })).status).toBe(400);

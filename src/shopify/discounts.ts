@@ -1,12 +1,11 @@
-// Discount codes in Shopify: a fixed amount off that only applies to the Kits, Bundles and Batteries
-// collections. Field names checked against the Admin GraphQL schema, version 2026-10.
+// Discount codes in Shopify: a fixed amount off that only applies to the Bundles and Batteries
+// collections, never to a kit on its own (owner, 2026-12-27). Field names checked against the Admin GraphQL schema, version 2026-10.
 // Needs the write_discounts scope (and read_products to find the collections).
 import type { Env } from '../types';
 import { ShopifyError, adminGraphQL, shopifyAuth, type ShopifySession } from './client';
 
 const FIND_COLLECTIONS = `
-query AcxDiscountCollections($kits: String!, $bundles: String!, $batteries: String!) {
-  kits: collections(first: 10, query: $kits) { nodes { id title } }
+query AcxDiscountCollections($bundles: String!, $batteries: String!) {
   bundles: collections(first: 10, query: $bundles) { nodes { id title } }
   batteries: collections(first: 10, query: $batteries) { nodes { id title } }
 }`;
@@ -49,11 +48,11 @@ export interface DiscountResult {
 const SCOPE_HELP =
   'The Shopify app is not allowed to make discount codes yet. In the Shopify Dev Dashboard open the ACX Agent app, add write_discounts to the Scopes on Versions, press Release, then install the app on the store again.';
 
-/** Finds the three collections by exact title. Throws a ShopifyError naming any that are missing. */
+/** Finds the two collections by exact title. Throws a ShopifyError naming any that are missing. */
 export async function findDiscountCollections(env: Env, session?: ShopifySession): Promise<string[]> {
-  let data: Record<'kits' | 'bundles' | 'batteries', Nodes>;
+  let data: Record<'bundles' | 'batteries', Nodes>;
   try {
-    data = await adminGraphQL(env, FIND_COLLECTIONS, { kits: 'title:Kits', bundles: 'title:Bundles', batteries: 'title:Batteries' }, session);
+    data = await adminGraphQL(env, FIND_COLLECTIONS, { bundles: 'title:Bundles', batteries: 'title:Batteries' }, session);
   } catch (err) {
     if (err instanceof ShopifyError && err.code === 'missing_scope') {
       throw new ShopifyError('missing_scope', 'The Shopify app cannot read your collections. Add read_products and write_discounts to the app Scopes, press Release, then install the app again.');
@@ -62,7 +61,7 @@ export async function findDiscountCollections(env: Env, session?: ShopifySession
   }
   const ids: string[] = [];
   const missing: string[] = [];
-  for (const [key, title] of [['kits', 'Kits'], ['bundles', 'Bundles'], ['batteries', 'Batteries']] as const) {
+  for (const [key, title] of [['bundles', 'Bundles'], ['batteries', 'Batteries']] as const) {
     const hit = (data[key]?.nodes ?? []).find((n) => n.title.trim().toLowerCase() === title.toLowerCase());
     if (hit) ids.push(hit.id); else missing.push(title);
   }

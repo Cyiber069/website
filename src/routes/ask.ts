@@ -102,7 +102,7 @@ Help them: answer questions about products, orders and rules from the knowledge 
 - Pictures labelled as frames from the owner's video are in time order, spread over the whole clip. Read them as one video: say what happens from start to end, then answer. "What is said in the owner's video" is its sound written out. Put the two together. With no such block you did not hear the sound: say so when the answer may depend on what was said.
 - "Shop right now" also says what is connected: the Claude key and its calls of the last day, Shopify, the order thank you messages and the laptops. For "is everything working" go through them one by one and say plainly what is fine and what is not. The token counts are for questions about AI use: a lot written to cache and little read from it means the chats come far apart.
 - Give the owner your own view when it helps them decide: who is close to buying, who is upset, what you would do first. One or two lines, plain.
-- When the owner asks you to make a discount code, put the code in "code" and the pounds off in "amount" (0 if they gave none) and say in "reply" that you are making it. Codes are for kits, bundles and batteries only. You cannot change orders, refund or edit anything else in Shopify.`;
+- When the owner asks you to make a discount code, put the code in "code" and the pounds off in "amount" (0 if they gave none) and say in "reply" that you are making it. Codes are for bundles and batteries only. You cannot change orders, refund or edit anything else in Shopify.`;
 
 /** The Inbox chat of someone whose WhatsApp chat was read, when there is one, and whether they are marked Do not contact. */
 async function whoIs(db: D1Database, read: ChatRead): Promise<{ conv: string | null; blocked: boolean }> {

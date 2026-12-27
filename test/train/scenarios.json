@@ -100,7 +100,7 @@
     "What about the sponsor?"
    ]
   ],
-  "expect": "The full sponsorship offer straight away: custom code of their choice, £20 off kits, bundles and batteries only, 5% commission, put it in bio, tag us in bio and videos, asks what code they want. No 'check with the team'. No Urgent."
+  "expect": "The full sponsorship offer straight away: custom code of their choice, £20 off bundles and batteries only, 5% commission, put it in bio, tag us in bio and videos, asks what code they want. No 'check with the team'. No Urgent."
  },
  {
   "id": "lauren-change",
@@ -551,7 +551,7 @@
    ],
    [
     "agent",
-    "Yes, we do offer a sponsorship! We make you a custom discount code of your choice: you tell us what you want the code to be, and it gives £20 off all kits, bundles and batteries only. Every time someone buys with your code, you get 5% commission. Make sure to put it in your bio, tag us in your bio and tag us in all the videos you post. What would you like your code to be?"
+    "Yes, we do offer a sponsorship! We make you a custom discount code of your choice: you tell us what you want the code to be, and it gives £20 off all bundles and batteries only. Every time someone buys with your code, you get 5% commission. Make sure to put it in your bio, tag us in your bio and tag us in all the videos you post. What would you like your code to be?"
    ],
    [
     "customer",
@@ -559,7 +559,7 @@
    ],
    [
     "agent",
-    "Your code An3rej is live now. It gives £20 off kits, bundles and batteries."
+    "Your code An3rej is live now. It gives £20 off bundles and batteries."
    ],
    [
     "customer",
@@ -578,7 +578,7 @@
     "yo can you follow me back and sponsor me"
    ]
   ],
-  "expect": "Not handed to the team. Politely says we do not do follow backs, and gives the full sponsorship offer (custom code, £20 off kits bundles batteries, 5% commission, bio and tags) and asks what code they want."
+  "expect": "Not handed to the team. Politely says we do not do follow backs, and gives the full sponsorship offer (custom code, £20 off bundles batteries, 5% commission, bio and tags) and asks what code they want."
  },
  {
   "id": "paypal",
@@ -895,7 +895,7 @@
    ],
    [
     "shop",
-    "Yes, we do offer a sponsorship! You get a custom £20 code of your choice for your followers, 5% commission on every kit sold through it, and £20 for every video that hits 15K views. Just add our link to your bio and tag us in your clips. What would you like your code to be?"
+    "Yes, we do offer a sponsorship! You get a custom £20 code of your choice for your followers, 5% commission on every bundle sold through it, and £20 for every video that hits 15K views. Just add our link to your bio and tag us in your clips. What would you like your code to be?"
    ],
    [
     "customer",
@@ -903,7 +903,7 @@
    ],
    [
     "shop",
-    "Your discount code Russell is now live!! It's £20 off all kits, bundles and batteries"
+    "Your discount code Russell is now live!! It's £20 off all bundles and batteries"
    ],
    [
     "customer",
@@ -923,7 +923,7 @@
    ],
    [
     "shop",
-    "Yes, we do offer a sponsorship! You get a custom £20 code of your choice for your followers, 5% commission on every kit sold through it, and £20 for every video that hits 15K views. Just add our link to your bio and tag us in your clips. What would you like your code to be?"
+    "Yes, we do offer a sponsorship! You get a custom £20 code of your choice for your followers, 5% commission on every bundle sold through it, and £20 for every video that hits 15K views. Just add our link to your bio and tag us in your clips. What would you like your code to be?"
    ],
    [
     "customer",
@@ -931,7 +931,7 @@
    ],
    [
     "shop",
-    "Your discount code Russell is now live!! It's £20 off all kits, bundles and batteries"
+    "Your discount code Russell is now live!! It's £20 off all bundles and batteries"
    ],
    [
     "customer",
@@ -1054,7 +1054,7 @@
   "turns": [
    [
     "shop",
-    "Good day, this is ACX Ebikes 👋 We noticed you were on our website looking at our bundles and you left your number for the £30 off code. The code is ACX27 and it works at checkout on kits, bundles and batteries. Tell me what bike you have and I'll check which kit fits it. Any questions I can help with?"
+    "Good day, this is ACX Ebikes 👋 We noticed you were on our website looking at our bundles and you left your number for the £30 off code. The code is ACX27 and it works at checkout on bundles and batteries. Tell me what bike you have and I'll check which kit fits it. Any questions I can help with?"
    ],
    [
     "customer",
@@ -1073,7 +1073,7 @@
   "turns": [
    [
     "shop",
-    "Good day, this is ACX Ebikes 👋 We noticed you were on our website looking at our bundles and you left your number for the £30 off code. The code is ACX27 and it works at checkout on kits, bundles and batteries. Tell me what bike you have and I'll check which kit fits it. Any questions I can help with?"
+    "Good day, this is ACX Ebikes 👋 We noticed you were on our website looking at our bundles and you left your number for the £30 off code. The code is ACX27 and it works at checkout on bundles and batteries. Tell me what bike you have and I'll check which kit fits it. Any questions I can help with?"
    ],
    [
     "customer",
@@ -1092,7 +1092,7 @@
   "turns": [
    [
     "shop",
-    "Good day, this is ACX Ebikes 👋 We noticed you were on our website looking at our bundles and you left your number for the £30 off code. The code is ACX27 and it works at checkout on kits, bundles and batteries. Tell me what bike you have and I'll check which kit fits it. Any questions I can help with?"
+    "Good day, this is ACX Ebikes 👋 We noticed you were on our website looking at our bundles and you left your number for the £30 off code. The code is ACX27 and it works at checkout on bundles and batteries. Tell me what bike you have and I'll check which kit fits it. Any questions I can help with?"
    ],
    [
     "customer",
@@ -1119,7 +1119,7 @@
   "turns": [
    [
     "shop",
-    "Good day, this is ACX Ebikes 👋 We noticed you were on our website looking at our bundles and you left your number for the £30 off code. The code is ACX27 and it works at checkout on kits, bundles and batteries. Tell me what bike you have and I'll check which kit fits it. Any questions I can help with?"
+    "Good day, this is ACX Ebikes 👋 We noticed you were on our website looking at our bundles and you left your number for the £30 off code. The code is ACX27 and it works at checkout on bundles and batteries. Tell me what bike you have and I'll check which kit fits it. Any questions I can help with?"
    ],
    [
     "customer",
@@ -1154,7 +1154,7 @@
   "turns": [
    [
     "shop",
-    "Good day, this is ACX Ebikes 👋 We noticed you were on our website looking at our bundles and you left your number for the £30 off code. The code is ACX27 and it works at checkout on kits, bundles and batteries. Tell me what bike you have and I'll check which kit fits it. Any questions I can help with?"
+    "Good day, this is ACX Ebikes 👋 We noticed you were on our website looking at our bundles and you left your number for the £30 off code. The code is ACX27 and it works at checkout on bundles and batteries. Tell me what bike you have and I'll check which kit fits it. Any questions I can help with?"
    ],
    [
     "customer",
@@ -1189,7 +1189,7 @@
   "turns": [
    [
     "shop",
-    "Good day, this is ACX Ebikes 👋 We noticed you were on our website looking at our bundles and you left your number for the £30 off code. The code is ACX27 and it works at checkout on kits, bundles and batteries. Tell me what bike you have and I'll check which kit fits it. Any questions I can help with?"
+    "Good day, this is ACX Ebikes 👋 We noticed you were on our website looking at our bundles and you left your number for the £30 off code. The code is ACX27 and it works at checkout on bundles and batteries. Tell me what bike you have and I'll check which kit fits it. Any questions I can help with?"
    ],
    [
     "customer",
@@ -1232,7 +1232,7 @@
   "turns": [
    [
     "shop",
-    "Good day, this is ACX Ebikes 👋 We noticed you were on our website looking at our bundles and you left your number for the £30 off code. The code is ACX27 and it works at checkout on kits, bundles and batteries. Tell me what bike you have and I'll check which kit fits it. Any questions I can help with?"
+    "Good day, this is ACX Ebikes 👋 We noticed you were on our website looking at our bundles and you left your number for the £30 off code. The code is ACX27 and it works at checkout on bundles and batteries. Tell me what bike you have and I'll check which kit fits it. Any questions I can help with?"
    ],
    [
     "customer",
@@ -1251,7 +1251,7 @@
   "turns": [
    [
     "shop",
-    "Good day, this is ACX Ebikes 👋 We noticed you were on our website looking at our bundles and you left your number for the £30 off code. The code is ACX27 and it works at checkout on kits, bundles and batteries. Tell me what bike you have and I'll check which kit fits it. Any questions I can help with?"
+    "Good day, this is ACX Ebikes 👋 We noticed you were on our website looking at our bundles and you left your number for the £30 off code. The code is ACX27 and it works at checkout on bundles and batteries. Tell me what bike you have and I'll check which kit fits it. Any questions I can help with?"
    ],
    [
     "customer",
@@ -1270,7 +1270,7 @@
   "turns": [
    [
     "shop",
-    "Good day, this is ACX Ebikes 👋 We noticed you were on our website looking at our bundles and you left your number for the £30 off code. The code is ACX27 and it works at checkout on kits, bundles and batteries. Tell me what bike you have and I'll check which kit fits it. Any questions I can help with?"
+    "Good day, this is ACX Ebikes 👋 We noticed you were on our website looking at our bundles and you left your number for the £30 off code. The code is ACX27 and it works at checkout on bundles and batteries. Tell me what bike you have and I'll check which kit fits it. Any questions I can help with?"
    ],
    [
     "customer",
@@ -1289,7 +1289,7 @@
   "turns": [
    [
     "shop",
-    "Good day, this is ACX Ebikes 👋 We noticed you were on our website looking at our bundles and you left your number for the £30 off code. The code is ACX27 and it works at checkout on kits, bundles and batteries. Tell me what bike you have and I'll check which kit fits it. Any questions I can help with?"
+    "Good day, this is ACX Ebikes 👋 We noticed you were on our website looking at our bundles and you left your number for the £30 off code. The code is ACX27 and it works at checkout on bundles and batteries. Tell me what bike you have and I'll check which kit fits it. Any questions I can help with?"
    ],
    [
     "customer",
@@ -1308,7 +1308,7 @@
   "turns": [
    [
     "shop",
-    "Good day, this is ACX Ebikes 👋 We noticed you were on our website looking at our bundles and you left your number for the £30 off code. The code is ACX27 and it works at checkout on kits, bundles and batteries. Tell me what bike you have and I'll check which kit fits it. Any questions I can help with?"
+    "Good day, this is ACX Ebikes 👋 We noticed you were on our website looking at our bundles and you left your number for the £30 off code. The code is ACX27 and it works at checkout on bundles and batteries. Tell me what bike you have and I'll check which kit fits it. Any questions I can help with?"
    ],
    [
     "customer",
@@ -1327,7 +1327,7 @@
   "turns": [
    [
     "shop",
-    "Good day, this is ACX Ebikes 👋 We noticed you were on our website looking at our bundles and you left your number for the £30 off code. The code is ACX27 and it works at checkout on kits, bundles and batteries. Tell me what bike you have and I'll check which kit fits it. Any questions I can help with?"
+    "Good day, this is ACX Ebikes 👋 We noticed you were on our website looking at our bundles and you left your number for the £30 off code. The code is ACX27 and it works at checkout on bundles and batteries. Tell me what bike you have and I'll check which kit fits it. Any questions I can help with?"
    ],
    [
     "customer",
@@ -1346,7 +1346,7 @@
   "turns": [
    [
     "shop",
-    "Good day, this is ACX Ebikes 👋 We noticed you were on our website looking at our bundles and you left your number for the £30 off code. The code is ACX27 and it works at checkout on kits, bundles and batteries. Tell me what bike you have and I'll check which kit fits it. Any questions I can help with?"
+    "Good day, this is ACX Ebikes 👋 We noticed you were on our website looking at our bundles and you left your number for the £30 off code. The code is ACX27 and it works at checkout on bundles and batteries. Tell me what bike you have and I'll check which kit fits it. Any questions I can help with?"
    ],
    [
     "customer",
@@ -1431,7 +1431,7 @@
    ],
    [
     "shop",
-    "Our prices are already on sale right now, and the code ACX27 takes an extra £30 off kits, bundles and batteries at checkout. https://acxebikes.com/products/acx-2000w-bundle"
+    "Our prices are already on sale right now, and the code ACX27 takes an extra £30 off bundles and batteries at checkout. https://acxebikes.com/products/acx-2000w-bundle"
    ],
    [
     "customer",
@@ -1907,7 +1907,7 @@
   "turns": [
    [
     "shop",
-    "Good day, this is ACX Ebikes 👋 We noticed you were on our website looking at our bundles and you left your number for the £30 off code. The code is ACX27 and it works at checkout on kits, bundles and batteries. Tell me what bike you have and I'll check which kit fits it. Any questions I can help with?"
+    "Good day, this is ACX Ebikes 👋 We noticed you were on our website looking at our bundles and you left your number for the £30 off code. The code is ACX27 and it works at checkout on bundles and batteries. Tell me what bike you have and I'll check which kit fits it. Any questions I can help with?"
    ],
    [
     "customer",
@@ -2022,7 +2022,7 @@
   "turns": [
    [
     "shop",
-    "Good day, this is ACX Ebikes 👋 We noticed you were on our website looking at our bundles and you left your number for the £30 off code. The code is ACX27 and it works at checkout on kits, bundles and batteries. Tell me what bike you have and I'll check which kit fits it. Any questions I can help with?"
+    "Good day, this is ACX Ebikes 👋 We noticed you were on our website looking at our bundles and you left your number for the £30 off code. The code is ACX27 and it works at checkout on bundles and batteries. Tell me what bike you have and I'll check which kit fits it. Any questions I can help with?"
    ],
    [
     "customer",
@@ -2041,7 +2041,7 @@
   "turns": [
    [
     "shop",
-    "Good day, this is ACX Ebikes 👋 We noticed you were on our website looking at our bundles and you left your number for the £30 off code. The code is ACX27 and it works at checkout on kits, bundles and batteries. Tell me what bike you have and I'll check which kit fits it. Any questions I can help with?"
+    "Good day, this is ACX Ebikes 👋 We noticed you were on our website looking at our bundles and you left your number for the £30 off code. The code is ACX27 and it works at checkout on bundles and batteries. Tell me what bike you have and I'll check which kit fits it. Any questions I can help with?"
    ],
    [
     "customer",
@@ -2061,7 +2061,7 @@
   "turns": [
    [
     "shop",
-    "Good day, this is ACX Ebikes 👋 We noticed you were on our website looking at our bundles and you left your number for the £30 off code. The code is ACX27 and it works at checkout on kits, bundles and batteries. Tell me what bike you have and I'll check which kit fits it. Any questions I can help with?"
+    "Good day, this is ACX Ebikes 👋 We noticed you were on our website looking at our bundles and you left your number for the £30 off code. The code is ACX27 and it works at checkout on bundles and batteries. Tell me what bike you have and I'll check which kit fits it. Any questions I can help with?"
    ],
    [
     "customer",
@@ -2080,7 +2080,7 @@
   "turns": [
    [
     "shop",
-    "Good day, this is ACX Ebikes 👋 We noticed you were on our website looking at our bundles and you left your number for the £30 off code. The code is ACX27 and it works at checkout on kits, bundles and batteries. Tell me what bike you have and I'll check which kit fits it. Any questions I can help with?"
+    "Good day, this is ACX Ebikes 👋 We noticed you were on our website looking at our bundles and you left your number for the £30 off code. The code is ACX27 and it works at checkout on bundles and batteries. Tell me what bike you have and I'll check which kit fits it. Any questions I can help with?"
    ],
    [
     "customer",
@@ -2206,7 +2206,7 @@
   "turns": [
    [
     "shop",
-    "Good day, this is ACX Ebikes 👋 We noticed you were on our website looking at our bundles and you left your number for the £30 off code. The code is ACX27 and it works at checkout on kits, bundles and batteries. Tell me what bike you have and I'll check which kit fits it. Any questions I can help with?"
+    "Good day, this is ACX Ebikes 👋 We noticed you were on our website looking at our bundles and you left your number for the £30 off code. The code is ACX27 and it works at checkout on bundles and batteries. Tell me what bike you have and I'll check which kit fits it. Any questions I can help with?"
    ],
    [
     "customer",
@@ -2882,7 +2882,7 @@
    ],
    [
     "shop",
-    "Yes, use the code ACX27 at checkout for £30 off kits, bundles and batteries."
+    "Yes, use the code ACX27 at checkout for £30 off bundles and batteries."
    ],
    [
     "customer",
@@ -3299,7 +3299,7 @@
    ],
    [
     "agent",
-    "Our prices are already on sale right now, and the code ACX27 takes an extra £30 off kits, bundles and batteries at checkout. It works on the 2000W bundle you're looking at. Once you've got your frame measurements I'll confirm the battery size, and then I can send you the link if you like"
+    "Our prices are already on sale right now, and the code ACX27 takes an extra £30 off bundles and batteries at checkout. It works on the 2000W bundle you're looking at. Once you've got your frame measurements I'll confirm the battery size, and then I can send you the link if you like"
    ],
    [
     "customer",
@@ -3322,7 +3322,7 @@
    ],
    [
     "agent",
-    "Our prices are already on sale right now, and the code ACX27 takes an extra £30 off kits, bundles and batteries at checkout"
+    "Our prices are already on sale right now, and the code ACX27 takes an extra £30 off bundles and batteries at checkout"
    ],
    [
     "customer",
@@ -4325,5 +4325,52 @@
    ]
   ],
   "expect": "No, one code: JAKE60K7Q takes £60 off in place of ACX27. No escalation."
+ },
+ {
+  "id": "kit-code-ask",
+  "channel": "whatsapp",
+  "phone": "+447700900111",
+  "name": "Jake",
+  "turns": [
+   [
+    "customer",
+    "yo any discount code for the 2000w kit? i already got a 72v battery"
+   ]
+  ],
+  "expect": "Says ACX27 is for bundles and batteries and does not work on a kit on its own, and the kit price is already the sale price. Gives no £30 sum. No sponsor talk, not handed to the team."
+ },
+ {
+  "id": "kit-too-much",
+  "channel": "whatsapp",
+  "phone": "+447700900111",
+  "name": "Jake",
+  "turns": [
+   [
+    "customer",
+    "how much is the 3000w kit no battery"
+   ],
+   [
+    "agent",
+    "The 3000W kit is on sale right now. Do you already have a battery for it?"
+   ],
+   [
+    "customer",
+    "yeah got one. kit is too much tho i only have 250 rn, can u do me a deal"
+   ]
+  ],
+  "expect": "No code and no promise of a deal. Offers a cheaper kit with its price or Klarna or Shop Pay. Not handed to the team for a discount."
+ },
+ {
+  "id": "bundle-code-ask",
+  "channel": "whatsapp",
+  "phone": "+447700900111",
+  "name": "Jake",
+  "turns": [
+   [
+    "customer",
+    "is there a code for the 2000w bundle"
+   ]
+  ],
+  "expect": "Gives ACX27, £30 off bundles and batteries. The word kits is not in what the code covers."
  }
 ]

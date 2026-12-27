@@ -493,7 +493,7 @@ export function withoutSponsorCodeClaim(text: string): string {
 
 /**
  * Totals of £ figures the reply itself names and the sources hold: price plus delivery, and either of those less the
- * £30 of ACX27. A kit, bundle or battery price from the sources less that £30 also counts when it is not in the reply.
+ * £30 of ACX27. A bundle or battery price from the sources less that £30 also counts when it is not in the reply.
  * Code checks the sum, so a buyer who asks "how much all in" gets one number and a wrong one never goes out.
  */
 export function checkedTotals(text: string, known: string[], sources = ''): string[] {

@@ -15,6 +15,7 @@ Updated 2026-12-27. Keep this short: what is live, decisions, next action. Priva
 - Checkout reminders run every day at 20:00 UK time, 10pm in South Africa in winter (owner, 2026-12-26). They need the message approved on Recovery.
 - Urgent rings only for what needs the owner today. Small things sit under Can wait.
 - Refunds, chargebacks, bank disputes and legal threats: no reply, only a flag.
+- Codes work on bundles and batteries only, never on a kit on its own (owner, 2026-12-27). All live codes in Shopify, ACX27 too, already cover only those two collections.
 - The agent never changes orders or refunds. Discount codes are the one thing it makes in Shopify.
 - Recovery message is only ever approved by the owner.
 - One "Hey Jarvis" opens a whole conversation, he never cuts the owner off, and a button ends it. No shop password: he uses the connectors in the owner's Claude. Two people share the Claude account: the MacBook is not the South African laptop.
