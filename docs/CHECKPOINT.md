@@ -5,12 +5,13 @@ Updated 2026-12-26. Keep this short: what is live, decisions, next action. Priva
 ## Live (branch claude/brave-mccarthy-rp1440, auto deployed by Cloudflare on push)
 - Site: https://acxagent.kgosimosupi305.workers.dev, extension 0.7.9. Download: `/acx-agent-extension.zip` (after an extension change: `npm run zip`).
 - ACX Details opens a WhatsApp chat on the laptop, reads it and drafts the follow up (owner, 2026-12-26). WhatsApp only.
+- Not ordering screen (owner, 2026-12-26): a quiet buyer is asked once, 5 hours later, what is stopping them. The reason, budget and date go on the screen, with yes, no or another amount for a discount. A discount that loses money is never shown.
 - Hands free voice in the dashboard ("Hey Jarvis", button on every screen).
 - Jarvis laptop app: one line install from `/jarvis/install.sh` (Mac) or `/jarvis/install.ps1` (Windows). Voice locked to the owner, memory as a universe, daily agents, ChatGPT beside Claude, phone alerts.
 - Jarvis makes finished videos on the laptop, free and with no questions (owner, 2026-12-26). Tested on Linux with the real model, not yet on a Mac.
 
 ## Owner decisions
-- Selling (appraisal, 2026-12-24): short replies, one pick, one worry, the order asked for once, then let go. Five steps in `<selling>` of `src/brain/static-prompt.ts`. The next day "just checking in" message stays off (owner, 2026-11-21).
+- Selling (appraisal, 2026-12-24): short replies, one pick, one worry, the order asked for once, then let go. Five steps in `<selling>` of `src/brain/static-prompt.ts`. Never "just checking in" (owner, 2026-11-21): the one message to a quiet buyer asks what is stopping them (owner, 2026-12-26).
 - Checkout reminders run every day at 20:00 UK time, 10pm in South Africa in winter (owner, 2026-12-26). They need the message approved on Recovery.
 - Urgent rings only for what needs the owner today. Small things sit under Can wait.
 - Refunds, chargebacks, bank disputes and legal threats: no reply, only a flag.
@@ -29,6 +30,7 @@ Updated 2026-12-26. Keep this short: what is live, decisions, next action. Priva
 - Asked to update Jarvis: only update him. No sample videos unasked. The owner did not like the first sample (blue ground, yellow marks, shop pictures).
 
 ## Waiting for the owner
+- The profit margins document: they add it on the Not ordering screen (or send it in the chat). Private, never in this repo.
 - Paste the install line one more time on the MacBook. From then on Jarvis brings in each push by himself (`heal.mjs`), only new parts need the line again. Then scan the WhatsApp Business code once, download the new memory pack from the chat (it goes in by itself from Downloads). If something fails read `~/Jarvis/jarvis.log`.
 - Shop: the four home page reviews are the same words as on another shop, six help pages open empty, the Christmas timer ends 25 December.
 - Switch on notifications on the phone (dashboard) for Jarvis alerts. Keep the dashboard Jarvis off when the app is on.

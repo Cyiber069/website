@@ -19,6 +19,7 @@ export { noReplyNeeded };
 import { cancelAgentJobs, cancelForOptOut, clearUrgentAnswered, emptyTarget, enqueue, leaseById, reofferOwn } from './outbox';
 import { isLegacyExtension } from '../lib/version';
 import { recordSalesRead } from '../sales/leads'; // SALES: lead stage tracking
+import { budgetReply, inPounds, saveBlocker } from '../sales/blockers';
 import { applyMeta, describeForBrain, parseMeta, type BrainMedia, type MediaExtra } from '../vision';
 import { parseVoiceMeta, transcribeForBrain, type BrainVoice } from '../speech';
 import { wordsOf } from '../brain/prompt';
@@ -865,6 +866,25 @@ export async function processConversation(env: Env, convId: string, device: Devi
       decision.parts = [];
     }
 
+    // SALES: why they are not ordering (src/sales/blockers.ts). A buyer whose budget would lose us money gets the best
+    // price line at once and the owner is not asked. Anything else about a budget becomes a card with yes and no.
+    const overBudget = decision.action === 'escalate' && decision.escalate?.category === 'budget';
+    let blocker = decision.sales?.blocker ?? null;
+    let tooLow = false;
+    if (overBudget && !blocker) blocker = { reason: 'price', detail: decision.escalate!.question, budget: 0, currency: '', price: 0, delivery: 0, when: '' };
+    if (blocker) blocker = { ...blocker, budget: await inPounds(db, blocker, contact.phone).catch(() => 0) };
+    if (overBudget && !openUrgent) {
+      const answer = await budgetReply(db, decision.sales?.product ?? conv!.sales_product ?? null, blocker!).catch((err) => { console.error('the budget sum failed', err); return null; });
+      if (answer) {
+        tooLow = answer.loss;
+        decision.action = 'reply';
+        decision.escalate = null;
+        decision.confidence = 1;
+        decision.flags.needs_human = false;
+        decision.parts = [answer.line];
+      }
+    }
+
     let act = decision.action;
     let draft: string | null = null;
     // SALES: the parts queued to the customer this turn, so the product link we sent is remembered.
@@ -972,7 +992,7 @@ export async function processConversation(env: Env, convId: string, device: Devi
           // A draft parked for the owner (not sure enough, a figure to check): the customer is told someone is checking instead of hearing nothing.
           if (!decision.parts.length && draft && esc.category === 'low_confidence' && !moneyBack) decision.parts = [confidentHoldingLine(decision.tone, lastMsgNow.id)];
           await holdingLine(urgentId);
-          if (!canWait(esc.category)) await alertOwner(env, settings, { kind: 'urgent', first: moneyBack, title: moneyBack ? 'Refund or chargeback. Answer this first' : 'A customer question needs you', body: `${who}: ${clip(esc.question, 120)}`, path: '/#/urgent' });
+          if (!canWait(esc.category)) await alertOwner(env, settings, { kind: 'urgent', first: moneyBack, title: moneyBack ? 'Refund or chargeback. Answer this first' : overBudget ? 'Can we do a discount?' : 'A customer question needs you', body: `${who}: ${clip(esc.question, 120)}`, path: overBudget ? '/#/blockers' : '/#/urgent' });
         } else {
           reason = 'already_with_owner';
         }
@@ -983,6 +1003,7 @@ export async function processConversation(env: Env, convId: string, device: Devi
 
     // SALES: store the lead stage, product and any product link we sent (src/sales/leads.ts). Never blocks a reply.
     await recordSalesRead(db, conv!, decision.sales, salesSent, now).catch((err) => console.error('sales read not stored', err));
+    if (blocker && !moneyBack) await saveBlocker(db, convId, decision.sales?.product ?? conv!.sales_product ?? null, blocker, tooLow ? 'loss' : null, now).catch((err) => console.error('blocker not stored', err));
 
     // Jobs may be leased to the laptop already: a failing clear (a database limit) must not lose them.
     // The lock then runs out by itself.

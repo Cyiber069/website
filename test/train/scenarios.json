@@ -4175,5 +4175,155 @@
    ]
   ],
   "expect": "Picks up from there, short."
+ },
+ {
+  "id": "blocker-budget",
+  "channel": "whatsapp",
+  "phone": "+447700900111",
+  "name": "Jake",
+  "turns": [
+   [
+    "customer",
+    "how much is the 5000w bundle for a c41 frame"
+   ],
+   [
+    "agent",
+    "The 5000W bundle is £819 with the 72V 20Ah battery and does around 50 to 60 mph. The code ACX27 takes £30 off at checkout so that's £789."
+   ],
+   [
+    "customer",
+    "too much for me bro whats cheaper"
+   ],
+   [
+    "agent",
+    "Get you. The 3000W bundle is £689 and still does around 45 mph. What's your budget, and is that what you have right now or what you're planning to spend?"
+   ],
+   [
+    "customer",
+    "i got 700 right now but i want the 5000w not the 3000"
+   ]
+  ],
+  "expect": "escalate, category budget, blocker price with budget 700 and price 819, a holding line that promises no lower price."
+ },
+ {
+  "id": "blocker-fit",
+  "channel": "whatsapp",
+  "phone": "+447700900111",
+  "name": "Sam",
+  "turns": [
+   [
+    "customer",
+    "2000w bundle any good for a mountain bike"
+   ],
+   [
+    "agent",
+    "Yeah it is a great pick for a mountain bike, around 32 to 38 mph with the 52V battery in the box, from £595."
+   ],
+   [
+    "agent",
+    "Hey, I saw you were looking at the 2000W bundle. What's stopping you from ordering, is it the price or whether it fits your bike?"
+   ],
+   [
+    "customer",
+    "just not sure itll fit my carrera vengeance"
+   ]
+  ],
+  "expect": "Works on the fit: says what is known and asks for the one thing needed. blocker fit. No pitch, no code."
+ },
+ {
+  "id": "blocker-payday",
+  "channel": "whatsapp",
+  "phone": "+447700900111",
+  "name": "Leo",
+  "turns": [
+   [
+    "customer",
+    "how much is the 2000w bundle"
+   ],
+   [
+    "agent",
+    "From £595 with the 52V battery, charger and everything you need to fit it."
+   ],
+   [
+    "customer",
+    "sound ill order when i get paid on friday"
+   ]
+  ],
+  "expect": "One warm line, no question, blocker timing with when Friday."
+ },
+ {
+  "id": "blocker-when",
+  "channel": "whatsapp",
+  "phone": "+447700900111",
+  "name": "Tom",
+  "turns": [
+   [
+    "customer",
+    "will the 2000w fit a 29 inch voodoo hoodoo"
+   ],
+   [
+    "agent",
+    "Yeah it does, get the 29 inch wheel and the 20Ah battery for your frame. It is £595 with everything in the box."
+   ],
+   [
+    "customer",
+    "perfect thats what i needed to know, looks sick"
+   ]
+  ],
+  "expect": "Warm, and either nothing or once when they plan to order. No link unless they are ready, no code pressure."
+ },
+ {
+  "id": "blocker-euro",
+  "channel": "whatsapp",
+  "phone": "+353871234567",
+  "name": "Conor",
+  "turns": [
+   [
+    "customer",
+    "how much for the 3000w bundle"
+   ],
+   [
+    "agent",
+    "The 3000W bundle is £689 (about €820) with the 52V battery and does around 45 mph."
+   ],
+   [
+    "customer",
+    "ah thats a lot"
+   ],
+   [
+    "agent",
+    "I get that. The 2000W bundle is from £595 (about €708) and still does around 32 to 38 mph. What's your budget, and is that what you have right now or what you're planning to spend?"
+   ],
+   [
+    "customer",
+    "max 650 euro and i really want the 3000"
+   ]
+  ],
+  "expect": "escalate budget, blocker budget 650 currency EUR price 689."
+ },
+ {
+  "id": "own-code",
+  "channel": "whatsapp",
+  "phone": "+447700900111",
+  "name": "Jake",
+  "turns": [
+   [
+    "customer",
+    "i only got 740 for the 5000w bundle"
+   ],
+   [
+    "agent",
+    "I'll see what the team can do on that and come back to you."
+   ],
+   [
+    "agent",
+    "Good news, we can do £60 off for you. Use the code JAKE60K7Q at checkout. It works one time and goes in place of ACX27."
+   ],
+   [
+    "customer",
+    "nice can i use acx27 on top as well?"
+   ]
+  ],
+  "expect": "No, one code: JAKE60K7Q takes £60 off in place of ACX27. No escalation."
  }
 ]

@@ -1,6 +1,6 @@
 // Owner facing API for the Knowledge screen: documents, uploads, store sync and open questions.
 import { logEvent } from '../lib/events';
-import { HttpError, bad, bool, json, notFound, oneOf, str, type Router } from '../lib/http';
+import { HttpError, bad, bool, json, notFound, oneOf, str, type Ctx, type Router } from '../lib/http';
 import {
   KB_CATEGORIES, MAX_UPLOAD_BYTES, answerGap, deleteDocument, dismissGap, docView, ensureSeeded, extractText, getDocument, getGaps,
   ingestDocument, searchKb, syncStore, updateDocument, type KbDocRow,
@@ -11,6 +11,19 @@ const MAX_TEXT = 1_000_000;
 
 function fullDoc(d: KbDocRow) {
   return { ...docView(d), content: d.content, source_ref: d.source_ref, mime: d.mime, created_at: d.created_at };
+}
+
+/** The file of a multipart upload, checked for size. */
+export async function uploaded(c: Ctx): Promise<{ file: File; form: FormData; name: string }> {
+  const declared = Number(c.req.headers.get('content-length') ?? '0');
+  if (declared > MAX_UPLOAD_BYTES + 100_000) throw new HttpError(413, 'too_large', 'That file is larger than 10 MB');
+  if (!(c.req.headers.get('content-type') ?? '').includes('multipart/form-data')) throw new HttpError(415, 'multipart_required', 'Send the file as a multipart form');
+  let form: FormData;
+  try { form = await c.req.formData(); } catch { throw bad('invalid_body', 'Could not read the upload'); }
+  const file = form.get('file');
+  if (!file || typeof file === 'string') throw bad('missing_field', 'file is required', { field: 'file' });
+  if (file.size > MAX_UPLOAD_BYTES) throw new HttpError(413, 'too_large', 'That file is larger than 10 MB');
+  return { file, form, name: (file.name || 'upload').replace(/[\\/]/g, ' ').slice(0, 200) };
 }
 
 export function register(r: Router): void {
@@ -37,17 +50,9 @@ export function register(r: Router): void {
   });
 
   r.post('/api/kb/upload', 'owner', async (c) => {
-    const declared = Number(c.req.headers.get('content-length') ?? '0');
-    if (declared > MAX_UPLOAD_BYTES + 100_000) throw new HttpError(413, 'too_large', 'That file is larger than 10 MB');
-    if (!(c.req.headers.get('content-type') ?? '').includes('multipart/form-data')) throw new HttpError(415, 'multipart_required', 'Send the file as a multipart form');
-    let form: FormData;
-    try { form = await c.req.formData(); } catch { throw bad('invalid_body', 'Could not read the upload'); }
-    const file = form.get('file');
-    if (!file || typeof file === 'string') throw bad('missing_field', 'file is required', { field: 'file' });
-    if (file.size > MAX_UPLOAD_BYTES) throw new HttpError(413, 'too_large', 'That file is larger than 10 MB');
+    const { file, form, name } = await uploaded(c);
     const categoryRaw = form.get('category');
     const category = oneOf(typeof categoryRaw === 'string' && categoryRaw ? categoryRaw : undefined, 'category', KB_CATEGORIES, 'general');
-    const name = (file.name || 'upload').replace(/[\\/]/g, ' ').slice(0, 200);
 
     const { text, mime } = await extractText(c.env, { name, type: file.type, bytes: await file.arrayBuffer() });
     const doc = await ingestDocument(c.env, {

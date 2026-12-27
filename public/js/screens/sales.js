@@ -9,7 +9,7 @@ const STYLES = [
   ['relaxed', 'Relaxed', 'Answers first. Only recommends when they ask what to get.'],
   ['keen', 'Keen', 'Always ends with the product link and a next step once it knows what fits.'],
 ];
-const HOURS = [[12, '12 hours'], [20, '20 hours'], [24, '24 hours'], [48, '2 days']];
+const HOURS = [[5, '5 hours'], [12, '12 hours'], [20, '20 hours'], [24, '24 hours'], [48, '2 days']];
 const STAGE = { ready: ['Ready to buy', 'tag--live'], interested: ['Interested', 'tag--wait'] };
 
 const pounds = (n) => Number(n || 0).toLocaleString('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: Number(n) % 1 ? 2 : 0 });
@@ -63,7 +63,7 @@ function settingsCard(s) {
     <div class="card__head"><div><h2 class="eyebrow" id="sl-set-h">How it sells</h2><p class="meta" id="sl-style-say">${style[2]}</p></div></div>
     <form class="stack form" id="sl-set" novalidate>
       ${segmented({ legend: 'Sales style', name: 'style', value: s.style, options: STYLES.map(([v, t]) => [v, t]) })}
-      ${switchRow({ name: 'follow_ups', checked: s.follow_ups, label: 'Follow up once', hint: 'If someone was sent a product and went quiet, the agent checks in one time. Never twice.' })}
+      ${switchRow({ name: 'follow_ups', checked: s.follow_ups, label: 'Ask what is stopping them', hint: 'If someone was interested and went quiet, the agent asks one time what is holding them back. Never twice.' })}
       ${segmented({ legend: 'Wait before the follow up', name: 'follow_up_hours', value: s.follow_up_hours, options: hours })}
       <p class="field__hint">Only sent between 10am and 8pm UK time. Never to anyone who bought, said stop, or a chat you took over. On WhatsApp only while the chat is still open for replies.</p>
       <div class="wrap"><button type="submit" class="btn btn--primary">${icon('i-check')}Save</button></div>
@@ -91,7 +91,7 @@ export default {
         </section>
         <div class="grid grid--2">${f7 ? funnelCard(f7) : ''}${f30 ? funnelCard(f30) : ''}</div>
         ${followCard(data.followups || [])}
-        ${settingsCard(data.settings || { follow_ups: true, follow_up_hours: 20, style: 'friendly' })}`);
+        ${settingsCard(data.settings || { follow_ups: true, follow_up_hours: 5, style: 'friendly' })}`);
       refreshTimes(view);
     }
 
@@ -121,7 +121,7 @@ export default {
       const body = {
         style: f.querySelector('[name="style"]:checked')?.value || 'friendly',
         follow_ups: f.querySelector('[name="follow_ups"]').checked,
-        follow_up_hours: Number(f.querySelector('[name="follow_up_hours"]:checked')?.value || 20),
+        follow_up_hours: Number(f.querySelector('[name="follow_up_hours"]:checked')?.value || 5),
       };
       await busy(btn, async () => {
         try {

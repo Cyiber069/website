@@ -117,7 +117,7 @@ describe('never sounding unsure', () => {
 });
 
 describe('the one follow up', () => {
-  it('sends one short follow up with the product link, once, inside the hours', async () => {
+  it('asks once what is stopping them, inside the hours', async () => {
     const { id } = await recommended();
     const now = nextAfternoon();
     await quiet(id, now);
@@ -129,8 +129,8 @@ describe('the one follow up', () => {
     expect(jobs[0].status).toBe('pending');
     expect(jobs[0].source).toBe('auto');
     const parts = JSON.parse(jobs[0].parts) as string[];
-    expect(parts.join(' ')).toContain(LINK);
-    expect(parts.join(' ')).not.toMatch(/[–—]/);
+    expect(parts.join(' ')).toMatch(/ACX 2000w bundle.*stopping you from ordering/);
+    expect(parts.join(' ')).not.toMatch(/[–—]|https/);
     expect(jobs[0].expires_at).toBeLessThanOrEqual(now - 21.5 * HOUR + 24 * HOUR);
     expect((await conv(id)).followup_status).toBe('queued');
 
@@ -164,6 +164,19 @@ describe('the one follow up', () => {
     await tick(now);
     expect(await followJobs(id)).toHaveLength(0);
     expect((await conv(id)).followup_status).toBeNull();
+  });
+
+  it('also asks in a chat that never got a link, and not while the owner has a question to answer', async () => {
+    const { id } = await recommended();
+    await sql('UPDATE conversations SET sales_link = NULL WHERE id = ?', [id]);
+    const now = nextAfternoon();
+    await quiet(id, now);
+    await sql(`UPDATE conversations SET status = 'waiting_owner' WHERE id = ?`, [id]);
+    await tick(now);
+    expect(await followJobs(id)).toHaveLength(0);
+    await sql(`UPDATE conversations SET status = 'open' WHERE id = ?`, [id]);
+    await tick(now);
+    expect(await followJobs(id)).toHaveLength(1);
   });
 
   it('skips a paused chat', async () => {
@@ -236,6 +249,7 @@ describe('the one follow up', () => {
     } finally {
       await api('/api/sales/settings', { method: 'PUT', body: { follow_ups: true } });
     }
+    await sql(`UPDATE conversations SET followup_status = 'queued' WHERE id = ?`, [b.id]); // one goes out per run: not in the way of the next test
   });
 
   it('cancels a waiting follow up when the customer writes again', async () => {

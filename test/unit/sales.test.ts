@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { dealFor, marginFor, marginRows, profitAt } from '../../src/sales/margins';
 import { checkFollowUp, fallbackFollowUp } from '../../src/brain/followup';
 import { cheapChoice } from '../../src/brain/llm';
 import { MOCK_PRODUCT, mockDecide } from '../../src/brain/mock';
@@ -230,20 +231,21 @@ describe('product picker', () => {
 
 describe('follow up text', () => {
   const tone = analyzeTone([inMsg('yo which kit')]).profile;
-  const fu = { channel: 'whatsapp' as const, contact_name: 'Jake', history: [inMsg('yo which kit'), outMsg(`grab it here ${MOCK_PRODUCT.link}`)], product: MOCK_PRODUCT.title, link: MOCK_PRODUCT.link, tone };
+  const fu = { channel: 'whatsapp' as const, contact_name: 'Jake', history: [inMsg('yo which kit'), outMsg(`grab it here ${MOCK_PRODUCT.link}`)], product: MOCK_PRODUCT.title, tone };
   it('has a fallback that passes its own checks', () => {
     const line = fallbackFollowUp(fu);
-    expect(line).toContain(MOCK_PRODUCT.link);
     const parts = checkFollowUp(line, fu, settings());
     expect(parts).not.toBeNull();
-    expect(parts!.join(' ')).toContain(MOCK_PRODUCT.link);
+    expect(parts!.join(' ')).toMatch(/stopping you from ordering.*price.*fits your bike/);
     expect(parts!.join(' ')).not.toMatch(/[–—]/);
   });
   it('refuses text with a made up figure, a made up link, doubt or pressure words dressed as facts', () => {
     expect(checkFollowUp('only 2 left at £499 grab it now', fu, settings())).toBeNull();
     expect(checkFollowUp('have a look https://acxebikes.com/products/other-thing', fu, settings())).toBeNull();
     expect(checkFollowUp("not sure if you're still keen", fu, settings())).toBeNull();
-    expect(checkFollowUp("I'm a real person just checking in", fu, settings())).toBeNull();
+    expect(checkFollowUp('hey just checking in on the bundle', fu, settings())).toBeNull();
+    expect(checkFollowUp(`what is stopping you? ${MOCK_PRODUCT.link}`, fu, settings())).toBeNull();
+    expect(checkFollowUp("I'm a real person, what is stopping you", fu, settings())).toBeNull();
     expect(checkFollowUp('hey still thinking about the 2000w bundle? any questions just ask', fu, settings())).not.toBeNull();
   });
   it('uses the cheapest Claude model for it', () => {
@@ -252,9 +254,45 @@ describe('follow up text', () => {
   });
 });
 
+describe('what a discount leaves', () => {
+  const m = (product: string, version: string, price: number | null, cost: number, fees = true) => ({ product, version, price, cost, fees });
+  const margins = [m('ACX 2000w bundle', '20Ah', 689, 560), m('ACX 2000w bundle', '25Ah', 749, 610), m('ACX 2000w kit', '', 400, 300, false)];
+  const buyer = { product: 'ACX 2000w bundle', price: 689, delivery: 0, budget: 600 };
+  it('asks the owner when money is left and never when it is lost', () => {
+    expect(dealFor(buyer, margins)).toEqual({ off: 89, profit: 40, verdict: 'ask' });
+    expect(dealFor({ ...buyer, budget: 560 }, margins)).toEqual({ off: 129, profit: 0, verdict: 'ask' });
+    expect(dealFor({ ...buyer, budget: 559 }, margins)!.verdict).toBe('loss');
+    // Delivery on top counts towards what they pay, never towards our profit.
+    expect(dealFor({ ...buyer, delivery: 50 }, margins)).toEqual({ off: 139, profit: -10, verdict: 'loss' });
+    expect(dealFor({ ...buyer, budget: 660 }, margins)!.verdict).toBe('acx27');
+    expect(dealFor({ ...buyer, budget: 700 }, margins)).toBeNull();
+    expect(dealFor({ ...buyer, budget: null }, margins)).toBeNull();
+  });
+  it('without a cost it asks, but not for more than half off', () => {
+    expect(dealFor(buyer, [])).toEqual({ off: 89, profit: null, verdict: 'ask' });
+    expect(dealFor({ ...buyer, budget: 200 }, [])!.verdict).toBe('loss');
+  });
+  it('takes the dearest version when the price fits none, and card fees off when the document has none', () => {
+    expect(marginFor(margins, 'acx 2000W Bundle', 720)!.cost).toBe(610);
+    expect(marginFor(margins, '2000w', 400)).toBeNull(); // two products fit: not guessed
+    expect(profitAt(margins[2]!, 400, 50)).toBe(36);
+  });
+  it('reads rows with only a profit and drops the ones without a cost', () => {
+    const row = { product: 'A', version: '', price: 500, cost: 0, profit: 120, fees_included: true };
+    expect(marginRows({ rows: [row, { ...row, product: 'B', price: 0 }, { ...row, product: '' }] })).toEqual([m('A', '', 500, 380)]);
+    // Product and delivery add up to 365 but the profit after fees says 380.
+    expect(marginRows({ rows: [{ ...row, cost: 365 }] })[0]!.cost).toBe(380);
+  });
+  it('keeps the reason from the brain and drops a broken one', () => {
+    const b = { reason: 'price', detail: 'Has 500.', budget: 500, currency: 'eur', price: 689, delivery: 0, when: 'Friday' };
+    expect(validateSales({ stage: 'interested', product: null, blocker: b })!.blocker).toEqual({ ...b, currency: 'EUR' });
+    expect(validateSales({ stage: 'interested', product: null, blocker: { reason: 'mood' } })!.blocker).toBeUndefined();
+  });
+});
+
 describe('sales settings and timing', () => {
   it('clamps settings and checks patches', () => {
-    expect(salesSettings(settings())).toEqual({ follow_ups: true, follow_up_hours: 20, style: 'friendly' });
+    expect(salesSettings(settings())).toEqual({ follow_ups: true, follow_up_hours: 5, style: 'friendly' });
     expect(salesSettings({ sales: { follow_ups: true, follow_up_hours: 500, style: 'pushy' as any } })).toEqual({ follow_ups: true, follow_up_hours: 72, style: 'friendly' });
     expect(checkSalesPatch({ follow_ups: false, follow_up_hours: 24, style: 'keen', other: 1 })).toEqual({ follow_ups: false, follow_up_hours: 24, style: 'keen' });
     expect(() => checkSalesPatch({ follow_up_hours: 0 })).toThrow();

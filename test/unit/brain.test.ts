@@ -861,9 +861,8 @@ describe('lines written in code', () => {
   });
 
   it('writes the follow up fallback properly', () => {
-    const link = 'https://acxebikes.com/products/acx-2000w-bundle';
-    expect(fallbackFollowUp({ product: 'ACX 2000w bundle', link, tone: casual })).toBe(`Hey, just checking in on the ACX 2000w bundle. Any questions about it, just ask ${link}`);
-    expect(fallbackFollowUp({ product: null, link, tone: formal })).toBe(`Hi, just checking in on that one. Any questions about it, just ask ${link}`);
+    expect(fallbackFollowUp({ product: 'ACX 2000w bundle', tone: casual })).toBe("Hey, I saw you were looking at the ACX 2000w bundle. What's stopping you from ordering, is it the price or whether it fits your bike?");
+    expect(fallbackFollowUp({ product: null, tone: formal })).toBe("Hi, what's stopping you from ordering, is it the price or whether it fits your bike?");
   });
 
   it('the mock brain writes properly too', () => {

@@ -10,8 +10,8 @@
 //   user message    everything that differs per call: channel, time, limits, notes, how this
 //                   customer writes, the excerpts found for this conversation, the conversation.
 // Never put a time, an id or anything about one customer into the system blocks.
-import type { Channel, Decision, DecideInput, DecideMedia, HistoryMessage, PolishInput, SalesRead, SalesStage, Settings, ToneProfile } from '../types';
-import { SALES_STAGES } from '../types';
+import type { Blocker, Channel, Decision, DecideInput, DecideMedia, HistoryMessage, PolishInput, SalesRead, SalesStage, Settings, ToneProfile } from '../types';
+import { BLOCKER_REASONS, SALES_STAGES } from '../types';
 import { londonTime } from '../lib/time';
 import type { PromptImage, SystemBlock } from './llm';
 import { staticPrompt, writingRules } from './static-prompt';
@@ -80,8 +80,19 @@ export const DECISION_SCHEMA: Record<string, unknown> = {
     sales: {
       type: 'object',
       additionalProperties: false,
-      required: ['stage', 'product'],
-      properties: { stage: { type: 'string', enum: [...SALES_STAGES] }, product: { anyOf: [{ type: 'null' }, { type: 'string' }] } },
+      required: ['stage', 'product', 'blocker'],
+      properties: {
+        stage: { type: 'string', enum: [...SALES_STAGES] }, product: { anyOf: [{ type: 'null' }, { type: 'string' }] },
+        blocker: {
+          anyOf: [{ type: 'null' }, {
+            type: 'object', additionalProperties: false, required: ['reason', 'detail', 'budget', 'currency', 'price', 'delivery', 'when'],
+            properties: {
+              reason: { type: 'string', enum: [...BLOCKER_REASONS] }, detail: { type: 'string' }, budget: { type: 'number' }, currency: { type: 'string' },
+              price: { type: 'number' }, delivery: { type: 'number' }, when: { type: 'string' },
+            },
+          }],
+        },
+      },
     },
   },
 };
@@ -334,7 +345,12 @@ export function validateSales(raw: unknown, flat?: unknown): SalesRead | null {
   const stage = typeof o.stage === 'string' ? o.stage.trim().toLowerCase() : typeof flat === 'string' ? flat.trim().toLowerCase() : '';
   if (!(SALES_STAGES as string[]).includes(stage)) return null;
   const product = typeof o.product === 'string' && o.product.trim() && !/^(null|none|n\/a)$/i.test(o.product.trim()) ? o.product.trim().slice(0, 120) : null;
-  return { stage: stage as SalesStage, product };
+  const b = asObject(o.blocker);
+  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.round(v * 100) / 100 : 0);
+  const blocker = (BLOCKER_REASONS as readonly unknown[]).includes(b.reason)
+    ? { reason: b.reason as Blocker['reason'], detail: asString(b.detail, 300), budget: num(b.budget), currency: asString(b.currency, 3).toUpperCase(), price: num(b.price), delivery: num(b.delivery), when: asString(b.when, 80) }
+    : null;
+  return { stage: stage as SalesStage, product, ...(blocker ? { blocker } : {}) };
 }
 
 const asString = (v: unknown, max = 600): string => (typeof v === 'string' ? v.trim().slice(0, max) : '');

@@ -10,6 +10,7 @@ import voice from './screens/voice.js';
 import recovery from './screens/recovery.js';
 import discounts from './screens/discounts.js';
 import sales from './screens/sales.js';
+import blockers from './screens/blockers.js';
 import comments from './screens/comments.js';
 import connections from './screens/connections.js';
 import health from './screens/health.js';
@@ -20,13 +21,13 @@ import { isStale, nextRefreshIn, refreshOnWake } from './poll.js';
 import { paintPeople } from './people.js';
 import { mountJarvis, unmountJarvis } from './jarvis.js';
 
-const SCREENS = { live, ask, report, urgent, inbox, knowledge, voice, recovery, sales, comments, discounts, connections, health, more };
+const SCREENS = { live, ask, report, urgent, inbox, knowledge, voice, recovery, sales, blockers, comments, discounts, connections, health, more };
 const NAV = [
   ['live', 'Live', 'i-live'], ['ask', 'ACX Details', 'i-brain'], ['urgent', 'Urgent', 'i-urgent'], ['inbox', 'Inbox', 'i-inbox'], ['knowledge', 'Knowledge', 'i-knowledge'],
-  ['voice', 'Voice', 'i-voice'], ['recovery', 'Recovery', 'i-recovery'], ['sales', 'Sales', 'i-shop'], ['report', 'Weekly report', 'i-health'], ['discounts', 'Discount codes', 'i-tag'], ['connections', 'Connections', 'i-plug'], ['health', 'Health', 'i-health'],
+  ['voice', 'Voice', 'i-voice'], ['recovery', 'Recovery', 'i-recovery'], ['sales', 'Sales', 'i-shop'], ['blockers', 'Not ordering', 'i-tag'], ['report', 'Weekly report', 'i-health'], ['discounts', 'Discount codes', 'i-tag'], ['connections', 'Connections', 'i-plug'], ['health', 'Health', 'i-health'],
 ];
 const TABS = [['live', 'Live', 'i-live'], ['inbox', 'Inbox', 'i-inbox'], ['urgent', 'Urgent', 'i-urgent'], ['ask', 'ACX Details', 'i-brain'], ['more', 'More', 'i-more']];
-const UNDER_MORE = ['recovery', 'report', 'knowledge', 'voice', 'sales', 'comments', 'discounts', 'connections', 'health', 'more'];
+const UNDER_MORE = ['recovery', 'report', 'knowledge', 'voice', 'sales', 'blockers', 'comments', 'discounts', 'connections', 'health', 'more'];
 // How often the page refreshes (every 30 s while in use, every 2 min behind another window or idle, never hidden): poll.js.
 
 const root = $('#root');

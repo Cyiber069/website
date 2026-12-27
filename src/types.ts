@@ -329,7 +329,13 @@ export const SALES_STAGES: SalesStage[] = ['browsing', 'interested', 'ready', 'b
 export interface SalesRead {
   stage: SalesStage;
   product: string | null;
+  /** Why they are not ordering yet, once they showed it (src/sales/blockers.ts). */
+  blocker?: Blocker | null;
 }
+
+export const BLOCKER_REASONS = ['price', 'fit', 'delivery', 'trust', 'timing', 'parts', 'other'] as const;
+/** Numbers are 0 and texts empty when the chat does not say. price and delivery are pounds, budget is in `currency`. */
+export interface Blocker { reason: (typeof BLOCKER_REASONS)[number]; detail: string; budget: number; currency: string; price: number; delivery: number; when: string }
 
 export interface Decision {
   /** reply: send parts. escalate: add to Urgent (parts may hold a short holding line). ignore: send nothing. */

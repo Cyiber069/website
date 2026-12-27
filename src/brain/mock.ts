@@ -27,6 +27,14 @@ export function mockDecide(input: DecideInput, tone: ToneProfile, opts: { seesIm
     flags: { opt_out: false, asked_if_bot: false, needs_human: false }, kb_refs: [], note: 'mock', usage: null, sales: mockSales(text),
   };
   if (text.includes('mock-error')) throw new Error('mock brain failure');
+  // A buyer who says what they can pay for the mock bundle at 689 pounds: "over-budget 600".
+  const budget = Number(/over-budget (\d+)/.exec(text)?.[1] ?? 0);
+  if (budget) {
+    return {
+      ...base, action: 'escalate', parts: ['Let me see what the team can do on that'], escalate: { question: `Has ${budget} pounds for the ${MOCK_PRODUCT.title} at 689 pounds. ACX27 was given.`, reason: 'Budget (mock)', category: 'budget' },
+      sales: { stage: 'interested', product: MOCK_PRODUCT.title, blocker: { reason: 'price', detail: `Only has ${budget} pounds right now.`, budget, currency: 'GBP', price: 689, delivery: 0, when: 'on Friday' } },
+    };
+  }
   // Photos reached the brain (src/pipeline/inbound.ts loads them, decide.ts passes them on). The fixed
   // line proves it in tests. A caption with "unclear-photo" takes the escalation path of an unclear photo.
   const media = input.media ?? [];

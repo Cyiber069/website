@@ -1,11 +1,10 @@
 // Selling: lead stages, the one follow up, orders matched back to chats, and the Sales screen numbers.
 //
 //   recordSalesRead   after each decision: stage, product and the product link we sent (leads.ts)
-//   salesTick(env)    every minute job: at most 3 follow ups per run, indexed reads only (this file)
+//   salesTick(env)    every minute job: one follow up per run that asks what is stopping them (this file)
+//   blockers.ts       what is stopping each customer and the owner's yes or no to a discount, margins.ts the private costs
 //   recordConversions orders and completed checkouts matched to chats by phone or email (conversions.ts)
 //   salesOverview     funnel, hot leads and follow up counts for GET /api/sales (this file)
-//
-// salesTick is not wired into cron.ts here: add `await salesTick(env)` to the every minute job.
 import type { Channel, ContactRow, ConversationRow, Env, HistoryMessage, SalesSettings, Settings, ToneProfile } from '../types';
 import { CHANNELS } from '../types';
 import { writeFollowUp } from '../brain/followup';
@@ -18,8 +17,8 @@ import { emptyTarget, enqueue } from '../pipeline/outbox';
 export { nextStage, recordSalesRead } from './leads';
 export { CHAT_WINDOW_MS, orderFacts, recordConversions, type OrderFacts } from './conversions';
 
-/** At most this many follow ups are written per run (one model call each). */
-export const FOLLOW_UPS_PER_RUN = 3;
+/** One a minute, so a busy day never goes out as a burst. */
+export const FOLLOW_UPS_PER_RUN = 1;
 /** Follow ups go out only between these London hours (10:00 to 19:59). */
 export const SEND_FROM_HOUR = 10;
 export const SEND_UNTIL_HOUR = 20;
@@ -35,7 +34,7 @@ export function salesSettings(settings: Pick<Settings, 'sales'>): SalesSettings 
   const hours = Number(s?.follow_up_hours);
   return {
     follow_ups: s?.follow_ups !== false,
-    follow_up_hours: Number.isFinite(hours) ? Math.min(72, Math.max(1, Math.round(hours))) : 20,
+    follow_up_hours: Number.isFinite(hours) ? Math.min(72, Math.max(1, Math.round(hours))) : 5,
     style: s?.style === 'relaxed' || s?.style === 'keen' ? s.style : 'friendly',
   };
 }
@@ -64,8 +63,8 @@ const NEUTRAL_TONE: ToneProfile = {
 };
 
 /**
- * The follow up job. Sends ONE short follow up to a customer who was interested or ready, was sent a
- * product link by the agent and then went quiet for sales.follow_up_hours. Never a second one, never
+ * The follow up job. Sends ONE message to a customer who was interested or ready and then went quiet for
+ * sales.follow_up_hours: it asks what is stopping them from ordering. Never a second one, never
  * outside 10:00 to 20:00 UK time, never to someone who opted out, bought, is paused or was taken over
  * by the owner, never on a channel that is off, and on WhatsApp only inside the 24 hour window.
  * Review mode makes it a draft. A chat that can never get one is marked so it is not read again.
@@ -83,14 +82,14 @@ export async function salesTick(env: Env, now = Date.now()): Promise<SalesTickRe
   if (!channels.length) return { ...result, idle: 'no_channels' };
 
   const wait = sales.follow_up_hours * HOUR;
-  // Reads only the partial index conversations_followup_due: chats with a link we sent and no follow up yet.
+  // Reads only the partial index conversations_followup_due: interested or ready chats with no follow up yet.
   const due = await all<Candidate>(
     db,
     `SELECT cv.*, ct.opted_out AS ct_opted_out, ct.display_name AS ct_name, ct.tone_profile AS ct_tone, ct.phone AS ct_phone, ct.email AS ct_email, ct.handle AS ct_handle
      FROM conversations cv INDEXED BY conversations_followup_due JOIN contacts ct ON ct.id = cv.contact_id
-     WHERE cv.followup_status IS NULL AND cv.sales_link IS NOT NULL
+     WHERE cv.followup_status IS NULL AND cv.sales_stage IN ('interested', 'ready')
        AND cv.last_outbound_at <= ? AND cv.last_outbound_at > ?
-       AND cv.last_direction = 'out' AND cv.sales_stage IN ('interested', 'ready') AND cv.bought_at IS NULL
+       AND cv.last_direction = 'out' AND cv.bought_at IS NULL AND cv.status = 'open'
        AND (cv.paused_until IS NULL OR cv.paused_until < ?)
        AND cv.channel IN (SELECT value FROM json_each(?))
      ORDER BY cv.last_outbound_at ASC LIMIT ?`,
@@ -132,11 +131,6 @@ async function followUpOne(env: Env, settings: Settings, cv: Candidate, now: num
   if (last.direction === 'out' && last.author === 'owner') { await markSkipped(db, cv.id, 'owner_took_over', now); return 'owner_took_over'; }
   // The customer wrote last after all (columns not caught up yet): not quiet, try again later.
   if (last.direction === 'in') return 'customer_wrote';
-  // Only after a link from the agent: the link must be in what we sent.
-  if (!rows.some((m) => m.direction === 'out' && m.author === 'agent' && cv.sales_link && m.body.includes(cv.sales_link))) {
-    await markSkipped(db, cv.id, 'link_not_sent', now);
-    return 'link_not_sent';
-  }
 
   // Claim it first: two runs at once must never both send.
   const claimed = await run(db, `UPDATE conversations SET followup_status = 'writing', followup_at = ? WHERE id = ? AND followup_status IS NULL`, now, cv.id);
@@ -146,8 +140,12 @@ async function followUpOne(env: Env, settings: Settings, cv: Candidate, now: num
   try { tone = { ...NEUTRAL_TONE, ...(JSON.parse(cv.ct_tone || '{}') as Partial<ToneProfile>) }; } catch { /* neutral */ }
   const written = await writeFollowUp(env, {
     channel, contact_name: cv.ct_name || null, history: rows.map((m) => ({ direction: m.direction, author: m.author, body: m.body, kind: m.kind, ts: m.ts })),
-    product: cv.sales_product ?? null, link: cv.sales_link!, tone,
+    product: cv.sales_product ?? null, tone,
   });
+  if (!written.parts.length) {
+    await run(db, `UPDATE conversations SET followup_status = 'skipped_left_alone' WHERE id = ?`, cv.id);
+    return 'left_alone';
+  }
 
   const review = mode === 'review';
   // Not sent in time (laptop off): it expires instead of arriving late, and never after the WhatsApp window.

@@ -107,10 +107,10 @@ export const DEFAULT_SETTINGS: Settings = {
     daily_cap: 10,
     one_per_customer: true,
   },
-  // Selling (src/sales): one follow up after a recommendation, and the sales style in the prompt.
+  // Selling (src/sales): one message to a buyer who went quiet, and the sales style in the prompt.
   sales: {
     follow_ups: true,
-    follow_up_hours: 20,
+    follow_up_hours: 5,
     style: 'friendly',
   },
   // Google AI Studio reads photos and videos (src/vision). On by default, but only once a key is saved.

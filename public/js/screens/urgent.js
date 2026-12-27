@@ -43,6 +43,7 @@ function urgentCard(u) {
     ${photoRow(u)}${voiceRow(u)}
     ${u.recent?.length ? html`<details class="ucard__ctx"><summary>Recent chat (${u.recent.length})</summary>${u.waiting && u.question ? html`<p class="ucard__why"><b>The agent's first note:</b> ${u.question}</p>` : ''}<div class="thread thread--mini">${bubbles(u.recent)}</div></details>` : ''}
     ${u.category === 'discount_code' ? codeBlock(u) : ''}
+    ${u.category === 'budget' ? html`<p class="ucard__why"><a class="btn btn--primary btn--sm" href="#/blockers">Say yes or no to a discount</a></p>` : ''}
     ${u.draft ? html`<div class="draft"><span class="eyebrow">Suggested reply</span><p class="draft__text">${u.draft}</p>
       <div class="wrap"><button type="button" class="btn btn--sm" data-action="send-draft" data-id="${id}">Send this draft</button><button type="button" class="btn btn--ghost btn--sm" data-action="edit-draft" data-id="${id}">Edit it first</button></div></div>` : ''}
     <div class="tabsrow" role="group" aria-label="How to answer">
