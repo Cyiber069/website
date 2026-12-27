@@ -1,6 +1,6 @@
 # ACX Agent checkpoint
 
-Updated 2026-12-26. Keep this short: what is live, decisions, next action. Private business facts are not kept here (they are in Jarvis's memory on the laptop).
+Updated 2026-12-27. Keep this short: what is live, decisions, next action. Private business facts are not kept here (they are in Jarvis's memory on the laptop).
 
 ## Live (branch claude/brave-mccarthy-rp1440, auto deployed by Cloudflare on push)
 - Site: https://acxagent.kgosimosupi305.workers.dev, extension 0.7.9. Download: `/acx-agent-extension.zip` (after an extension change: `npm run zip`).
@@ -30,6 +30,7 @@ Updated 2026-12-26. Keep this short: what is live, decisions, next action. Priva
 - Asked to update Jarvis: only update him. No sample videos unasked. The owner did not like the first sample (blue ground, yellow marks, shop pictures).
 
 ## Waiting for the owner
+- Cloudflare marks every build as failed (all checked since 5 December) although each push goes live. The reason is only in the build log: it needs the Cloudflare sign in. Until then check the live files, not the build mark.
 - The profit margins document: they add it on the Not ordering screen (or send it in the chat). Private, never in this repo.
 - Paste the install line one more time on the MacBook. From then on Jarvis brings in each push by himself (`heal.mjs`), only new parts need the line again. Then scan the WhatsApp Business code once, download the new memory pack from the chat (it goes in by itself from Downloads). If something fails read `~/Jarvis/jarvis.log`.
 - Shop: the four home page reviews are the same words as on another shop, six help pages open empty, the Christmas timer ends 25 December.
