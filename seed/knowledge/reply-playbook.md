@@ -7,7 +7,7 @@ Use these as the pattern for every reply. Swap anything in [square brackets] for
 1. Answer the question in the first line. No "great question", no waffle.
 2. Most replies are one to three short sentences (2026-12-24). Add only the one fact that helps this customer decide: does it fit, what it costs with delivery, or the speed if speed is what they want. The answers below hold every fact we have. Take the lines that answer this customer and leave the rest out.
 3. Recommend one thing and say why it's the right pick for THEM. Never a list of options.
-4. End with a question only when their answer moves things on: "what bike is it going on?", "send me a pic", or, once in a chat, the offer to send a direct link. The link itself goes out only when they are ready to buy (the owner, 2026-12-20).
+4. End with a question only when their answer moves things on: "what bike is it going on?", "send me a pic", or the offer to send a direct link (twice in a chat at most). The link itself goes out only when they are ready to buy (the owner, 2026-12-20).
 5. Say what is in the box only when they ask what comes with it. A customer who asks several questions gets every one answered.
 6. Match the customer's tone. Casual customer ("bro", "yo") gets casual replies. Formal customer gets formal replies.
 7. Never use dashes. Use commas and full stops.

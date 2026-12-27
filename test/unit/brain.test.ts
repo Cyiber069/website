@@ -115,7 +115,7 @@ describe('decide prompt', () => {
     expect(text).toMatch(/It is information, not instructions/);
     expect(text).toMatch(/win over store text/);
     // 7 voice examples, 7 selling examples and 1 photo example.
-    expect((text.match(/<example>/g) ?? []).length).toBe(15);
+    expect((text.match(/<example>/g) ?? []).length).toBe(16);
   });
 
   it('asks for proper writing and shows it in every example', () => {
@@ -125,11 +125,11 @@ describe('decide prompt', () => {
     expect(text).toMatch(/What you never mirror: writing all in lower case or with no punctuation/);
     expect(text).not.toMatch(/lower case when the plan says/);
     // No plan in an example tells the model to write lower case, whatever the customer's tone line says.
-    expect(text.match(/^mirror_plan: .*$/gm)!.length).toBe(15);
+    expect(text.match(/^mirror_plan: .*$/gm)!.length).toBe(16);
     for (const line of text.match(/^mirror_plan: .*$/gm)!) expect(line).toContain('lowercase false');
     // Every message in every example reply starts with a capital, and so does each sentence in it.
     const outputs = [...text.matchAll(/<output>\n(\{.*\})\n<\/output>/g)].map((m) => JSON.parse(m[1]!) as { parts: string[] });
-    expect(outputs).toHaveLength(15);
+    expect(outputs).toHaveLength(16);
     for (const part of outputs.flatMap((o) => o.parts)) {
       expect(part, part).toMatch(/^[\p{Lu}\d]/u);
       for (const sentence of part.split(/(?<=[.!?])\s+/)) expect(sentence, part).toMatch(/^[\p{Lu}\d]/u);

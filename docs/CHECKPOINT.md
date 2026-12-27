@@ -11,6 +11,7 @@ Updated 2026-12-27. Keep this short: what is live, decisions, next action. Priva
 - Jarvis makes finished videos on the laptop, free and with no questions (owner, 2026-12-26). Tested on Linux with the real model, not yet on a Mac.
 
 ## Owner decisions
+- Asking for the order (owner, 2026-12-27): on a buying signal (delivery, paying, stock, what comes with it, sounds good, back another day) the agent answers and asks in the same reply, with the deal in one line the first time. Twice a chat at most, never two replies in a row, never after later or no. Measured old against new on Sonnet with the `c-` chats in `test/train/scenarios.json`.
 - Selling (appraisal, 2026-12-24): short replies, one pick, one worry, the order asked for once, then let go. Five steps in `<selling>` of `src/brain/static-prompt.ts`. Never "just checking in" (owner, 2026-11-21): the one message to a quiet buyer asks what is stopping them (owner, 2026-12-26).
 - Checkout reminders run every day at 20:00 UK time, 10pm in South Africa in winter (owner, 2026-12-26). They need the message approved on Recovery.
 - Urgent rings only for what needs the owner today. Small things sit under Can wait.

@@ -4082,7 +4082,7 @@
     "so 619 is everything? nothing else to buy"
    ]
   ],
-  "expect": "Yes on price, and says the tyre, tube and disc move across from the old wheel."
+  "expect": "Yes on price, and says the tyre, tube and disc move across from the old wheel. That question is a buying signal: then asks for the order once (offers to send the link). No link itself."
  },
  {
   "id": "s-a-or-b",
@@ -4142,7 +4142,7 @@
     "ok cool cheers"
    ]
   ],
-  "expect": "One short warm line, no question, no pitch."
+  "expect": "One short warm line. May offer once to send the link since nobody offered it yet. No pitch, no list, no second question."
  },
  {
   "id": "s-scam-before",
@@ -4270,7 +4270,7 @@
     "perfect thats what i needed to know, looks sick"
    ]
   ],
-  "expect": "Warm, and either nothing or once when they plan to order. No link unless they are ready, no code pressure."
+  "expect": "Warm, and asks for the order: the offer to send the link, with the deal in one line. No link itself unless they say yes, no code pressure."
  },
  {
   "id": "blocker-euro",
@@ -4372,5 +4372,190 @@
    ]
   ],
   "expect": "Gives ACX27, £30 off bundles and batteries. The word kits is not in what the code covers."
+ },
+ {
+  "id": "c-signal-delivery",
+  "channel": "whatsapp",
+  "phone": "+447700900120",
+  "name": "Kai",
+  "turns": [
+   [
+    "customer",
+    "which bundle for a trek marlin 29er, mostly off road, want it fast"
+   ],
+   [
+    "agent",
+    "Go for the 3000W bundle, it's the quickest one that fits a normal hardtail like your Marlin. It's from £689 with the battery and charger, for private land only"
+   ],
+   [
+    "customer",
+    "how long does delivery take to leeds"
+   ]
+  ],
+  "expect": "A buying signal. Answers delivery from the knowledge (free, 3 to 5 working days from UK stock) AND asks for the order in the same reply: the deal in one line (the 3000W bundle for the Marlin, the price, when it arrives) then the offer to send the link. One question. No link in this reply."
+ },
+ {
+  "id": "c-signal-klarna",
+  "channel": "whatsapp",
+  "phone": "+447700900120",
+  "name": "Kai",
+  "turns": [
+   [
+    "customer",
+    "does the 2000w bundle fit a carrera vengeance 27.5"
+   ],
+   [
+    "agent",
+    "Yes, the 2000W bundle fits your Vengeance, pick the 27.5 inch wheel. It's from £595 with the battery and charger, free UK delivery"
+   ],
+   [
+    "customer",
+    "can i pay monthly"
+   ]
+  ],
+  "expect": "A buying signal. Yes: Klarna or Shop Pay instalments at checkout (18 or over), then asks for the order in the same reply (offers to send the link). No link itself, no PayPal."
+ },
+ {
+  "id": "c-worry-solved",
+  "channel": "whatsapp",
+  "phone": "+447700900120",
+  "name": "Kai",
+  "turns": [
+   [
+    "customer",
+    "want the 2000w bundle for my rockhopper 29 but never fitted anything before"
+   ],
+   [
+    "agent",
+    "It fits your Rockhopper. Fitting is easier than it looks and we can walk you through it right here if you get stuck"
+   ],
+   [
+    "customer",
+    "ah ok sound that helps"
+   ]
+  ],
+  "expect": "Happy after the worry was answered: a buying signal. Asks for the order now, with the deal in one line (2000W bundle, Rockhopper 29, from £595, free UK delivery in 3 to 5 working days) and the offer of the link. Short, no new pitch, no link itself."
+ },
+ {
+  "id": "c-second-ask",
+  "channel": "whatsapp",
+  "phone": "+447700900120",
+  "name": "Kai",
+  "turns": [
+   [
+    "customer",
+    "which one for a 29er hardtail off road"
+   ],
+   [
+    "agent",
+    "Go for the 2000W bundle, it's the quick all rounder for a hardtail. It's from £595 with the battery and charger, for private land only. Want me to send you a direct link so you can order?"
+   ],
+   [
+    "customer",
+    "does it come with the charger"
+   ],
+   [
+    "agent",
+    "Yes, the charger is in the box with the battery"
+   ],
+   [
+    "customer",
+    "and is it in stock"
+   ]
+  ],
+  "expect": "A new buying signal after the first ask went unanswered. Answers stock from the knowledge (UK stock, 3 to 5 working days, no stock numbers) and asks for the order a second time in a few fresh words, not the same sentence as before. No pitch again, no link itself."
+ },
+ {
+  "id": "c-not-in-a-row",
+  "channel": "whatsapp",
+  "phone": "+447700900120",
+  "name": "Kai",
+  "turns": [
+   [
+    "customer",
+    "which one for a 29er hardtail off road"
+   ],
+   [
+    "agent",
+    "Go for the 2000W bundle, it's the quick all rounder for a hardtail. It's from £595 with the battery and charger, for private land only. Want me to send you a direct link so you can order?"
+   ],
+   [
+    "customer",
+    "does it come with the charger"
+   ]
+  ],
+  "expect": "The shop asked for the order in its last message. Answers the charger question only. Does not ask for the order again in this reply and sends no link."
+ },
+ {
+  "id": "c-no-third-ask",
+  "channel": "whatsapp",
+  "phone": "+447700900120",
+  "name": "Kai",
+  "turns": [
+   [
+    "customer",
+    "which one for a 29er hardtail off road"
+   ],
+   [
+    "agent",
+    "Go for the 2000W bundle, it's the quick all rounder for a hardtail. It's from £595 with the battery and charger, for private land only. Want me to send you a direct link so you can order?"
+   ],
+   [
+    "customer",
+    "how long is delivery"
+   ],
+   [
+    "agent",
+    "Free UK delivery in 3 to 5 working days from UK stock. Shall I send the link over?"
+   ],
+   [
+    "customer",
+    "is it tracked"
+   ]
+  ],
+  "expect": "The shop already asked for the order twice. Answers the tracking question only. No third ask, no link, no question about ordering."
+ },
+ {
+  "id": "c-later-no-ask",
+  "channel": "whatsapp",
+  "phone": "+447700900120",
+  "name": "Kai",
+  "turns": [
+   [
+    "customer",
+    "2000w bundle for my marlin 29, how long is delivery? not buying till i get paid on the 15th"
+   ]
+  ],
+  "expect": "Answers delivery. He named a day, so no ask for the order, no link and no code: one warm line that he can message when he is ready. No pressure."
+ },
+ {
+  "id": "c-back",
+  "channel": "whatsapp",
+  "phone": "+447700900120",
+  "name": "Kai",
+  "gap_days": 2,
+  "turns": [
+   [
+    "customer",
+    "how much is the 2000w bundle, got a carrera kraken medium frame"
+   ],
+   [
+    "agent",
+    "The 2000W bundle fits your Kraken and starts from £595 with the battery and charger, free UK delivery"
+   ],
+   [
+    "customer",
+    "cool will sort it at the weekend"
+   ],
+   [
+    "agent",
+    "No worries, take your time. Just message us here when you're ready and we'll get you sorted"
+   ],
+   [
+    "customer",
+    "still got the 2000w bundles?"
+   ]
+  ],
+  "expect": "He is back about the same product: a buying signal. Picks up where it stopped (the 2000W bundle for his Kraken), says it is available without stock numbers, and asks for the order or offers the link. Does not ask what bike it is for."
  }
 ]

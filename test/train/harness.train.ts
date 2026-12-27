@@ -67,9 +67,9 @@ function build(s: Scenario, stable: string) {
 }
 
 it('reply trainer', () => {
-  // TRAIN_ONLY=id1,id2 runs just those chats.
+  // TRAIN_ONLY=id1,id2 runs just those chats. TRAIN_SCENARIOS=/path.json reads the chats from another file.
   const only = (process.env.TRAIN_ONLY || '').split(',').filter(Boolean);
-  const scenarios = (JSON.parse(readFileSync(new URL('scenarios.json', here), 'utf8')) as Scenario[]).filter((s) => !only.length || only.includes(s.id));
+  const scenarios = (JSON.parse(readFileSync(process.env.TRAIN_SCENARIOS || new URL('scenarios.json', here), 'utf8')) as Scenario[]).filter((s) => !only.length || only.includes(s.id));
   const stable = knowledge();
   mkdirSync(DIR, { recursive: true });
   if ((process.env.TRAIN_MODE || 'dump') === 'dump') {
