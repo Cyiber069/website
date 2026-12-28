@@ -157,8 +157,8 @@ export default {
     // A send list: the people the owner pasted, each with their message. One press, then they go out one at a time from the laptop.
     const LIVE = ['waiting', 'sending'];
     const when = (ts) => new Date(ts).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
-    const rowState = (s) => !s || s.state === 'new' ? 'Not in this send' : s.state === 'sent' ? 'Sent' : s.state === 'sending' ? 'Sending now' : s.state === 'stopped' ? 'Stopped, not sent'
-      : s.state === 'waiting' ? (s.at - Date.now() < 90_000 ? 'Next up' : `Waiting, goes about ${when(s.at)}`) : `Not sent. ${s.why}`;
+    const rowState = (s) => !s || s.state === 'new' ? 'Left out. You did not tick this one' : s.state === 'sent' ? 'Sent' : s.state === 'sending' ? 'Sending now' : s.state === 'stopped' ? 'Stopped, not sent'
+      : s.state === 'waiting' ? (s.at - Date.now() < 90_000 ? 'Next up' : `Waiting, goes about ${when(s.at)} your time`) : `Not sent. ${s.why}`;
     function listCard(l, i, readOnly) {
       const who = (r) => `${r.name || 'No name'} · ${r.phone || r.email || 'no number'}`;
       if (l.state === 'dropped') return html`<div class="msg msg--note"><div class="bubble">List not sent.</div></div>`;
@@ -178,7 +178,7 @@ export default {
           ${r.problem || r.flag || r.note ? html`<span class="meta">${[r.problem, r.flag, r.note ? `Your note: ${r.note}. Tick to send anyway.` : ''].filter(Boolean).join(' · ')}</span>` : ''}
           ${r.email && !r.phone ? html`<label class="sr-only" for="ask-ls-${i}-${j}">Subject</label><input class="input" id="ask-ls-${i}-${j}" data-list-sub="${i}:${j}" value="${r.subject || 'A quick message from ACX Ebikes'}" maxlength="150">` : ''}
           <label class="sr-only" for="ask-lt-${i}-${j}">Message to ${r.name || 'this person'}</label><textarea class="input" id="ask-lt-${i}-${j}" data-list-text="${i}:${j}" rows="${Math.min(12, Math.max(3, Math.ceil(r.message.length / 30) + 1))}" maxlength="3000" placeholder="No message yet. Type it here.">${r.message}</textarea></div>`; })}
-        <label class="meta"><input type="checkbox" data-list-day="${i}" ${l.daytime !== false ? raw('checked') : ''}> Wait for daytime where they are (9am to 9pm). Untick to send now.</label>
+        <label class="meta"><input type="checkbox" data-list-day="${i}" ${l.daytime !== false ? raw('checked') : ''}> At night where they are, wait until 9am their time. Untick to send to everyone now.</label>
         <div class="wrap"><button type="button" class="btn btn--primary btn--sm" data-list-send="${i}" ${l.state === 'sending' || !n ? raw('disabled') : ''}>${icon('i-send')}Send ${n}, one at a time</button>
         <button type="button" class="btn btn--ghost btn--sm" data-list-drop="${i}">Do not send</button></div></div>`;
     }

@@ -94,6 +94,21 @@ export function daytimeFor(phone: string | null, now: number): number {
   return nine - offsetOf(phone) * HOUR;
 }
 
+/**
+ * When each message goes. Someone for whom it is day goes now and never waits behind someone for whom it is night
+ * (the owner's first list, 2026-12-28: a US and an Australian number were held until the UK woke up). Two WhatsApp
+ * messages are never closer than a gap. An email (no phone) is not spaced.
+ */
+export function sendTimes(phones: (string | null)[], now: number, daytime: boolean, gap = () => Math.round((GAP_S[0] + Math.random() * (GAP_S[1] - GAP_S[0])) * 1000)): number[] {
+  const out = phones.map((p) => (daytime ? daytimeFor(p, now) : now));
+  let next = 0;
+  for (const i of phones.map((_, n) => n).filter((n) => phones[n]).sort((a, b) => out[a]! - out[b]! || a - b)) {
+    out[i] = Math.max(out[i]!, next);
+    next = out[i]! + gap();
+  }
+  return out;
+}
+
 /** Keep the list and say what the dashboard knows about each person: Do not contact, or a chat that is already there. */
 export async function saveList(db: D1Database, entries: ListEntry[], now: number): Promise<{ id: string; rows: ListRow[] }> {
   const keys = entries.flatMap((e) => [e.phone, e.email]).filter((k): k is string => Boolean(k));
@@ -163,11 +178,11 @@ export function registerList(r: Router): void {
     }).filter((it, n, arr) => Number.isInteger(it.i) && list.rows[it.i] && arr.findIndex((x) => x.i === it.i) === n);
     const queue: { i: number; id: string; at: number; last: number }[] = [];
     const statements: D1PreparedStatement[] = [];
-    let next = c.now;
-    for (const it of items) {
+    const good = items.filter((it) => { const row = list.rows[it.i]!; return !row.blocked && !row.problem && it.message && (row.phone || row.email); });
+    const times = sendTimes(good.map((it) => list.rows[it.i]!.phone), c.now, body.daytime !== false);
+    for (const [k, it] of good.entries()) {
       const row = list.rows[it.i]!;
-      if (row.blocked || row.problem || !it.message || (!row.phone && !row.email)) continue;
-      const at = Math.max(row.phone ? next : c.now, body.daytime === false ? 0 : daytimeFor(row.phone, c.now));
+      const at = times[k]!;
       // The same words to the same person queue once, also from a list pasted a second time.
       const q = enqueueStatements(c.db, {
         channel: row.phone ? 'whatsapp' : 'gmail', kind: 'new_chat', source: 'manual', ref_id: `${LIST_REF}${list.id}:${it.i}`,
@@ -177,7 +192,6 @@ export function registerList(r: Router): void {
       });
       statements.push(...q.statements);
       queue.push({ i: it.i, id: q.id, at, last: statements.length - 1 });
-      if (row.phone) next = at + Math.round((GAP_S[0] + Math.random() * (GAP_S[1] - GAP_S[0])) * 1000);
     }
     if (!queue.length) throw bad('missing_field', 'There is nobody to send to: tick at least one person who has a message.');
     const results = await c.db.batch(statements);
