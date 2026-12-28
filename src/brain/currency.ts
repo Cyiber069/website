@@ -81,7 +81,7 @@ export function currencyNote(phone: string | null | undefined, fx: FxRates | nul
   };
   if (who && who.currency !== 'GBP') {
     const t = table(who.currency, who.symbol);
-    lines.push(`The customer's phone number is from ${who.country}, so they most likely pay in ${who.currency}. Whenever you state a price, give it in pounds with the amount in ${who.currency} next to it, copied from the table below (for a price that is not in the table, multiply the pound price by the rate and round to a whole number), for example "£819 (about ${t ? `${who.symbol}${round(819 * fx.rates[who.currency]!)}` : 'the same in their currency'})", and say checkout shows the exact price in their currency. When you mention delivery, give the time and cost for ${who.country}, not for the UK.`);
+    lines.push(`The customer's phone number is from ${who.country}, so they most likely pay in ${who.currency}. Whenever you state a price, give it in pounds with the amount in ${who.currency} next to it, copied from the table below (for a price that is not in the table, multiply the pound price by the rate and round to a whole number), for example "£819 (about ${t ? `${who.symbol}${round(819 * fx.rates[who.currency]!)}` : 'the same in their currency'})", and say once in a chat that checkout shows the exact price in their currency. When you mention delivery, give the time and cost for ${who.country}, not for the UK.`);
     if (t) lines.push(t);
   } else if (who) {
     lines.push('The customer\'s phone number is from the UK: give prices in pounds unless they ask for another currency.');

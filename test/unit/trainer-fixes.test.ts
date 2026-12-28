@@ -66,6 +66,16 @@ describe('round 2: faults found on Sonnet', () => {
   });
 });
 
+describe('a hand over on a card that is already open (mystery shop round 3)', () => {
+  it('tells a real answer from a bare holding line', async () => {
+    const { saysMoreThanHolding } = await import('../../src/brain/rules');
+    expect(saysMoreThanHolding(["Yes, torque arms are in every bundle. I'll check the wire gauge with the team for you"])).toBe(true);
+    expect(saysMoreThanHolding(['Good question, let me check that for you'])).toBe(false);
+    expect(saysMoreThanHolding(["Your stuck order is with the team now and they'll answer you here"])).toBe(false);
+    expect(saysMoreThanHolding([])).toBe(false);
+  });
+});
+
 describe('trick requests (owner, 2026-12-20)', () => {
   it("lets the owner's refusal line through as written, and still catches a real 'not sure'", async () => {
     const { soundsUnsure } = await import('../../src/brain/rules');

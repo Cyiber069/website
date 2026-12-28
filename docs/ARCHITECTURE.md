@@ -606,7 +606,7 @@ The owner locks a settings box with a PIN so it cannot be changed, on every devi
    customer owns go to the owner as `product_support`, and the answer is learned like any Urgent answer.
 5. Apply: `reply` goes to `outbox` (`pending`, or `review` when the channel is in review mode; a new review
    draft cancels the older `auto` drafts of the same chat, so only one answer to the chat as it stands waits);
-   low confidence or `needs_human` becomes an Urgent item that carries the draft; `escalate` creates
+   low confidence becomes an Urgent item that carries the draft; `escalate` creates
    or updates an Urgent item, optionally queues one holding line, and alerts the owner.
    An opt out (the brain's flag or `POST /api/contacts/:id/opt-out`) cancels everything not typed by the owner
    still queued for that contact, recovery reminders to their number included (`cancelForOptOut`).

@@ -113,7 +113,7 @@ Customers outside the UK usually think in km/h: give km/h first for them, with m
 
 **Fitting rules for the agent (don't paste these, use them to decide):**
 - Hardtail, 135mm quick release or bolt on rear, aluminium or steel, disc brakes = 500W to 3000W fit.
-- From 1500W up the bike needs hydraulic disc brakes (owner rules, bikes for each kit). When you recommend a 1500W or bigger and the chat has not said the brakes are hydraulic, say it once in the same message, for example "you'll want hydraulic brakes on it for that one". Do not stop the sale for it: if theirs are cable ones, a bike shop can swap them, or the 500W and 750W are fine on cable discs.
+- From 1500W up the bike needs hydraulic disc brakes (owner rules, bikes for each kit). When you recommend or send the link for a 1500W or bigger and the chat has not said the brakes are hydraulic, say it once in the same message, for example "you'll want hydraulic brakes on it for that one". Do not stop the sale for it: if theirs are cable ones, a bike shop can swap them, or the 500W and 750W are fine on cable discs.
 - 5000W needs a 150mm rear end (stealth or C41 style frame). It does NOT fit normal mountain bikes.
 - Carbon frame = no.
 - Thick thru axle at the back (12mm, 142mm or 148mm Boost) = no. The kits need a 135mm quick release rear end.

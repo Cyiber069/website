@@ -119,10 +119,17 @@ export const onlySaysLater = (pending: HistoryMessage[]): boolean => {
 };
 const DO_NOT_SHRUG = 'never say what you do not know or do not have. If they asked nothing, reply to what they told you in one short warm line. If they asked for a fact that is not in the knowledge, give the closest facts you do have and one useful next step, and if you must name the missing fact say it is not listed for that product';
 // shortcut: English only, a promise in another language is not seen. Add words here when a non English chat needs it.
-const FOLLOW_UP = /\b(?:let me (?:just )?(?:check|find out|confirm|ask|look)|i(?:'| wi)?ll (?:just )?(?:check|find out|ask|confirm|get back|come back|let you know|update you|look into)|(?:i|we)(?:'| wi)?ll get (?:the|our) (?:team|warehouse|owner)|(?:get|come) back to you|(?:check|confirm)(?:ing)? (?:\w+ ){0,3}with (?:the |our )?(?:team|warehouse|owner)|pass(?:ing|ed)? (?:this|that|it) (?:on |over )?to the team|the team will|(?:is|are|it's|that's) (?:still |now |already )?with the (?:team|warehouse|owner)|(?:asked|chased|asking|chasing) the (?:team|warehouse|owner))\b/i;
+const FOLLOW_UP = /\b(?:let me (?:just )?(?:check|find out|confirm|ask|look|see (?:what|if|whether))|i(?:'| wi)?ll (?:just )?(?:check|find out|ask|confirm|get back|come back|let you know|update you|look into)|(?:i|we)(?:'| wi)?ll get (?:the|our) (?:team|warehouse|owner)|(?:get|come) back to you|(?:check|confirm)(?:ing)? (?:\w+ ){0,3}with (?:the |our )?(?:team|warehouse|owner)|pass(?:ing|ed)? (?:this|that|it) (?:on |over )?to the team|the team will|(?:is|are|it's|that's) (?:still |now |already )?with the (?:team|warehouse|owner)|(?:asked|chased|asking|chasing) the (?:team|warehouse|owner))\b/i;
 /** True when a message promises that someone checks or comes back. Such a reply always opens an Urgent item, so the promise is kept. */
 export const promisesFollowUp = (text: string): boolean =>
   FOLLOW_UP.test(text.replace(/[\u2018\u2019\u02bc]/g, "'")) || Object.values(HOLDING).includes(text.trim());
+
+/**
+ * True when a hand over also carries a real answer, not only "someone is checking". With a card already open the bare
+ * holding line is dropped (they were told), but an answer must still go out or the customer gets silence (mystery shop round 3).
+ */
+export const saysMoreThanHolding = (parts: string[]): boolean =>
+  parts.some((p) => p.split(/(?<=[.!?])\s+/).some((x) => x.trim().length > 24 && !promisesFollowUp(x)));
 
 /** A confident holding line, varied a little per conversation. Plain and calm for an upset customer. */
 export function confidentHoldingLine(tone: ToneProfile, seed: string): string {

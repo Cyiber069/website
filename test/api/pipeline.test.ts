@@ -148,6 +148,32 @@ describe('inbound to reply', () => {
 });
 
 describe('owner in the loop', () => {
+  it('still answers something new for the owner while another question is open (mystery shop round 2)', async () => {
+    const t = wa();
+    const first = await inbound('whatsapp', t, [msg(unique('q'), 'unknown-question about the moon warranty')]);
+    expect(first.jobs).toHaveLength(1);
+    await finish(first.jobs[0]!.id);
+    const second = await inbound('whatsapp', t, [msg(unique('b'), 'over-budget 600')]);
+    expect(second.jobs.map((j: any) => j.parts.join(' '))).toEqual(['Let me see what the team can do on that']);
+    // The same thing again adds no third message.
+    await finish(second.jobs[0]!.id);
+    const third = await inbound('whatsapp', t, [msg(unique('b'), 'over-budget 600')]);
+    expect(third.jobs).toHaveLength(0);
+    const conv = (await sql('SELECT id FROM conversations WHERE external_thread_id = ?', [t])).data.results[0];
+    expect((await sql("SELECT COUNT(*) AS n FROM urgent WHERE conversation_id = ? AND status = 'open'", [conv.id])).data.results[0].n).toBe(1);
+  });
+
+  it('adds a later small question to the quiet card that is already open, with no second card', async () => {
+    const t = wa();
+    const first = await inbound('whatsapp', t, [msg(unique('q'), 'unknown-question about the moon warranty')]);
+    await finish(first.jobs[0]!.id);
+    const second = await inbound('whatsapp', t, [msg(unique('g'), 'small-gap what is the steerer size of the forks')]);
+    expect(second.action).toBe('reply');
+    const cards = (await sql("SELECT question FROM urgent WHERE status = 'open' AND conversation_id = (SELECT id FROM conversations WHERE external_thread_id = ?)", [t])).data.results;
+    expect(cards).toHaveLength(1);
+    expect(cards[0].question).toMatch(/moon warranty[\s\S]*Also: /);
+  });
+
   it('answers a small missing fact itself: no Urgent item, the question goes on Teach me', async () => {
     const t = wa();
     const r = await inbound('whatsapp', t, [msg('g1', 'small-gap what is the steerer size of the forks')]);

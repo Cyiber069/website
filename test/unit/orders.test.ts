@@ -72,7 +72,7 @@ describe('order questions', () => {
 
   it('hands over stuck tracking and cancelled orders', () => {
     const now = Date.parse('2026-11-30T10:00:00Z');
-    expect(describeOrder(order({ fulfillments: [{ createdAt: '2026-11-18T10:00:00Z', displayStatus: 'IN_TRANSIT', trackingInfo: [{ number: 'RM1', url: null, company: 'Royal Mail' }] }] }), now)).toMatch(/stuck/);
+    expect(describeOrder(order({ fulfillments: [{ createdAt: '2026-11-18T10:00:00Z', displayStatus: 'IN_TRANSIT', trackingInfo: [{ number: 'RM1', url: null, company: 'Royal Mail' }] }] }), now)).toMatch(/chasing the warehouse and the courier/);
     expect(describeOrder(order({ cancelledAt: '2026-11-17T10:00:00Z' }), now)).toMatch(/cancelled/);
   });
 

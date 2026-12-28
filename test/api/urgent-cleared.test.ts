@@ -72,7 +72,12 @@ describe('Urgent clears itself when the owner answers in the chat', () => {
   const MIN = 60_000;
   const say = (direction: 'in' | 'out', body: string, ts: number) => ({ external_id: unique('m'), direction, body, ts });
   const jobsOf = async (convId: string) => (await sql(`SELECT status FROM outbox WHERE conversation_id = ? ORDER BY created_at`, [convId])).data.results.map((r: { status: string }) => r.status) as string[];
-  const halfHour = () => api('/api/test/cron', { as: 'public', body: { now: Math.ceil(Date.now() / (30 * MIN)) * 30 * MIN } });
+  // Two half hours: a minute in which a daily job runs (the evening check ups) skips this sweep, the next one does it.
+  const halfHour = async () => {
+    const next = Math.ceil(Date.now() / (30 * MIN)) * 30 * MIN;
+    await api('/api/test/cron', { as: 'public', body: { now: next } });
+    return api('/api/test/cron', { as: 'public', body: { now: next + 30 * MIN } });
+  };
 
   it('drops a draft with no card, read an hour late, and the laptop is told to look at that chat', async () => {
     const thread = unique('uc');
