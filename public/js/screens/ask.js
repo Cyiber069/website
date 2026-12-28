@@ -158,7 +158,7 @@ export default {
     const LIVE = ['waiting', 'sending'];
     const when = (ts) => new Date(ts).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
     const rowState = (s) => !s || s.state === 'new' ? 'Left out. You did not tick this one' : s.state === 'sent' ? 'Sent' : s.state === 'sending' ? 'Sending now' : s.state === 'stopped' ? 'Stopped, not sent'
-      : s.state === 'waiting' ? (s.at - Date.now() < 90_000 ? 'Next up' : `Waiting, goes about ${when(s.at)} your time`) : `Not sent. ${s.why}`;
+      : s.state === 'waiting' ? (s.at - Date.now() < 90_000 ? 'Next up' : `Waiting, goes about ${when(s.at)}`) : `Not sent. ${s.why}`;
     function listCard(l, i, readOnly) {
       const who = (r) => `${r.name || 'No name'} · ${r.phone || r.email || 'no number'}`;
       if (l.state === 'dropped') return html`<div class="msg msg--note"><div class="bubble">List not sent.</div></div>`;
@@ -167,7 +167,7 @@ export default {
         const sent = st.filter((s) => s.state === 'sent').length; const live = st.filter((s) => LIVE.includes(s.state)).length; const total = st.filter((s) => s.state !== 'new').length;
         return html`<div class="msg msg--agent"><span class="msg__by">Send list · ${sent} of ${total} sent</span>
           <div class="bubble">${l.rows.map((r, j) => html`<div style="margin-bottom:10px"><strong>${who(r)}</strong><br><span class="meta">${rowState(st[j])}${r.flag ? ` · ${r.flag}` : ''}</span></div>`)}
-          ${live ? html`<p class="meta">They go out one at a time from the laptop, about two minutes apart. Keep it on with WhatsApp open.</p>` : ''}</div>
+          ${live ? html`<p class="meta">They go out one at a time from the laptop, two minutes apart. Keep it on with WhatsApp open.</p>` : ''}</div>
           ${live && !readOnly ? html`<div class="wrap"><button type="button" class="btn btn--ghost btn--sm" data-list-stop="${i}">Stop the rest</button></div>` : ''}</div>`;
       }
       if (readOnly) return html`<div class="msg msg--note"><div class="bubble">A send list of ${l.rows.length}. Not sent.</div></div>`;
@@ -178,7 +178,7 @@ export default {
           ${r.problem || r.flag || r.note ? html`<span class="meta">${[r.problem, r.flag, r.note ? `Your note: ${r.note}. Tick to send anyway.` : ''].filter(Boolean).join(' · ')}</span>` : ''}
           ${r.email && !r.phone ? html`<label class="sr-only" for="ask-ls-${i}-${j}">Subject</label><input class="input" id="ask-ls-${i}-${j}" data-list-sub="${i}:${j}" value="${r.subject || 'A quick message from ACX Ebikes'}" maxlength="150">` : ''}
           <label class="sr-only" for="ask-lt-${i}-${j}">Message to ${r.name || 'this person'}</label><textarea class="input" id="ask-lt-${i}-${j}" data-list-text="${i}:${j}" rows="${Math.min(12, Math.max(3, Math.ceil(r.message.length / 30) + 1))}" maxlength="3000" placeholder="No message yet. Type it here.">${r.message}</textarea></div>`; })}
-        <label class="meta"><input type="checkbox" data-list-day="${i}" ${l.daytime !== false ? raw('checked') : ''}> At night where they are, wait until 9am their time. Untick to send to everyone now.</label>
+        <span class="meta">They start as soon as you press Send, two minutes apart.</span>
         <div class="wrap"><button type="button" class="btn btn--primary btn--sm" data-list-send="${i}" ${l.state === 'sending' || !n ? raw('disabled') : ''}>${icon('i-send')}Send ${n}, one at a time</button>
         <button type="button" class="btn btn--ghost btn--sm" data-list-drop="${i}">Do not send</button></div></div>`;
     }
@@ -189,7 +189,7 @@ export default {
       if (!items.length) return;
       l.state = 'sending'; paint();
       try {
-        const res = await post('/api/ask/send-list', { list: l.id, daytime: l.daytime !== false, items });
+        const res = await post('/api/ask/send-list', { list: l.id, items });
         l.state = 'started'; l.states = res.states || [];
         (res.rows || []).forEach((x, j) => { if (x.flag) l.rows[j].flag = x.flag; });
         toast(res.queued === items.length ? `${res.queued} lined up. They go out one at a time.` : `${res.queued} lined up. The rest already had these exact words.`);
@@ -286,7 +286,7 @@ export default {
           res = await post('/api/ask', { ...question, read, just_read: true });
         }
         if (res.heard) mine.heard = res.heard;
-        chat.push({ from: 'agent', text: res.reply || '', customer_reply: res.customer_reply || '', send: res.send || null, list: res.list ? { id: res.list.id, daytime: true, rows: res.list.rows.map((r) => ({ ...r, pick: !r.blocked && !r.problem && !r.note && Boolean(r.message) })) } : null, used: res.used || null, ...(read ? { read } : {}), at: Date.now() });
+        chat.push({ from: 'agent', text: res.reply || '', customer_reply: res.customer_reply || '', send: res.send || null, list: res.list ? { id: res.list.id, rows: res.list.rows.map((r) => ({ ...r, pick: !r.blocked && !r.problem && !r.note && Boolean(r.message) })) } : null, used: res.used || null, ...(read ? { read } : {}), at: Date.now() });
         if (res.learned) toast('Saved to Knowledge.');
         if (res.made?.ok) toast(`Code ${res.made.code} is live in Shopify.`);
       } catch (err) {
@@ -355,7 +355,6 @@ export default {
       else if (e.target.dataset.sendText || e.target.dataset.sendSubject || e.target.dataset.listSub) save();
       else if (e.target.dataset.listText) { save(); paint(); }
       else if (e.target.dataset.listPick) { const [a, b] = e.target.dataset.listPick.split(':').map(Number); chat[a].list.rows[b].pick = e.target.checked; paint(); save(); }
-      else if (e.target.dataset.listDay) { chat[Number(e.target.dataset.listDay)].list.daytime = e.target.checked; save(); }
     });
     view.addEventListener('submit', (e) => { e.preventDefault(); const t = input.value.trim(); stopMic(true); input.value = ''; input.style.height = 'auto'; send(t); });
     view.addEventListener('click', async (e) => {

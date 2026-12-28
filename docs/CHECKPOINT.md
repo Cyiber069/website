@@ -19,7 +19,7 @@ Updated 2026-12-27. Keep this short: what is live, decisions, next action. Priva
 - Codes work on bundles and batteries only, never on a kit on its own (owner, 2026-12-27). All live codes in Shopify, ACX27 too, already cover only those two collections.
 - A customer who asks to change their code gets a new one without asking the owner, and the old one stays live (owner, 2026-12-28).
 - Checkout reminders are sent by the owner, as a list pasted into ACX Details (owner, 2026-12-28: "don't let the agent send checkout reminders"). The agent's own reminder stays not approved. Do not suggest approving it.
-- ACX Details sends a pasted list of people one at a time after one press, to unsaved numbers too (owner, 2026-12-28).
+- ACX Details sends a pasted list of people one at a time after one press, to unsaved numbers too (owner, 2026-12-28). It starts when they press Send, two minutes apart, at any hour: "it should do it the time I send the message". Do not add a wait for daytime again.
 - The agent never changes orders or refunds. Discount codes are the one thing it makes in Shopify.
 - Recovery message is only ever approved by the owner.
 - One "Hey Jarvis" opens a whole conversation, he never cuts the owner off, and a button ends it. No shop password: he uses the connectors in the owner's Claude. Two people share the Claude account: the MacBook is not the South African laptop.

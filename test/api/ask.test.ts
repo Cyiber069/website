@@ -66,11 +66,12 @@ describe('Ask the agent', () => {
 
     // The press: Do not contact is left out whatever the browser says, and the two others are spaced out.
     const list = shown.data.list;
-    const sent = await api('/api/ask/send-list', { body: { list: list.id, daytime: false, items: list.rows.map((r: any, i: number) => ({ i, message: r.message })) } });
+    const sent = await api('/api/ask/send-list', { body: { list: list.id, items: list.rows.map((r: any, i: number) => ({ i, message: r.message })) } });
     expect(sent.data).toMatchObject({ ok: true, queued: 2 });
     const queued = await jobs();
     expect(queued.map((j: any) => [j.kind, j.source, JSON.parse(j.target).phone])).toEqual([['new_chat', 'manual', pa], ['new_chat', 'manual', pb]]);
-    expect(queued[1].not_before - queued[0].not_before).toBeGreaterThanOrEqual(90_000);
+    expect(queued[1].not_before - queued[0].not_before).toBe(120_000);
+    expect(Math.abs(queued[0].not_before - Date.now())).toBeLessThan(60_000); // it starts at the press, whatever the hour
     expect((await api('/api/ask/send-list', { body: { list: list.id, items: [{ i: 0, message: 'again' }] } })).status).toBe(400);
 
     // Both due at once (the laptop was off): still one a sync, and the next only after the gap.
@@ -85,7 +86,7 @@ describe('Ask the agent', () => {
     await sql(`UPDATE outbox SET sent_at = sent_at - 120000 WHERE id = ?`, [queued[0].id]);
     // The same words to the same person never queue twice, also from the list pasted again.
     const again = (await ask(paste)).data.list;
-    expect((await api('/api/ask/send-list', { body: { list: again.id, daytime: false, items: [{ i: 0, message: again.rows[0].message }] } })).data.queued).toBe(0);
+    expect((await api('/api/ask/send-list', { body: { list: again.id, items: [{ i: 0, message: again.rows[0].message }] } })).data.queued).toBe(0);
     // Stop the rest: the one still waiting comes off the queue.
     expect((await api(`/api/ask/list/${list.id}/stop`, { body: {} })).data).toMatchObject({ stopped: 1 });
     expect(await mine()).toHaveLength(0);

@@ -17,8 +17,8 @@ export const LIST_REF = 'asklist:';
 export const MAX_LIST = 30;
 const MAX_MESSAGE = 3000;
 const SUBJECT = 'A quick message from ACX Ebikes';
-/** Between two WhatsApp messages of a list, in seconds: slow on purpose, new chats in a burst get a number banned. */
-const GAP_S: [number, number] = [90, 150];
+/** Between two WhatsApp messages of a list: slow on purpose, new chats in a burst get a number banned. */
+const GAP_MS = 120_000;
 
 export interface ListEntry { name: string; phone: string | null; email: string | null; note: string; message: string; problem: string }
 export interface ListRow extends ListEntry { flag: string; blocked: boolean; job?: string; at?: number }
@@ -80,33 +80,10 @@ export function sameForAll(to: string, message: string, owned: string, country =
   return out;
 }
 
-// Rough clock offsets from UTC by country code, in hours, for "is it night there". shortcut: no summer time and one
-// offset a country, so the window below is an hour or two off at the edges. Use real time zones if that matters.
-const OFFSETS: Record<string, number> = { '1': -6, '44': 0, '353': 0, '351': 0, '61': 10, '64': 12, '27': 2, '972': 2, '971': 4, '91': 5.5, '65': 8, '81': 9 };
-const offsetOf = (phone: string | null): number => { const d = (phone ?? '').replace(/\D/g, ''); for (const n of [3, 2, 1]) { const o = OFFSETS[d.slice(0, n)]; if (o !== undefined) return o; } return phone ? 1 : 0; };
-/** `now` when it is 9:00 to 21:00 where that number is, else the next 9:00 there. */
-export function daytimeFor(phone: string | null, now: number): number {
-  const local = now + offsetOf(phone) * HOUR;
-  const hour = new Date(local).getUTCHours();
-  if (hour >= 9 && hour < 21) return now;
-  const d = new Date(local);
-  const nine = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + (hour >= 21 ? 1 : 0), 9);
-  return nine - offsetOf(phone) * HOUR;
-}
-
-/**
- * When each message goes. Someone for whom it is day goes now and never waits behind someone for whom it is night
- * (the owner's first list, 2026-12-28: a US and an Australian number were held until the UK woke up). Two WhatsApp
- * messages are never closer than a gap. An email (no phone) is not spaced.
- */
-export function sendTimes(phones: (string | null)[], now: number, daytime: boolean, gap = () => Math.round((GAP_S[0] + Math.random() * (GAP_S[1] - GAP_S[0])) * 1000)): number[] {
-  const out = phones.map((p) => (daytime ? daytimeFor(p, now) : now));
-  let next = 0;
-  for (const i of phones.map((_, n) => n).filter((n) => phones[n]).sort((a, b) => out[a]! - out[b]! || a - b)) {
-    out[i] = Math.max(out[i]!, next);
-    next = out[i]! + gap();
-  }
-  return out;
+/** When each message goes: from the moment the owner presses Send, in the order of the list, two minutes apart (the owner, 2026-12-28: no waiting for morning). An email (no phone) goes at once. */
+export function sendTimes(phones: (string | null)[], now: number): number[] {
+  let next = now;
+  return phones.map((p) => { if (!p) return now; const at = next; next += GAP_MS; return at; });
 }
 
 /** Keep the list and say what the dashboard knows about each person: Do not contact, or a chat that is already there. */
@@ -135,7 +112,7 @@ async function loadList(db: D1Database, id: unknown, now: number): Promise<Saved
 export function listBlock(rows: ListRow[]): string {
   return [
     `# Send list (${rows.length} ${rows.length === 1 ? 'person' : 'people'}, read from the owner's own message)`,
-    'The screen shows this list under your answer with every message and one Send button. You do not open or read any chat for it: leave read_chat, send_channel and send_message empty unless the list has no messages. After the press they go out one at a time from the laptop, about two minutes apart, to numbers that are not saved too. People for whom it is night get theirs at 9 in the morning their time unless the owner unticks that.',
+    'The screen shows this list under your answer with every message and one Send button. You do not open or read any chat for it: leave read_chat, send_channel and send_message empty unless the list has no messages. After the press they go out one at a time from the laptop, starting at once and two minutes apart, to numbers that are not saved too.',
     'In "reply": one or two short lines that say the list is ready below, then only what the owner should fix or think about first (a wrong link, a claim you cannot back from the knowledge, someone who asked to be left alone, a note in the list). Never repeat the messages.',
     ...rows.map((r, i) => `${i + 1}. ${r.name || 'No name'}, ${r.phone ?? r.email ?? 'no number'}${r.note ? `. Note in the list: ${r.note}` : ''}${r.flag ? `. ${r.flag}` : ''}${r.problem ? `. ${r.problem}` : ''}${r.message ? '' : '. No message under this name'}`),
   ].join('\n');
@@ -166,7 +143,7 @@ async function statesOf(db: D1Database, list: SavedList): Promise<RowState[]> {
 export function registerList(r: Router): void {
   // The owner pressed Send on a list. Who it goes to is what was read from their message, the words may have been changed on the card.
   r.post('/api/ask/send-list', 'owner', async (c) => {
-    const body = await c.body<{ list?: unknown; daytime?: unknown; items?: unknown }>(200_000);
+    const body = await c.body<{ list?: unknown; items?: unknown }>(200_000);
     const list = await loadList(c.db, body.list, c.now);
     if (!list) throw bad('not_found', 'That list is too old. Paste it again. Nothing was sent.');
     if (list.rows.some((x) => x.job)) throw bad('already_sent', 'That list was already started.');
@@ -179,7 +156,7 @@ export function registerList(r: Router): void {
     const queue: { i: number; id: string; at: number; last: number }[] = [];
     const statements: D1PreparedStatement[] = [];
     const good = items.filter((it) => { const row = list.rows[it.i]!; return !row.blocked && !row.problem && it.message && (row.phone || row.email); });
-    const times = sendTimes(good.map((it) => list.rows[it.i]!.phone), c.now, body.daytime !== false);
+    const times = sendTimes(good.map((it) => list.rows[it.i]!.phone), c.now);
     for (const [k, it] of good.entries()) {
       const row = list.rows[it.i]!;
       const at = times[k]!;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daytimeFor, parseSendList, sameForAll, sendTimes } from '../../src/routes/ask-list';
+import { parseSendList, sameForAll, sendTimes } from '../../src/routes/ask-list';
 
 // The shape the owner pastes into ACX Details (made up people and numbers).
 const PASTE = `Sam Rider, +44 7700 900111
@@ -45,21 +45,8 @@ describe('send list in ACX Details', () => {
     const got = sameForAll('+44 7700 900111, 07700 900222, +44 7700 900333', 'Hi from ACX', 'message +44 7700 900111 and 07700 900222: Hi from ACX');
     expect(got.map((e) => e.phone)).toEqual(['+447700900111', '+447700900222']);
   });
-  it('nobody for whom it is day waits behind someone for whom it is night', () => {
-    const now = Date.UTC(2026, 11, 28, 0, 35); // 00:35 in the UK, early evening in Denver, mid morning in Sydney
-    const min = 60_000;
-    const t = sendTimes(['+447700900111', '+17205550168', '+61429555525', null, '+447700900222'], now, true, () => 2 * min);
-    const nine = Date.UTC(2026, 11, 28, 9);
-    expect(t).toEqual([nine, now, now + 2 * min, nine, nine + 2 * min]);
-    // Unticked: everyone now, in the order of the list, still spaced.
-    expect(sendTimes(['+447700900111', '+17205550168', null], now, false, () => 2 * min)).toEqual([now, now + 2 * min, now]);
-  });
-  it('night where they are waits for 9 in the morning there', () => {
-    const twoAmUk = Date.UTC(2026, 11, 28, 2, 9);
-    expect(new Date(daytimeFor('+447700900111', twoAmUk)).toISOString()).toBe('2026-12-28T09:00:00.000Z');
-    // 02:09 in the UK is the evening before in Denver and midday in Sydney: those go now.
-    expect(daytimeFor('+17205550168', twoAmUk)).toBe(twoAmUk);
-    expect(daytimeFor('+61429555525', twoAmUk)).toBe(twoAmUk);
-    expect(new Date(daytimeFor('+447700900111', Date.UTC(2026, 11, 28, 22, 0))).toISOString()).toBe('2026-12-29T09:00:00.000Z');
+  it('starts at the press and spaces WhatsApp messages two minutes apart, whatever the hour', () => {
+    const now = Date.UTC(2026, 11, 28, 0, 35);
+    expect(sendTimes(['+447700900111', '+17205550168', null, '+447700900222'], now)).toEqual([now, now + 120_000, now, now + 240_000]);
   });
 });
