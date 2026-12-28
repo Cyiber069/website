@@ -994,7 +994,7 @@ The owner pastes people into ACX Details, one line each with a name and a phone 
 * Rows with a note start unticked. A row whose number is already a contact says so.
 * Every state answer carries `hold`: why waiting messages are not moving (no laptop online, or an extension before 0.7.10).
 
-A WhatsApp `new_chat` job goes only to an extension that can open a new number (`canStartChats`, 0.7.10 and up). Older builds took WhatsApp's "Starting chat" spinner for a pop-up, failed and loaded the page again at every try (`dialogKind` now answers `starting`, which is waited out). The mock WhatsApp shows that spinner for 4 seconds on every `/send/?phone=` link. The support report has `order_messages`: the week's thank you, shipped and list jobs with their last error, and when the order look last ran.
+A WhatsApp `new_chat` job goes only to an extension that can open a new number (`canStartChats`, 0.7.10 and up). Older builds took WhatsApp's "Starting chat" spinner for a pop-up, failed and loaded the page again at every try (`dialogKind` now answers `starting`, which is waited out; from 0.7.11 an unknown box right after the link also gets 20 seconds to go away, for a spinner in another language). The mock WhatsApp shows that spinner for 4 seconds on every `/send/?phone=` link. The support report has `order_messages`: the week's thank you, shipped and list jobs with their last error, and when the order look last ran.
 * Checkout reminders are sent this way by hand: `migrations/0035` put the agent's own reminder message back to not approved, so the daily run only reports.
 
 ## Weekly report and shipped message

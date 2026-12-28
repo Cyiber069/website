@@ -158,7 +158,7 @@ export default {
     const LIVE = ['waiting', 'sending'];
     const when = (ts) => new Date(ts).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
     const rowState = (s) => !s || s.state === 'new' ? 'Left out. You did not tick this one' : s.state === 'sent' ? 'Sent' : s.state === 'sending' ? 'Sending now' : s.state === 'stopped' ? 'Stopped, not sent'
-      : s.state === 'waiting' ? (s.at - Date.now() < 90_000 ? 'Next up' : `Waiting, goes about ${when(s.at)}`) : `Not sent. ${s.why}`;
+      : s.state === 'waiting' ? `${s.at - Date.now() < 90_000 ? 'Next up' : `Waiting, goes about ${when(s.at)}`}${s.why ? `. ${s.why}` : ''}` : `Not sent. ${s.why}`;
     function listCard(l, i, readOnly) {
       const who = (r) => `${r.name || 'No name'} · ${r.phone || r.email || 'no number'}`;
       if (l.state === 'dropped') return html`<div class="msg msg--note"><div class="bubble">List not sent.</div></div>`;

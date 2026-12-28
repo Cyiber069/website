@@ -80,7 +80,7 @@ describe('Ask the agent', () => {
     // A laptop on an extension before 0.7.10 cannot open a new number, so it gets none of them and the card says why.
     const syncAs = (version: string) => api<any>('/api/agent/sync', { as: 'device', body: { version, status: { channels: { whatsapp: { state: 'ready', unread: 0, busy: false } } } } });
     expect(((await syncAs('0.7.9')).data.jobs as { id: string }[]).filter((j) => queued.some((q: any) => q.id === j.id))).toHaveLength(0);
-    expect((await api(`/api/ask/list/${list.id}`, { method: 'GET' })).data.hold).toMatch(/older extension \(0\.7\.9\).*0\.7\.10/);
+    expect((await api(`/api/ask/list/${list.id}`, { method: 'GET' })).data.hold).toMatch(/older extension \(0\.7\.9\).*new extension/);
     const one = await mine();
     expect((await api(`/api/ask/list/${list.id}`, { method: 'GET' })).data.hold).toBe('');
     expect(one.map((j) => j.id)).toEqual([queued[0].id]);

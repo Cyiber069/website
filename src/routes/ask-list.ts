@@ -2,7 +2,7 @@
 // for each, and one press sends them one at a time from the laptop. The numbers need not be saved: a new
 // WhatsApp chat is opened through the same link a person follows from wa.me (the `new_chat` job the checkout
 // reminders use). Who gets what comes from the owner's own typed words, kept here, never from the model.
-import { all, run, uid } from '../lib/db';
+import { all, clip, run, uid } from '../lib/db';
 import { sha256Hex } from '../lib/crypto';
 import { logEvent } from '../lib/events';
 import { bad, json, type Router } from '../lib/http';
@@ -134,10 +134,12 @@ async function statesOf(db: D1Database, list: SavedList): Promise<RowState[]> {
     if (!j) return { state: 'failed', at: null, why: 'It is no longer in the queue' };
     if (j.status === 'sent') return { state: 'sent', at: j.sent_at, why: '' };
     if (j.status === 'leased') return { state: 'sending', at: null, why: '' };
-    if (j.status === 'pending' || j.status === 'review') return { state: 'waiting', at: j.not_before, why: '' };
+    // The laptop's own words for a try that did not work (written for the owner, numbers masked), so the card says what is in the way.
+    const said = clip((j.last_error ?? '').replace(/^[a-z_]+:\s*/, '').replace(/\+?\d[\d\s-]{5,}\d/g, 'that number'), 140);
+    if (j.status === 'pending' || j.status === 'review') return { state: 'waiting', at: j.not_before, why: said ? `Tried and will try again. ${said}` : '' };
     if (j.status === 'cancelled') return { state: 'stopped', at: null, why: '' };
     const code = (j.last_error ?? '').split(':')[0]!;
-    return { state: 'failed', at: null, why: j.status === 'expired' ? 'The laptop was off for too long' : WHY[code] ?? 'WhatsApp on the laptop could not send it' };
+    return { state: 'failed', at: null, why: j.status === 'expired' ? 'The laptop was off for too long' : WHY[code] ?? (said || 'WhatsApp on the laptop could not send it') };
   });
 }
 
@@ -146,7 +148,7 @@ async function holdOf(db: D1Database, states: RowState[], now: number): Promise<
   if (!states.some((s) => s.state === 'waiting')) return '';
   const online = await all<{ version: string | null }>(db, 'SELECT version FROM devices WHERE revoked_at IS NULL AND last_seen_at > ?', now - 2 * MIN);
   if (!online.length) return 'No laptop is online right now. They go out when one is, with WhatsApp open.';
-  if (!online.some((d) => canStartChats(d.version))) return `The laptop has an older extension (${online[0]!.version || 'unknown'}). It cannot message new numbers. Get 0.7.10 and these go out by themselves.`;
+  if (!online.some((d) => canStartChats(d.version))) return `The laptop has an older extension (${online[0]!.version || 'unknown'}). It cannot message new numbers. Put the new extension on it and these go out by themselves.`;
   return '';
 }
 const answer = async (db: D1Database, list: SavedList, now: number) => { const states = await statesOf(db, list); return { states, hold: await holdOf(db, states, now) }; };

@@ -369,6 +369,13 @@ async function main() {
   // The real site shows a "Starting chat" spinner first (the mock does too): it is waited out, and its Cancel is never pressed.
   assert.equal((await mock('state')).cancelClicked, 0, 'Cancel on the Starting chat box was never pressed');
   pass('new_chat job navigates to the number, waits out the Starting chat box and sends');
+  // The same spinner in words the selector pack does not know (another language): still waited out.
+  await mock('set', { startingText: 'Chat wird gestartet' });
+  await newChat('ob_e2e_lang', '+447700900654', 'hi, did you still want the kit?');
+  assert.equal((await until('first contact message past an unknown spinner', async () => (await sentTo('447700900654@c.us').catch(() => []))[0], { timeout: 60_000 })).text, 'hi, did you still want the kit?');
+  assert.equal((await mock('state')).cancelClicked, 0);
+  await mock('set', { startingText: '' });
+  pass('a Starting chat box in unknown words is waited out too');
 
   await newChat('ob_e2e_bad', '+447700000000', 'hello there');
   const bad = await until('invalid number job to fail', async () => (await sql(`SELECT status, last_error FROM outbox WHERE id = 'ob_e2e_bad' AND status = 'failed'`))[0], { timeout: 90_000 });

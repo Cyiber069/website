@@ -203,7 +203,7 @@
 
   // "Starting chat": WhatsApp's own spinner while it opens a number from a link. It goes away by itself
   // and its only button is Cancel. Read as an unknown pop-up it made every message to a new number fail (0.7.10).
-  const STARTING = /^starting chat\b|^iniciando (?:el )?chat\b/i;
+  const STARTING = /starting chat|iniciando (?:el )?chat/i;
   /** conflict | invalid | restricted | starting | closable | unknown | other (other = not modal, not in the way). */
   function dialogKind(d) {
     const text = squash(d.textContent);
@@ -288,9 +288,11 @@
       return { state: 'loading', detail: 'WhatsApp is loading', unread: 0 };
     }
 
-    // While a new chat is being opened, its dialogs are for send() to judge (so the job gets the right error).
-    if (open.includes('restricted') && !(await getPending())) return { state: 'blocked', detail: MSG.restricted, unread };
-    if (open.includes('unknown')) return { state: 'blocked', detail: MSG.unknown, unread };
+    // While a new chat is being opened, its dialogs are for send() to judge (so the job gets the right error,
+    // and a spinner in a language the pack does not know is given time to go away).
+    const pending = open.includes('restricted') || open.includes('unknown') ? await getPending() : null;
+    if (open.includes('restricted') && !pending) return { state: 'blocked', detail: MSG.restricted, unread };
+    if (open.includes('unknown') && !pending) return { state: 'blocked', detail: MSG.unknown, unread };
     // WhatsApp shows this when the phone has been offline too long. Chats on screen still work, new ones may be late.
     const paused = /syncing paused|open whatsapp on your phone to continue/i.test((document.querySelector('#main')?.textContent || '').slice(0, 2000) + ' ' + (document.querySelector('#side')?.textContent || '').slice(0, 2000));
     return { state: 'ready', detail: paused ? 'WhatsApp says syncing is paused. Open WhatsApp on your phone' : '', unread, account: await ownNumber() };
@@ -1194,7 +1196,10 @@
         throw new Fail('not_on_whatsapp', `+${digits} is not on WhatsApp`, false);
       }
       if (kind === 'restricted') { await setPending(null); throw new Fail('blocked', MSG.restricted, false); }
-      await closeDialogs(); // "what's new" after the reload; throws blocked for anything else
+      // A box we do not know, right after the link: it may be the Starting chat spinner in words the pack does not
+      // have. It gets 20 seconds to go away by itself before it counts as a pop-up that needs a person.
+      if (kind === 'unknown' && await waitFor(() => !d.isConnected || !visible(d) || dialogKind(d) !== 'unknown', { timeout: Math.min(20_000, Math.max(500, end - Date.now())), interval: 400 })) continue;
+      try { await closeDialogs(); } catch (err) { await setPending(null); throw err; } // "what's new" after the reload; throws blocked for anything else
     }
     await setPending(null);
     if (!cur) throw new Fail('timeout', 'The chat did not open after loading the page', true);

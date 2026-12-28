@@ -459,7 +459,7 @@ function dialogEl() {
     case 'starting':
       // The real site shows this for a few seconds on every /send/?phone= link, before the chat or the verdict on the number.
       return h('div', { role: 'dialog', 'aria-modal': 'true', 'data-animate-modal-popup': 'true', class: 'dialog' },
-        h('div', { 'data-animate-modal-body': 'true' }, 'Starting chat'), h('progress', {}),
+        h('div', { 'data-animate-modal-body': 'true' }, state.startingText || 'Starting chat'), h('progress', {}),
         h('button', { onclick: () => { state.cancelClicked++; close(); } }, 'Cancel'));
     case 'invalid':
       return h('div', { role: 'dialog', 'aria-modal': 'true', 'data-animate-modal-popup': 'true', class: 'dialog' },
