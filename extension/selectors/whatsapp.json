@@ -1,5 +1,5 @@
 {
-  "version": 6,
+  "version": 7,
   "_meta": {
     "pack": "whatsapp-web",
     "built": "2026-11-17",
@@ -81,6 +81,7 @@
     "statusSent": "\\bsent\\b|enviado",
     "statusDelivered": "delivered|entregado",
     "statusRead": "\\bread\\b|le[ií]do",
+    "startingChat": "^starting chat|^iniciando (el )?chat",
     "invalidNumber": "invalid|inv[aá]lid|no es v[aá]lido|no est[aá] en whatsapp|isn.t on whatsapp",
     "useHere": "use here|usar aqu[ií]|open in another window|abierto en otra ventana",
     "restricted": "restricted|can.t start new chats|can.t send messages|spam|restringid",

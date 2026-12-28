@@ -167,7 +167,7 @@ export default {
         const sent = st.filter((s) => s.state === 'sent').length; const live = st.filter((s) => LIVE.includes(s.state)).length; const total = st.filter((s) => s.state !== 'new').length;
         return html`<div class="msg msg--agent"><span class="msg__by">Send list · ${sent} of ${total} sent</span>
           <div class="bubble">${l.rows.map((r, j) => html`<div style="margin-bottom:10px"><strong>${who(r)}</strong><br><span class="meta">${rowState(st[j])}${r.flag ? ` · ${r.flag}` : ''}</span></div>`)}
-          ${live ? html`<p class="meta">They go out one at a time from the laptop, two minutes apart. Keep it on with WhatsApp open.</p>` : ''}</div>
+          ${live ? html`<p class="meta">${l.hold || 'They go out one at a time from the laptop, two minutes apart. Keep it on with WhatsApp open.'}</p>` : ''}</div>
           ${live && !readOnly ? html`<div class="wrap"><button type="button" class="btn btn--ghost btn--sm" data-list-stop="${i}">Stop the rest</button></div>` : ''}</div>`;
       }
       if (readOnly) return html`<div class="msg msg--note"><div class="bubble">A send list of ${l.rows.length}. Not sent.</div></div>`;
@@ -190,7 +190,7 @@ export default {
       l.state = 'sending'; paint();
       try {
         const res = await post('/api/ask/send-list', { list: l.id, items });
-        l.state = 'started'; l.states = res.states || [];
+        l.state = 'started'; l.states = res.states || []; l.hold = res.hold || '';
         (res.rows || []).forEach((x, j) => { if (x.flag) l.rows[j].flag = x.flag; });
         toast(res.queued === items.length ? `${res.queued} lined up. They go out one at a time.` : `${res.queued} lined up. The rest already had these exact words.`);
       } catch (err) {
@@ -206,7 +206,7 @@ export default {
         const l = m.list;
         if (!l || l.state !== 'started' || !(l.states || []).some((s) => LIVE.includes(s.state) && (all || s.state === 'sending' || s.at - Date.now() < 5 * 60_000))) continue;
         const res = await get(`/api/ask/list/${l.id}`).catch(() => null);
-        if (res?.states?.length && JSON.stringify(res.states) !== JSON.stringify(l.states)) { l.states = res.states; changed = true; }
+        if (res?.states?.length && (JSON.stringify(res.states) !== JSON.stringify(l.states) || (res.hold || '') !== (l.hold || ''))) { l.states = res.states; l.hold = res.hold || ''; changed = true; }
       }
       if (changed && !old) { paint(); save(); }
     }
@@ -369,7 +369,7 @@ export default {
       else if (b.dataset.send) sendDraft(Number(b.dataset.send));
       else if (b.dataset.listSend) sendList(Number(b.dataset.listSend));
       else if (b.dataset.listDrop) { chat[Number(b.dataset.listDrop)].list.state = 'dropped'; paint(); save(); }
-      else if (b.dataset.listStop) { const l = chat[Number(b.dataset.listStop)].list; try { const res = await post(`/api/ask/list/${l.id}/stop`, {}); l.states = res.states || l.states; toast(res.stopped ? `Stopped ${res.stopped}. What already went out stays sent.` : 'Nothing was left to stop.'); } catch (err) { if (err.name !== 'AuthError') toast(friendly(err, 'Could not stop it. Try again.')); } paint(); save(); }
+      else if (b.dataset.listStop) { const l = chat[Number(b.dataset.listStop)].list; try { const res = await post(`/api/ask/list/${l.id}/stop`, {}); l.states = res.states || l.states; l.hold = res.hold || ''; toast(res.stopped ? `Stopped ${res.stopped}. What already went out stays sent.` : 'Nothing was left to stop.'); } catch (err) { if (err.name !== 'AuthError') toast(friendly(err, 'Could not stop it. Try again.')); } paint(); save(); }
       else if (b.dataset.sendDrop) { chat[Number(b.dataset.sendDrop)].send.state = 'dropped'; paint(); save(); }
       else if (b.dataset.sendSwap) { const x = chat[Number(b.dataset.sendSwap)].send; x.channel = x.channel === 'email' ? 'whatsapp' : 'email'; paint(); save(); }
       else if (b.dataset.copy) { try { await navigator.clipboard.writeText(shown()[Number(b.dataset.copy)].customer_reply); toast('Copied.'); } catch { toast('Could not copy. Select the text and copy it by hand.'); } }

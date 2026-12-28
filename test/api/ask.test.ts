@@ -77,7 +77,12 @@ describe('Ask the agent', () => {
     // Both due at once (the laptop was off): still one a sync, and the next only after the gap.
     await sql(`UPDATE outbox SET not_before = 0 WHERE id IN (?, ?)`, [queued[0].id, queued[1].id]);
     const mine = async () => ((await sync(['whatsapp'])).data.jobs as { id: string }[]).filter((j) => queued.some((q: any) => q.id === j.id));
+    // A laptop on an extension before 0.7.10 cannot open a new number, so it gets none of them and the card says why.
+    const syncAs = (version: string) => api<any>('/api/agent/sync', { as: 'device', body: { version, status: { channels: { whatsapp: { state: 'ready', unread: 0, busy: false } } } } });
+    expect(((await syncAs('0.7.9')).data.jobs as { id: string }[]).filter((j) => queued.some((q: any) => q.id === j.id))).toHaveLength(0);
+    expect((await api(`/api/ask/list/${list.id}`, { method: 'GET' })).data.hold).toMatch(/older extension \(0\.7\.9\).*0\.7\.10/);
     const one = await mine();
+    expect((await api(`/api/ask/list/${list.id}`, { method: 'GET' })).data.hold).toBe('');
     expect(one.map((j) => j.id)).toEqual([queued[0].id]);
     expect(await mine()).toHaveLength(0);
     await finish(one[0]!.id, { status: 'sent' });

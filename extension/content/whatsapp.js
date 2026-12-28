@@ -201,12 +201,16 @@
 
   const dialogs = () => qa('state.anyDialog').filter(visible);
 
-  /** conflict | invalid | restricted | closable | unknown | other (other = not modal, not in the way). */
+  // "Starting chat": WhatsApp's own spinner while it opens a number from a link. It goes away by itself
+  // and its only button is Cancel. Read as an unknown pop-up it made every message to a new number fail (0.7.10).
+  const STARTING = /^starting chat\b|^iniciando (?:el )?chat\b/i;
+  /** conflict | invalid | restricted | starting | closable | unknown | other (other = not modal, not in the way). */
   function dialogKind(d) {
     const text = squash(d.textContent);
     if (rx('text.useHere').test(text)) return 'conflict';
     if (rx('text.invalidNumber').test(text)) return 'invalid';
     if (rx('text.restricted').test(text)) return 'restricted';
+    if (STARTING.test(text) || rx('text.startingChat').test(text)) return 'starting';
     const modal = qa('state.modalDialog').includes(d);
     if (!modal) return 'other';
     return Q('state.dialogClose', d) ? 'closable' : 'unknown';
@@ -1170,11 +1174,12 @@
 
   /** After the send?phone page load: wait for the chat or for WhatsApp's verdict on the number. */
   async function openNewChat(digits) {
-    const end = Date.now() + 30_000;
+    const end = Date.now() + 45_000;
     let cur = null;
     while (Date.now() < end && !cur) {
       const found = await waitFor(() => {
-        const ds = dialogs().map((d) => ({ d, kind: dialogKind(d) })).filter((x) => x.kind !== 'other');
+        // The Starting chat spinner is waited out: the chat or WhatsApp's verdict on the number comes after it.
+        const ds = dialogs().map((d) => ({ d, kind: dialogKind(d) })).filter((x) => x.kind !== 'other' && x.kind !== 'starting');
         if (ds.length) return { dialog: ds[0] };
         const c = currentChat();
         return c && c.composer ? { chat: c } : null;

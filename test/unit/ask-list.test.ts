@@ -50,3 +50,11 @@ describe('send list in ACX Details', () => {
     expect(sendTimes(['+447700900111', '+17205550168', null, '+447700900222'], now)).toEqual([now, now + 120_000, now, now + 240_000]);
   });
 });
+
+describe('extension versions', () => {
+  it('only 0.7.10 and up (or a dev build) gets a message for a number with no chat yet', async () => {
+    const { canStartChats } = await import('../../src/lib/version');
+    expect(['0.7.6', '0.7.9', '0.6.12'].map(canStartChats)).toEqual([false, false, false]);
+    expect(['0.7.10', '0.8.0', '1.0.0', 'test', null].map(canStartChats)).toEqual([true, true, true, true, true]);
+  });
+});

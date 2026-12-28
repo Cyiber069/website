@@ -4,7 +4,7 @@ import { logEvent } from '../lib/events';
 import { HttpError } from '../lib/http';
 import { getSettings } from '../lib/settings';
 import { DAY, MIN } from '../lib/time';
-import { isLegacyExtension } from '../lib/version';
+import { canStartChats, isLegacyExtension } from '../lib/version';
 import { alertOwner } from './alerts';
 import { thanksForEmail } from '../shopify/shipped';
 
@@ -244,6 +244,7 @@ export async function leaseDue(db: D1Database, device: DeviceRow, settings: Sett
       `SELECT * FROM outbox WHERE channel = ? AND status = 'pending' AND not_before <= ? AND (expires_at IS NULL OR expires_at > ?)
          AND NOT (source IN ('auto', 'holding') AND EXISTS (SELECT 1 FROM conversations cv WHERE cv.id = outbox.conversation_id AND cv.paused_until > ?))
          AND NOT (source != 'manual' AND EXISTS (SELECT 1 FROM conversations cv JOIN contacts ct ON ct.id = cv.contact_id WHERE cv.id = outbox.conversation_id AND ct.opted_out = 1))
+         ${canStartChats(device.version) ? '' : `AND NOT (kind = 'new_chat' AND channel = 'whatsapp')`}
          AND NOT (ref_id LIKE 'asklist:%' AND EXISTS (SELECT 1 FROM outbox o WHERE o.channel = outbox.channel AND o.ref_id LIKE 'asklist:%' AND ((o.status = 'leased' AND o.lease_until > ?) OR (o.status = 'sent' AND o.sent_at > ?))))
        ORDER BY CASE source WHEN 'urgent' THEN 0 WHEN 'manual' THEN 0 WHEN 'auto' THEN 1 WHEN 'review' THEN 1 WHEN 'holding' THEN 1 WHEN 'discount' THEN 1 ELSE 2 END, not_before, created_at LIMIT ?`,
       channel, now, now, now, now, now - LIST_GAP_MS, JOBS_PER_SYNC,

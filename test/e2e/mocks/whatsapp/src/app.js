@@ -30,6 +30,7 @@ function seed() {
     dialog: null,          // whatsnew | restricted | unknown | invalid
     filter: 'all',
     openJid: null,
+    cancelClicked: 0,      // how often "Cancel" on the Starting chat dialog was pressed (must stay 0)
     continueClicked: 0,    // how often "Continue" on the what's new dialog was pressed (must stay 0)
     sent: [],
     chats: [
@@ -455,6 +456,11 @@ function dialogEl() {
         h('p', {}, "Your account is restricted right now. You can't start new chats for a while."), h('button', { onclick: close }, 'OK'));
     case 'unknown':
       return h('div', { role: 'dialog', 'aria-modal': 'true', class: 'dialog' }, h('p', {}, 'Confirm your linked devices to continue.'), h('button', { onclick: close }, 'Review'));
+    case 'starting':
+      // The real site shows this for a few seconds on every /send/?phone= link, before the chat or the verdict on the number.
+      return h('div', { role: 'dialog', 'aria-modal': 'true', 'data-animate-modal-popup': 'true', class: 'dialog' },
+        h('div', { 'data-animate-modal-body': 'true' }, 'Starting chat'), h('progress', {}),
+        h('button', { onclick: () => { state.cancelClicked++; close(); } }, 'Cancel'));
     case 'invalid':
       return h('div', { role: 'dialog', 'aria-modal': 'true', 'data-animate-modal-popup': 'true', class: 'dialog' },
         h('div', { 'data-animate-modal-body': 'true' }, 'Phone number shared via url is invalid.'),
@@ -615,15 +621,22 @@ function boot() {
   if (state.mode === 'main' && url.pathname.startsWith('/send') && phone) {
     // The link a person follows from wa.me. Numbers ending in 000000 stand for "not on WhatsApp".
     state.openJid = null;
-    if (state.restricted) state.dialog = 'restricted';
-    else if (phone.endsWith('000000') || phone.length < 8) state.dialog = 'invalid';
-    else {
-      let chat = chatBy(`${phone}@c.us`);
-      if (!chat) { chat = { jid: `${phone}@c.us`, title: formatPhone(phone), avatar: 'default', unread: 0, draft: '', messages: [] }; state.chats.push(chat); }
-      state.openJid = chat.jid;
-    }
+    state.dialog = 'starting';
+    setTimeout(() => {
+      if (state.dialog !== 'starting') return; // cancelled
+      state.dialog = null;
+      if (state.restricted) state.dialog = 'restricted';
+      else if (phone.endsWith('000000') || phone.length < 8) state.dialog = 'invalid';
+      else {
+        let chat = chatBy(`${phone}@c.us`);
+        if (!chat) { chat = { jid: `${phone}@c.us`, title: formatPhone(phone), avatar: 'default', unread: 0, draft: '', messages: [] }; state.chats.push(chat); }
+        state.openJid = chat.jid;
+      }
+      save();
+      render();
+    }, 4000);
     history.replaceState(null, '', '/');
-  }
+  } else if (state.dialog === 'starting') state.dialog = null; // a reload in the middle: the link is gone, so is its box
   save();
   render();
   recordVideo();

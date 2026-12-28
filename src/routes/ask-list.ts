@@ -7,7 +7,8 @@ import { sha256Hex } from '../lib/crypto';
 import { logEvent } from '../lib/events';
 import { bad, json, type Router } from '../lib/http';
 import { getSettings, getState, setState } from '../lib/settings';
-import { DAY, HOUR } from '../lib/time';
+import { DAY, HOUR, MIN } from '../lib/time';
+import { canStartChats } from '../lib/version';
 import { emptyTarget, enqueueStatements } from '../pipeline/outbox';
 import { toE164 } from '../shopify/phone';
 
@@ -140,6 +141,16 @@ async function statesOf(db: D1Database, list: SavedList): Promise<RowState[]> {
   });
 }
 
+/** Why the WhatsApp messages of a list are not moving, in the owner's words. Empty when a laptop that can send them is online. */
+async function holdOf(db: D1Database, states: RowState[], now: number): Promise<string> {
+  if (!states.some((s) => s.state === 'waiting')) return '';
+  const online = await all<{ version: string | null }>(db, 'SELECT version FROM devices WHERE revoked_at IS NULL AND last_seen_at > ?', now - 2 * MIN);
+  if (!online.length) return 'No laptop is online right now. They go out when one is, with WhatsApp open.';
+  if (!online.some((d) => canStartChats(d.version))) return `The laptop has an older extension (${online[0]!.version || 'unknown'}). It cannot message new numbers. Get 0.7.10 and these go out by themselves.`;
+  return '';
+}
+const answer = async (db: D1Database, list: SavedList, now: number) => { const states = await statesOf(db, list); return { states, hold: await holdOf(db, states, now) }; };
+
 export function registerList(r: Router): void {
   // The owner pressed Send on a list. Who it goes to is what was read from their message, the words may have been changed on the card.
   r.post('/api/ask/send-list', 'owner', async (c) => {
@@ -179,13 +190,13 @@ export function registerList(r: Router): void {
     }
     await setState(c.db, LIST_KEY + list.id, list);
     if (queued) await logEvent(c.db, { type: 'ask_send', channel: 'whatsapp', message: `You started a send list of ${queued} from ACX Details. They go out one at a time from the laptop.` });
-    return json({ ok: true, queued, rows: list.rows.map((x) => ({ flag: x.flag })), states: await statesOf(c.db, list) });
+    return json({ ok: true, queued, rows: list.rows.map((x) => ({ flag: x.flag })), ...(await answer(c.db, list, c.now)) });
   });
 
   // Where each message of a list is. The screen asks while one is still on its way.
   r.get('/api/ask/list/:id', 'owner', async (c) => {
     const list = await loadList(c.db, c.params.id, c.now);
-    return json(list ? { states: await statesOf(c.db, list) } : { states: [] });
+    return json(list ? await answer(c.db, list, c.now) : { states: [], hold: '' });
   });
 
   // Stop the rest: what has not gone out yet is taken off the queue.
@@ -194,6 +205,6 @@ export function registerList(r: Router): void {
     if (!list) throw bad('not_found', 'That list is too old.');
     const ids = list.rows.map((x) => x.job).filter((j): j is string => Boolean(j));
     const stopped = ids.length ? await run(c.db, `UPDATE outbox SET status = 'cancelled', last_error = 'stopped by the owner' WHERE status = 'pending' AND id IN (${ids.map(() => '?').join(',')})`, ...ids) : 0;
-    return json({ ok: true, stopped, states: await statesOf(c.db, list) });
+    return json({ ok: true, stopped, ...(await answer(c.db, list, c.now)) });
   });
 }

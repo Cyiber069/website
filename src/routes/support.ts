@@ -5,6 +5,7 @@
 import { all, one } from '../lib/db';
 import { randomToken, sha256Hex, timingSafeEqual } from '../lib/crypto';
 import { HttpError, json, type Router } from '../lib/http';
+import { budget } from '../lib/budget';
 import { getSettings, getState, setState } from '../lib/settings';
 import { replyTimes } from '../pipeline/replytime';
 import { LANES, channelOf, deviceLabel, mainSql, maskAccount } from '../pipeline/leader';
@@ -136,6 +137,13 @@ export async function buildReport(db: D1Database, now: number): Promise<Record<s
       creators: await all<Record<string, unknown>>(db, 'SELECT handle, status, reason, followers, updated_at FROM tt_creators ORDER BY updated_at DESC LIMIT 25').catch(() => []),
     },
     llm_usage: llm,
+    // Thank you, shipped and send list messages of the last week, and when the order look last ran and last got an answer.
+    order_messages: {
+      last_look: await getState<number>(db, 'shipped_at', 0), last_answer: await getState<number>(db, 'shipped_ok', 0), budget: await budget(db, now),
+      jobs: (await all<Record<string, unknown>>(db, `SELECT ref_id, channel, status, attempts, last_error, created_at, not_before, sent_at, expires_at FROM outbox
+        WHERE created_at >= ? AND (ref_id LIKE 'thanks:%' OR ref_id LIKE 'shipped:%' OR ref_id LIKE 'asklist:%') ORDER BY created_at DESC LIMIT 60`, now - 7 * 24 * HOUR))
+        .map((j) => ({ ...j, ref_id: scrub(cut(j.ref_id, 40)), last_error: scrub(cut(j.last_error, 300)) })),
+    },
     // Agent replies in the last 24 hours: time from the customer's message to sent, in ms.
     reply_times: { ...replies, slowest: replies.slowest ? { ...replies.slowest, customer: initial(replies.slowest.customer) } : null },
   };
