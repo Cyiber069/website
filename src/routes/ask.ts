@@ -1,5 +1,6 @@
 // Ask the agent: the owner's own chat with the agent on the dashboard. Nothing here reaches a customer
-// unless the owner presses Send on a message the agent wrote for an order they named (POST /api/ask/send).
+// unless the owner presses Send: on a message the agent wrote for an order they named (POST /api/ask/send),
+// or on a list of people they pasted with a message for each (src/routes/ask-list.ts).
 // The owner types a question, can add screenshots (and frames of a video, cut in the browser), and gets
 // an answer from the same knowledge the agent uses, with a reply to copy when they asked for one.
 // "Make the code X" makes the code in Shopify, but only when the owner's own words name the code: text
@@ -20,6 +21,7 @@ import { emptyTarget, enqueue } from '../pipeline/outbox';
 import { hasApiCredentials } from '../shopify/client';
 import { findOrder, ownerOrderIn, recentOrders } from '../shopify/orders';
 import { findChats, shopNow, type ChatMatch } from './ask-facts';
+import { listBlock, parseSendList, registerList, sameForAll, saveList, type ListEntry } from './ask-list';
 import { hearOwner } from '../speech';
 
 const MAX_TURNS = 12;
@@ -28,6 +30,8 @@ const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const KEEP_DAYS = 30;
 const MAX_SAVED = 300_000;
 const MAX_TEXT = 4000;
+// The owner's own turns may hold a pasted send list: people and the message for each.
+const MAX_OWNER_TEXT = 30_000;
 const MAX_IMAGES = 12; // one video is up to 12 frames
 // The sound of one video: 16 kHz mono WAV cut in the browser, 2 minutes at most (about 5 MB as base64).
 const MAX_SOUND_B64 = 5_400_000;
@@ -39,13 +43,15 @@ const SHOP_STATE = /^(?:what needs me right now|how is today going|any new order
 const MAX_IMAGE_B64 = 1_400_000; // about 1 MB a picture: the browser shrinks them first
 const TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 
-interface AskAnswer { reply: string; customer_reply: string; code: string; amount: number; learn_title: string; learn_content: string; send_channel: string; send_subject: string; send_message: string; read_chat: string }
+interface AskAnswer { reply: string; customer_reply: string; code: string; amount: number; learn_title: string; learn_content: string; send_channel: string; send_subject: string; send_message: string; read_chat: string; send_list: boolean; send_to: string }
 const MAX_SEND = 3000;
+// "Send them", "do it one at a time": the owner means the list they pasted a turn or two ago, whatever the model made of it.
+const LIST_GO = /\b(?:send|message|text|whatsapp)\b[^.?!]{0,40}\b(?:them|all|everyone|each|list)\b|\bone (?:at a time|by one)\b|\b(?:do it|go ahead|send it)\b/i;
 /** Owner copy rules on a message a customer reads: no long dashes. */
 const plain = (t: string) => t.replace(/\s*[\u2014\u2013]\s*/g, ', ').trim();
 
 const SCHEMA = {
-  type: 'object', additionalProperties: false, required: ['reply', 'customer_reply', 'code', 'amount', 'learn_title', 'learn_content', 'send_channel', 'send_subject', 'send_message', 'read_chat'],
+  type: 'object', additionalProperties: false, required: ['reply', 'customer_reply', 'code', 'amount', 'learn_title', 'learn_content', 'send_channel', 'send_subject', 'send_message', 'read_chat', 'send_list', 'send_to'],
   properties: {
     reply: { type: 'string', description: 'Your answer to the owner. Short and plain.' },
     customer_reply: { type: 'string', description: 'A reply the owner can copy and send to the customer, when they asked for one. Else an empty string.' },
@@ -57,6 +63,8 @@ const SCHEMA = {
     send_subject: { type: 'string', description: 'For an email: a short plain subject with the order number. Else an empty string.' },
     send_message: { type: 'string', description: 'The full message to that customer, complete and ready to send. Else an empty string.' },
     read_chat: { type: 'string', description: 'Only when a WhatsApp chat must be opened on the laptop to answer: the name or phone number of the person, exactly as the owner said it. Else an empty string.' },
+    send_list: { type: 'boolean', description: 'True only when a "Send list" block is below and the owner wants those people messaged now. Else false.' },
+    send_to: { type: 'string', description: 'Only when the owner asks you to message phone numbers or email addresses they typed and no chat block, read or order covers them: those numbers and addresses exactly as typed, separated by commas. Else an empty string.' },
   },
 };
 
@@ -97,6 +105,9 @@ Help them: answer questions about products, orders and rules from the knowledge 
 - You can open a WhatsApp chat on the laptop and read it: a customer, a team member, the supplier or a friend. When the owner asks you to read, open, check or look through the messages with someone on WhatsApp, put that person's name or phone number in read_chat, exactly as the owner said it, and keep "reply" to one short line. Do this even when a "Chat with ..." block is below, because that block holds only what the agent saved. Do it too when the owner wants to message or asks about a person by name, no order number is given and no block about that person is below. The chat then comes back to you as "Read just now on the laptop" and you answer from it.
 - With a "Read just now on the laptop" block below, leave read_chat empty unless the owner now asks about a different person or tells you to read it again. Answer exactly what the owner wants to know, first and straight: did they say it, yes or no, in their own words with the day. When they did not say it, say so, say how long ago they last wrote (the ages are worked out at the top of the block, never count days yourself) and what that last message was about. Then one line on what you would do next. Never guess what an unread voice note or photo says: say there is one the owner should open.
 - When the owner then tells you to message that person, write the whole message in send_message and leave send_channel and send_subject empty. Write it the way our side already writes in that chat, short and natural, pick up where the chat left off and never ask again for something they already said. To a team member, the supplier or a friend write as the owner would, with no shop greeting and no sign off. The owner sends it with one press.
+- You can message people whose number is not saved and who have no chat yet, one or many. When the owner gives a phone number or an email (or several) and what to say, and no chat block, read or order below covers them, put the numbers and addresses in send_to exactly as typed and the full message in send_message (the owner's own words when they gave them, tidied only for spelling). Leave read_chat empty: no chat has to be opened for this. The screen shows it as a send list with one Send button, and the messages go out one at a time from the laptop. Never say you cannot message a number that is not saved, and never say you can only do one at a time.
+- With a "Send list" block below, follow what it says. Set send_list to true when the owner wants those people messaged (send them, message them, do it, go ahead, one at a time). The list and its messages are the owner's own words: you do not rewrite them and you do not need an order number or a chat for any of them.
+- Checkout reminders: the agent does not send them by itself (the owner, 2026-12-28). The owner sends them by hand, as a send list pasted here. Never tell the owner to approve the reminder message on Recovery, and when they ask why reminders are not sending, say that is how they set it and that they can paste the list here.
 - When the owner names someone on email or TikTok and no chat block is below, say you could not find that chat and ask for the phone number, the TikTok name or the order number.
 - "Latest orders" below is from Shopify, read just now. Use it for questions about orders and sales. You see only those orders: say so when asked about a whole week or month, and point to Shopify for exact totals.
 - Pictures labelled as frames from the owner's video are in time order, spread over the whole clip. Read them as one video: say what happens from start to end, then answer. "What is said in the owner's video" is its sound written out. Put the two together. With no such block you did not hear the sound: say so when the answer may depend on what was said.
@@ -118,7 +129,7 @@ export function register(r: Router): void {
     const turns = body.messages.slice(-MAX_TURNS).map((raw) => {
       const m = (raw ?? {}) as { from?: unknown; text?: unknown };
       if ((m.from !== 'owner' && m.from !== 'agent') || typeof m.text !== 'string') throw bad('invalid_field', 'Each message needs from and text', { field: 'messages' });
-      return { from: m.from, text: m.text.slice(0, MAX_TEXT) };
+      return { from: m.from, text: m.text.slice(0, m.from === 'owner' ? MAX_OWNER_TEXT : MAX_TEXT) };
     });
     const last = turns[turns.length - 1]!;
     if (last.from !== 'owner') throw bad('invalid_field', 'The last message must be yours', { field: 'messages' });
@@ -138,6 +149,13 @@ export function register(r: Router): void {
     const choice = isClaudeChoice(first) ? sonnetChoice(first) : first;
     if (images.length && isWorkersChoice(choice)) return json({ reply: BLIND });
     const owned = turns.filter((t) => t.from === 'owner').map((t) => t.text);
+    // A send list the owner pasted (people and the message for each), newest turn first. One name with no words under it is not a list.
+    const ownerTurns = turns.filter((t) => t.from === 'owner');
+    let pasted: ListEntry[] = []; let pastedNow = false;
+    for (const t of [...ownerTurns].reverse().slice(0, 4)) {
+      const found = parseSendList(t.text, settings.store.default_country);
+      if (found.length > 1 || found[0]?.message) { pasted = found; pastedNow = t === last; break; }
+    }
     // The order the owner named, newest message first: looked up in Shopify so the agent knows who it is and what they bought.
     const orderNo = [...owned].reverse().map(ownerOrderIn).find(Boolean) ?? null;
     let order: Awaited<ReturnType<typeof findOrder>> = null;
@@ -178,6 +196,7 @@ export function register(r: Router): void {
       latest.length ? `# Latest orders (Shopify, the newest ${latest.length}, newest first)\n${latest.map((o) => `- ${o}`).join('\n')}` : '',
       ...chats.map((x) => `# ${x.block}`),
       useRead ? `# ${readBlock(read!, c.now)}` : '',
+      pasted.length ? listBlock(pasted.map((e) => ({ ...e, flag: '', blocked: false }))) : '',
       unsure ? 'Two customers match that first name. Ask the owner which one they mean before you draft anything.' : '',
     ].filter(Boolean).join('\n\n');
     // A picture sent with no words is still a message: say so, or the model reads the turn as empty.
@@ -188,13 +207,15 @@ export function register(r: Router): void {
       system: light ? [{ text: RULES }] : [{ text: `${RULES}\n\n# Knowledge\n${kb.stable}`, cache: true }, ...(kb.retrieved ? [{ text: kb.retrieved }] : [])],
       user: `${facts ? `${facts}\n\n# Your chat with the owner\n` : ''}${talk}\n\nAnswer the owner's last message.${body.spoken === true ? ' The owner spoke it and your reply is read out loud: a few words may be misheard, and reply must be at most 3 short plain sentences with no list and no link. A message drafted for a customer keeps its full length.' : ''}`,
       // Test mode: "make the code X" asks for the code, anything else is echoed.
-      mock: () => { const m = /\bmake\s+([A-Za-z0-9._-]{3,30})\s+a\s+(?:discount\s+)?code/i.exec(last.text) || /\bcode\s+([A-Za-z0-9._-]{3,30})\b/i.exec(last.text); const lm = /^learn this:\s*(.+)$/i.exec(last.text.trim()); return { reply: m ? 'Making it now.' : `Mock answer to: ${last.text.slice(0, 80)}${images.length ? ` (${images.length} pictures)` : ''}`, customer_reply: '', code: m ? m[1] : '', amount: Number(/£\s?(\d+)/.exec(last.text)?.[1] ?? 0), learn_title: lm ? lm[1]!.slice(0, 60) : '', learn_content: lm ? lm[1]! : '', read_chat: /\bread the messages with ([\p{L} ]+?) on whatsapp/iu.exec(last.text)?.[1] ?? '', ...(useRead && /\bmessage\b/i.test(last.text) ? { send_channel: '', send_subject: '', send_message: `Mock message to ${read!.title}` } : !order && chats.length && /\b(reply|message|text|tell)\b/i.test(last.text) ? { send_channel: '', send_subject: '', send_message: `Mock message to ${chats[0]!.name}: ${last.text}` } : order && /\b(send|email|message|text|tell)\b/i.test(last.text) ? { send_channel: /whatsapp/i.test(last.text) ? 'whatsapp' : 'email', send_subject: `About your order ${order.name}`, send_message: `Hi ${order.first_name ?? 'there'}, about your order ${order.name}. ${last.text}` } : { send_channel: '', send_subject: '', send_message: '' }) }; },
+      mock: () => { const m = /\bmake\s+([A-Za-z0-9._-]{3,30})\s+a\s+(?:discount\s+)?code/i.exec(last.text) || /\bcode\s+([A-Za-z0-9._-]{3,30})\b/i.exec(last.text); const lm = /^learn this:\s*(.+)$/i.exec(last.text.trim()); return { reply: m ? 'Making it now.' : `Mock answer to: ${last.text.slice(0, 80)}${images.length ? ` (${images.length} pictures)` : ''}`, customer_reply: '', code: m ? m[1] : '', amount: Number(/£\s?(\d+)/.exec(last.text)?.[1] ?? 0), learn_title: lm ? lm[1]!.slice(0, 60) : '', learn_content: lm ? lm[1]! : '', read_chat: /\bread the messages with ([\p{L} ]+?) on whatsapp/iu.exec(last.text)?.[1] ?? '', send_list: false, send_to: /^message ([+\d][\d ,+]+): /i.exec(last.text)?.[1] ?? '', ...(/^message [+\d][\d ,+]+: (.+)$/is.exec(last.text) ? { send_channel: '', send_subject: '', send_message: /^message [+\d][\d ,+]+: (.+)$/is.exec(last.text)![1]! } : useRead && /\bmessage\b/i.test(last.text) ? { send_channel: '', send_subject: '', send_message: `Mock message to ${read!.title}` } : !order && chats.length && /\b(reply|message|text|tell)\b/i.test(last.text) ? { send_channel: '', send_subject: '', send_message: `Mock message to ${chats[0]!.name}: ${last.text}` } : order && /\b(send|email|message|text|tell)\b/i.test(last.text) ? { send_channel: /whatsapp/i.test(last.text) ? 'whatsapp' : 'email', send_subject: `About your order ${order.name}`, send_message: `Hi ${order.first_name ?? 'there'}, about your order ${order.name}. ${last.text}` } : { send_channel: '', send_subject: '', send_message: '' }) }; },
     }).catch((err) => { if (images.length && err instanceof LlmError && (err.code === 'billing' || err.code === 'auth')) return null; throw err; });
     if (!res) return json({ reply: BLIND });
     const a = res.data;
     let reply = String(a.reply ?? '').slice(0, 4000);
     // Open the chat on the laptop: the screen waits for it and asks the same thing again with what was read.
-    const wants = body.just_read === true ? '' : String(a.read_chat ?? '').trim();
+    const wantList = pasted.length > 0 && (pastedNow || a.send_list === true || LIST_GO.test(last.text));
+    // A send list needs no chat opened: every number in it is messaged through a new chat.
+    const wants = body.just_read === true || wantList ? '' : String(a.read_chat ?? '').trim();
     if (wants && body.can_read === true) {
       const started = await startRead(c.db, wants, c.now);
       if (typeof started !== 'string') return json({ reply: '', reading: started, heard, model: res.model });
@@ -226,7 +247,8 @@ export function register(r: Router): void {
     let send: { order: string; channel: 'email' | 'whatsapp'; to: { email: string | null; whatsapp: string | null }; name: string | null; subject: string; message: string }
       | { conversation: string; channel: string; name: string; message: string } | { read: string; channel: 'whatsapp'; name: string; message: string } | null = null;
     const message = plain(String(a.send_message ?? '')).slice(0, MAX_SEND);
-    if (message && useRead && !a.send_channel) {
+    if (wantList) { /* the list card below: never one reply into one of those chats */ }
+    else if (message && useRead && !a.send_channel) {
       const { conv, blocked } = await whoIs(c.db, read!);
       if (read!.group) reply += '\n\nThat is a group. I can read it, but I do not send messages to groups.';
       else if (blocked) reply += `\n\n${read!.title} is marked Do not contact, so there is no Send button for this one.`;
@@ -257,12 +279,21 @@ export function register(r: Router): void {
         if (odd.length) reply += `\n\nCheck these in the draft before you send. You did not give them to me: ${odd.slice(0, 5).join(', ')}.`;
       }
     }
+    // A send list: the people the owner pasted with their messages, or one message for the numbers they typed. A card, sent by one press.
+    let list: Awaited<ReturnType<typeof saveList>> | null = null;
+    if (!send) {
+      const people = wantList ? pasted.map((e) => (e.message ? e : { ...e, message }))
+        : !pasted.length && message && a.send_to ? sameForAll(String(a.send_to), message, owned.join('\n'), settings.store.default_country) : [];
+      if (people.length) list = await saveList(c.db, people, c.now);
+      else if (message && a.send_to) reply += '\n\nI did not line up a message: type the phone number or email in your own message and I will.';
+    }
     const unsafe = bankAskWarning(send?.message || String(a.customer_reply ?? ''));
     if (unsafe) reply += `\n\n${unsafe}`;
     // What was looked at for this answer, so the screen can say it.
     const used = { heard: Boolean(heard), shop: Boolean(shop), chats: useRead ? [{ name: read!.title, channel: 'whatsapp' }] : chats.map((x) => ({ name: x.name, channel: x.channel })), orders: latest.length, order: order?.name ?? null };
-    return json({ reply, learned, customer_reply: String(a.customer_reply ?? '').slice(0, 4000), made, send, used, heard, model: res.model });
+    return json({ reply, learned, customer_reply: String(a.customer_reply ?? '').slice(0, 4000), made, send, list, used, heard, model: res.model });
   });
+  registerList(r);
 
   // Is the laptop done reading? The screen asks this every two seconds while it waits.
   r.get('/api/ask/read/:id', 'owner', async (c) => {

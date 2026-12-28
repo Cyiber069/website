@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from 'vitest';
-import { api, inbound, sql, unique } from '../helpers/client';
+import { api, finish, inbound, sql, sync, unique } from '../helpers/client';
 import { codeAskedFor } from '../../src/discounts';
 
 // Ask the agent (src/routes/ask.ts): the owner's own chat on the dashboard. Mock brain, Shopify stood in by test_fake_shopify.
@@ -44,6 +44,58 @@ describe('Ask the agent', () => {
     expect(blocked.data.send).toBeNull();
     expect(blocked.data.reply).toMatch(/Do not contact/);
   });
+  it('a pasted list becomes a send list: one press, then one at a time, also to numbers that are not saved', async () => {
+    const phone = () => `+447${String(Math.floor(1e8 + Math.random() * 9e8))}`;
+    const [pa, pb, pc] = [phone(), phone(), phone()];
+    // The third person asked not to be contacted.
+    const first = await inbound('whatsapp', `${pc.slice(1)}@c.us`, [{ external_id: unique('m'), direction: 'in', body: 'stop' }], { title: 'Cy Stop', contact: { name: 'Cy Stop', phone: pc } });
+    await sql('UPDATE contacts SET opted_out = 1 WHERE id = (SELECT contact_id FROM conversations WHERE id = ?)', [first.conversation_id]);
+    const tag = unique('t');
+    const paste = `Ann Able, ${pa}\n\nHey Ann, it's ACX Ebikes. Any questions before you order? ${tag}\n\nBo Best, ${pb} (check stock first)\n\nHey Bo, have you got a battery already? ${tag}\n\nCy Stop, ${pc}\n\nHey Cy ${tag}`;
+    const jobs = async () => (await sql(`SELECT id, status, not_before, target, parts, kind, source FROM outbox WHERE ref_id LIKE 'asklist:%' AND parts LIKE ? ORDER BY not_before`, [`%${tag}%`])).data.results;
+
+    const shown = await ask(paste);
+    expect(shown.status).toBe(200);
+    expect(shown.data.send).toBeNull();
+    expect(shown.data.list.rows.map((r: any) => [r.name, r.phone, r.note, r.blocked])).toEqual([['Ann Able', pa, '', false], ['Bo Best', pb, 'check stock first', false], ['Cy Stop', pc, '', true]]);
+    expect(await jobs()).toHaveLength(0); // nothing goes anywhere by asking
+    // "Send them" one turn later brings the same list.
+    const later = await api('/api/ask', { body: { messages: [{ from: 'owner', text: paste }, { from: 'agent', text: 'Here it is.' }, { from: 'owner', text: 'send them one at a time' }] } });
+    expect(later.data.list.rows).toHaveLength(3);
+    expect((await api('/api/ask', { body: { messages: [{ from: 'owner', text: paste }, { from: 'agent', text: 'Here it is.' }, { from: 'owner', text: 'how is today going' }] } })).data.list).toBeNull();
+
+    // The press: Do not contact is left out whatever the browser says, and the two others are spaced out.
+    const list = shown.data.list;
+    const sent = await api('/api/ask/send-list', { body: { list: list.id, daytime: false, items: list.rows.map((r: any, i: number) => ({ i, message: r.message })) } });
+    expect(sent.data).toMatchObject({ ok: true, queued: 2 });
+    const queued = await jobs();
+    expect(queued.map((j: any) => [j.kind, j.source, JSON.parse(j.target).phone])).toEqual([['new_chat', 'manual', pa], ['new_chat', 'manual', pb]]);
+    expect(queued[1].not_before - queued[0].not_before).toBeGreaterThanOrEqual(90_000);
+    expect((await api('/api/ask/send-list', { body: { list: list.id, items: [{ i: 0, message: 'again' }] } })).status).toBe(400);
+
+    // Both due at once (the laptop was off): still one a sync, and the next only after the gap.
+    await sql(`UPDATE outbox SET not_before = 0 WHERE id IN (?, ?)`, [queued[0].id, queued[1].id]);
+    const mine = async () => ((await sync(['whatsapp'])).data.jobs as { id: string }[]).filter((j) => queued.some((q: any) => q.id === j.id));
+    const one = await mine();
+    expect(one.map((j) => j.id)).toEqual([queued[0].id]);
+    expect(await mine()).toHaveLength(0);
+    await finish(one[0]!.id, { status: 'sent' });
+    expect(await mine()).toHaveLength(0);
+    expect((await api(`/api/ask/list/${list.id}`, { method: 'GET' })).data.states.map((x: any) => x.state)).toEqual(['sent', 'waiting', 'new']);
+    await sql(`UPDATE outbox SET sent_at = sent_at - 120000 WHERE id = ?`, [queued[0].id]);
+    // The same words to the same person never queue twice, also from the list pasted again.
+    const again = (await ask(paste)).data.list;
+    expect((await api('/api/ask/send-list', { body: { list: again.id, daytime: false, items: [{ i: 0, message: again.rows[0].message }] } })).data.queued).toBe(0);
+    // Stop the rest: the one still waiting comes off the queue.
+    expect((await api(`/api/ask/list/${list.id}/stop`, { body: {} })).data).toMatchObject({ stopped: 1 });
+    expect(await mine()).toHaveLength(0);
+    expect((await jobs()).map((j: any) => j.status)).toEqual(['sent', 'cancelled']);
+    // One message for a number typed in the question, with no chat and no order.
+    const solo = phone();
+    const single = await ask(`message ${solo}: Hi it is ACX ${tag}`);
+    expect(single.data.list.rows).toMatchObject([{ phone: solo, message: `Hi it is ACX ${tag}` }]);
+  });
+
   it('answers a question and takes pictures', async () => {
     const res = await ask('what do I say to this customer', [{ media_type: 'image/png', data: PIXEL }]);
     expect(res.status).toBe(200);

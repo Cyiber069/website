@@ -12,6 +12,8 @@ export const MAX_ATTEMPTS = 3;
 const LEASE_MS = 3 * MIN;
 /** Due jobs handed out per ready channel in one sync. The extension queues them and sends one at a time. */
 export const JOBS_PER_SYNC = 3;
+/** The least time between two messages of a send list (src/routes/ask-list.ts): new chats in a burst get a number banned. */
+const LIST_GAP_MS = 60_000;
 /** The owner was typing in that tab: offered again this soon, and not counted as a try. */
 export const BUSY_RETRY_MS = 20_000;
 /** Still busy after this long: offered again once a minute instead (fewer rows written). */
@@ -242,10 +244,15 @@ export async function leaseDue(db: D1Database, device: DeviceRow, settings: Sett
       `SELECT * FROM outbox WHERE channel = ? AND status = 'pending' AND not_before <= ? AND (expires_at IS NULL OR expires_at > ?)
          AND NOT (source IN ('auto', 'holding') AND EXISTS (SELECT 1 FROM conversations cv WHERE cv.id = outbox.conversation_id AND cv.paused_until > ?))
          AND NOT (source != 'manual' AND EXISTS (SELECT 1 FROM conversations cv JOIN contacts ct ON ct.id = cv.contact_id WHERE cv.id = outbox.conversation_id AND ct.opted_out = 1))
+         AND NOT (ref_id LIKE 'asklist:%' AND EXISTS (SELECT 1 FROM outbox o WHERE o.channel = outbox.channel AND o.ref_id LIKE 'asklist:%' AND ((o.status = 'leased' AND o.lease_until > ?) OR (o.status = 'sent' AND o.sent_at > ?))))
        ORDER BY CASE source WHEN 'urgent' THEN 0 WHEN 'manual' THEN 0 WHEN 'auto' THEN 1 WHEN 'review' THEN 1 WHEN 'holding' THEN 1 WHEN 'discount' THEN 1 ELSE 2 END, not_before, created_at LIMIT ?`,
-      channel, now, now, now, JOBS_PER_SYNC,
+      channel, now, now, now, now, now - LIST_GAP_MS, JOBS_PER_SYNC,
     );
+    // A send list from ACX Details goes one at a time: one of its messages a sync, and none while another is on its
+    // way or went out in the last minute (the clause above), also when the laptop was off and many are due at once.
+    let listed = false;
     for (const next of chatOrder(due)) {
+      if (next.ref_id?.startsWith('asklist:')) { if (listed) continue; listed = true; }
       const job = await leaseById(db, device, next.id, settings);
       if (job) jobs.push(job);
     }

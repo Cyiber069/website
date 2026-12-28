@@ -94,7 +94,7 @@ export default {
     const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
 
     setHTML(view, html`<section class="card play" aria-labelledby="ask-h">
-      <div class="card__head"><div><h2 class="eyebrow" id="ask-h">ACX Details</h2><p class="meta">Your own chat with the agent. It sees the shop right now, your customer chats and your latest orders. Nothing reaches a customer until you press Send. Today's chat is kept.</p></div>
+      <div class="card__head"><div><h2 class="eyebrow" id="ask-h">ACX Details</h2><p class="meta">Your own chat with the agent. It sees the shop right now, your customer chats and your latest orders. Paste a list of names, numbers and messages and it sends them one at a time. Nothing reaches a customer until you press Send. Today's chat is kept.</p></div>
         <div class="wrap"><label class="sr-only" for="ask-days">Which day to show</label><select class="input" id="ask-days" style="width:auto" hidden></select>
         <button type="button" class="btn btn--ghost btn--sm" data-action="reset" title="Keeps the chat on screen. The agent stops reading what is above.">New topic</button></div></div>
       <div class="thread play__thread" id="ask-thread" role="log" aria-live="polite" aria-label="Chat with the agent"></div>
@@ -133,7 +133,7 @@ export default {
         ? html`<div class="msg msg--customer"><span class="msg__by">You</span><div class="bubble">${m.text || 'Sent pictures'}${m.pics ? html`<br><span class="meta">${m.pics === 1 ? '1 picture' : `${m.pics} pictures`} added</span>` : ''}${m.heard ? html`<br><span class="meta">Heard in your video: ${m.heard.length > 220 ? `${m.heard.slice(0, 220)}…` : m.heard}</span>` : ''}</div></div>`
         : m.error ? html`<div class="msg msg--note"><div class="bubble">${m.error}</div></div>`
         : html`<div class="msg msg--agent"><span class="msg__by">Agent</span><div class="bubble" style="white-space:pre-wrap">${m.text}</div>${looked(m.used) ? html`<span class="meta">Looked at: ${looked(m.used)}</span>` : ''}</div>
-          ${m.send ? sendCard(m.send, i, Boolean(old)) : ''}
+          ${m.send ? sendCard(m.send, i, Boolean(old)) : ''}${m.list ? listCard(m.list, i, Boolean(old)) : ''}
           ${m.customer_reply ? html`<div class="msg msg--agent"><span class="msg__by">Reply to copy</span><div class="bubble" style="white-space:pre-wrap">${m.customer_reply}</div><button type="button" class="btn btn--ghost btn--sm" data-copy="${i}">${icon('i-copy')}Copy</button></div>` : ''}`)}
         ${thinking ? html`<div class="msg msg--agent"><span class="msg__by">Agent</span><div class="bubble">${reading ? html`<span class="meta">Opening the WhatsApp chat with ${reading} on the laptop and reading it. This takes up to a minute.</span> ` : ''}<span class="typing" role="img" aria-label="Thinking"><i></i><i></i><i></i></span></div></div>` : ''}`);
       threadEl.scrollTop = threadEl.scrollHeight;
@@ -154,6 +154,63 @@ export default {
         ${!inChat && d.to.email && d.to.whatsapp ? html`<button type="button" class="btn btn--ghost btn--sm" data-send-swap="${i}">Use ${d.channel === 'email' ? 'WhatsApp' : 'email'}</button>` : ''}
         <button type="button" class="btn btn--ghost btn--sm" data-send-drop="${i}">Do not send</button></div></div>`;
     }
+    // A send list: the people the owner pasted, each with their message. One press, then they go out one at a time from the laptop.
+    const LIVE = ['waiting', 'sending'];
+    const when = (ts) => new Date(ts).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+    const rowState = (s) => !s || s.state === 'new' ? 'Not in this send' : s.state === 'sent' ? 'Sent' : s.state === 'sending' ? 'Sending now' : s.state === 'stopped' ? 'Stopped, not sent'
+      : s.state === 'waiting' ? (s.at - Date.now() < 90_000 ? 'Next up' : `Waiting, goes about ${when(s.at)}`) : `Not sent. ${s.why}`;
+    function listCard(l, i, readOnly) {
+      const who = (r) => `${r.name || 'No name'} · ${r.phone || r.email || 'no number'}`;
+      if (l.state === 'dropped') return html`<div class="msg msg--note"><div class="bubble">List not sent.</div></div>`;
+      if (l.state === 'started') {
+        const st = l.states || [];
+        const sent = st.filter((s) => s.state === 'sent').length; const live = st.filter((s) => LIVE.includes(s.state)).length; const total = st.filter((s) => s.state !== 'new').length;
+        return html`<div class="msg msg--agent"><span class="msg__by">Send list · ${sent} of ${total} sent</span>
+          <div class="bubble">${l.rows.map((r, j) => html`<div style="margin-bottom:10px"><strong>${who(r)}</strong><br><span class="meta">${rowState(st[j])}${r.flag ? ` · ${r.flag}` : ''}</span></div>`)}
+          ${live ? html`<p class="meta">They go out one at a time from the laptop, about two minutes apart. Keep it on with WhatsApp open.</p>` : ''}</div>
+          ${live && !readOnly ? html`<div class="wrap"><button type="button" class="btn btn--ghost btn--sm" data-list-stop="${i}">Stop the rest</button></div>` : ''}</div>`;
+      }
+      if (readOnly) return html`<div class="msg msg--note"><div class="bubble">A send list of ${l.rows.length}. Not sent.</div></div>`;
+      const n = l.rows.filter((r) => r.pick && r.message.trim()).length;
+      return html`<div class="msg msg--agent"><span class="msg__by">Send list · ${l.rows.length} ${l.rows.length === 1 ? 'person' : 'people'}</span>
+        ${l.rows.map((r, j) => { const off = r.blocked || Boolean(r.problem) || !(r.phone || r.email); return html`<div class="bubble" style="display:grid;gap:6px">
+          <label><input type="checkbox" data-list-pick="${i}:${j}" ${r.pick && !off ? raw('checked') : ''} ${off ? raw('disabled') : ''}> <strong>${who(r)}</strong> <span class="meta">${r.email && !r.phone ? 'email' : 'WhatsApp'}</span></label>
+          ${r.problem || r.flag || r.note ? html`<span class="meta">${[r.problem, r.flag, r.note ? `Your note: ${r.note}. Tick to send anyway.` : ''].filter(Boolean).join(' · ')}</span>` : ''}
+          ${r.email && !r.phone ? html`<label class="sr-only" for="ask-ls-${i}-${j}">Subject</label><input class="input" id="ask-ls-${i}-${j}" data-list-sub="${i}:${j}" value="${r.subject || 'A quick message from ACX Ebikes'}" maxlength="150">` : ''}
+          <label class="sr-only" for="ask-lt-${i}-${j}">Message to ${r.name || 'this person'}</label><textarea class="input" id="ask-lt-${i}-${j}" data-list-text="${i}:${j}" rows="${Math.min(12, Math.max(3, Math.ceil(r.message.length / 30) + 1))}" maxlength="3000" placeholder="No message yet. Type it here.">${r.message}</textarea></div>`; })}
+        <label class="meta"><input type="checkbox" data-list-day="${i}" ${l.daytime !== false ? raw('checked') : ''}> Wait for daytime where they are (9am to 9pm). Untick to send now.</label>
+        <div class="wrap"><button type="button" class="btn btn--primary btn--sm" data-list-send="${i}" ${l.state === 'sending' || !n ? raw('disabled') : ''}>${icon('i-send')}Send ${n}, one at a time</button>
+        <button type="button" class="btn btn--ghost btn--sm" data-list-drop="${i}">Do not send</button></div></div>`;
+    }
+    async function sendList(i) {
+      const l = chat[i]?.list;
+      if (!l || l.state) return;
+      const items = l.rows.map((r, j) => ({ i: j, message: r.message, subject: r.subject || '', pick: r.pick })).filter((x) => x.pick && x.message.trim()).map(({ pick, ...x }) => x);
+      if (!items.length) return;
+      l.state = 'sending'; paint();
+      try {
+        const res = await post('/api/ask/send-list', { list: l.id, daytime: l.daytime !== false, items });
+        l.state = 'started'; l.states = res.states || [];
+        (res.rows || []).forEach((x, j) => { if (x.flag) l.rows[j].flag = x.flag; });
+        toast(res.queued === items.length ? `${res.queued} lined up. They go out one at a time.` : `${res.queued} lined up. The rest already had these exact words.`);
+      } catch (err) {
+        if (err.name === 'AuthError') return;
+        l.state = ''; toast(friendly(err, 'Not sent. Try again.'));
+      }
+      paint(); save();
+    }
+    // While a list is on its way the card follows it. Only lists with a message due soon are asked about.
+    async function followLists(all) {
+      let changed = false;
+      for (const m of chat) {
+        const l = m.list;
+        if (!l || l.state !== 'started' || !(l.states || []).some((s) => LIVE.includes(s.state) && (all || s.state === 'sending' || s.at - Date.now() < 5 * 60_000))) continue;
+        const res = await get(`/api/ask/list/${l.id}`).catch(() => null);
+        if (res?.states?.length && JSON.stringify(res.states) !== JSON.stringify(l.states)) { l.states = res.states; changed = true; }
+      }
+      if (changed && !old) { paint(); save(); }
+    }
+    const following = setInterval(() => followLists(false), 10_000);
     const inChatName = (d) => (d.name ? ` to ${d.name}` : ' to the customer');
     async function sendDraft(i) {
       const d = chat[i]?.send;
@@ -186,7 +243,7 @@ export default {
     // Saved after every change. A failed save only means this part is not there next time.
     function save() {
       if (!loaded) return;
-      const keep = chat.filter((m) => !m.error).map((m) => (m.send?.state === 'sending' ? { ...m, send: { ...m.send, state: '' } } : m));
+      const keep = chat.filter((m) => !m.error).map((m) => (m.send?.state === 'sending' ? { ...m, send: { ...m.send, state: '' } } : m.list?.state === 'sending' ? { ...m, list: { ...m.list, state: '' } } : m));
       put('/api/ask/chat', { day, chat: keep }).then(() => { if (keep.length && !days.includes(day)) days.unshift(day); }).catch(() => {});
     }
     // What the agent is sent, to keep each question cheap: only what is below the last "New topic", at most the
@@ -195,7 +252,7 @@ export default {
       const turns = chat.slice(chat.findLastIndex((m) => m.mark) + 1).filter((m) => !m.error);
       const mine = turns.pop();
       const away = turns.length && mine.at - (turns[turns.length - 1].at || 0) > HOUR;
-      const text = (m) => (m.from === 'agent' && m.send ? `${m.text}\n\nMessage drafted for ${m.send.conversation || m.send.read ? m.send.name : `order ${m.send.order}`} (${m.send.state === 'sent' ? 'sent' : 'not sent yet'}): ${m.send.message}` : m.from === 'agent' && m.customer_reply ? `${m.text}\n\nReply to copy: ${m.customer_reply}` : m.heard ? `${m.text}\n\nSaid in the video I added: ${m.heard}` : m.text);
+      const text = (m) => (m.from === 'agent' && m.send ? `${m.text}\n\nMessage drafted for ${m.send.conversation || m.send.read ? m.send.name : `order ${m.send.order}`} (${m.send.state === 'sent' ? 'sent' : 'not sent yet'}): ${m.send.message}` : m.from === 'agent' && m.list ? `${m.text}\n\nA send list of ${m.list.rows.length} people was shown to the owner (${m.list.state === 'started' ? 'they pressed Send, it is going out one at a time' : m.list.state === 'dropped' ? 'they chose not to send it' : 'not sent yet, it waits for their press'}).` : m.from === 'agent' && m.customer_reply ? `${m.text}\n\nReply to copy: ${m.customer_reply}` : m.heard ? `${m.text}\n\nSaid in the video I added: ${m.heard}` : m.text);
       return [...turns.slice(away ? -2 : -6), mine].map((m) => ({ from: m.from, text: text(m) }));
     }
     /** Wait for the laptop: it picks the job up within about 20 seconds. The server says when it took too long. */
@@ -229,7 +286,7 @@ export default {
           res = await post('/api/ask', { ...question, read, just_read: true });
         }
         if (res.heard) mine.heard = res.heard;
-        chat.push({ from: 'agent', text: res.reply || '', customer_reply: res.customer_reply || '', send: res.send || null, used: res.used || null, ...(read ? { read } : {}), at: Date.now() });
+        chat.push({ from: 'agent', text: res.reply || '', customer_reply: res.customer_reply || '', send: res.send || null, list: res.list ? { id: res.list.id, daytime: true, rows: res.list.rows.map((r) => ({ ...r, pick: !r.blocked && !r.problem && !r.note && Boolean(r.message) })) } : null, used: res.used || null, ...(read ? { read } : {}), at: Date.now() });
         if (res.learned) toast('Saved to Knowledge.');
         if (res.made?.ok) toast(`Code ${res.made.code} is live in Shopify.`);
       } catch (err) {
@@ -286,13 +343,19 @@ export default {
       // Words the owner changes in a drafted message are kept through a repaint.
       if (e.target.dataset.sendText) chat[Number(e.target.dataset.sendText)].send.message = e.target.value;
       if (e.target.dataset.sendSubject) chat[Number(e.target.dataset.sendSubject)].send.subject = e.target.value;
+      const row = (key) => { const [a, b] = (key || '').split(':').map(Number); return chat[a]?.list?.rows[b]; };
+      if (e.target.dataset.listText) row(e.target.dataset.listText).message = e.target.value;
+      if (e.target.dataset.listSub) row(e.target.dataset.listSub).subject = e.target.value;
       if (e.target === input) { if (e.isTrusted) edited(); input.style.height = 'auto'; input.style.height = Math.min(160, input.scrollHeight + 2) + 'px'; } });
     view.addEventListener('keydown', (e) => { if (e.target === input && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#ask-form', view).requestSubmit(); } });
     view.addEventListener('paste', (e) => { const files = [...(e.clipboardData?.files || [])]; if (files.length) { e.preventDefault(); addFiles(files); } });
     view.addEventListener('change', (e) => {
       if (e.target.id === 'ask-file') { addFiles([...e.target.files]); e.target.value = ''; }
       else if (e.target.id === 'ask-days') showDay(e.target.value);
-      else if (e.target.dataset.sendText || e.target.dataset.sendSubject) save();
+      else if (e.target.dataset.sendText || e.target.dataset.sendSubject || e.target.dataset.listSub) save();
+      else if (e.target.dataset.listText) { save(); paint(); }
+      else if (e.target.dataset.listPick) { const [a, b] = e.target.dataset.listPick.split(':').map(Number); chat[a].list.rows[b].pick = e.target.checked; paint(); save(); }
+      else if (e.target.dataset.listDay) { chat[Number(e.target.dataset.listDay)].list.daytime = e.target.checked; save(); }
     });
     view.addEventListener('submit', (e) => { e.preventDefault(); const t = input.value.trim(); stopMic(true); input.value = ''; input.style.height = 'auto'; send(t); });
     view.addEventListener('click', async (e) => {
@@ -305,13 +368,16 @@ export default {
       else if (b.dataset.try) { input.value = b.dataset.try.replace(/ \(add a screenshot\)$/, ''); input.focus(); }
       else if (b.dataset.drop) { pics.splice(Number(b.dataset.drop), 1); paint(); }
       else if (b.dataset.send) sendDraft(Number(b.dataset.send));
+      else if (b.dataset.listSend) sendList(Number(b.dataset.listSend));
+      else if (b.dataset.listDrop) { chat[Number(b.dataset.listDrop)].list.state = 'dropped'; paint(); save(); }
+      else if (b.dataset.listStop) { const l = chat[Number(b.dataset.listStop)].list; try { const res = await post(`/api/ask/list/${l.id}/stop`, {}); l.states = res.states || l.states; toast(res.stopped ? `Stopped ${res.stopped}. What already went out stays sent.` : 'Nothing was left to stop.'); } catch (err) { if (err.name !== 'AuthError') toast(friendly(err, 'Could not stop it. Try again.')); } paint(); save(); }
       else if (b.dataset.sendDrop) { chat[Number(b.dataset.sendDrop)].send.state = 'dropped'; paint(); save(); }
       else if (b.dataset.sendSwap) { const x = chat[Number(b.dataset.sendSwap)].send; x.channel = x.channel === 'email' ? 'whatsapp' : 'email'; paint(); save(); }
       else if (b.dataset.copy) { try { await navigator.clipboard.writeText(shown()[Number(b.dataset.copy)].customer_reply); toast('Copied.'); } catch { toast('Could not copy. Select the text and copy it by hand.'); } }
     });
     paint();
     // Today's chat as it was left, on any device. It goes above anything typed while it loaded.
-    get(`/api/ask/chat?day=${day}`).then((res) => { days = res.days || []; chat.unshift(...(res.chat || [])); loaded = true; paint(); }).catch(() => {});
-    return { destroy: () => stopMic(true) };
+    get(`/api/ask/chat?day=${day}`).then((res) => { days = res.days || []; chat.unshift(...(res.chat || [])); loaded = true; paint(); followLists(true); }).catch(() => {});
+    return { destroy: () => { stopMic(true); clearInterval(following); } };
   },
 };

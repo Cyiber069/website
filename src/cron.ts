@@ -37,6 +37,7 @@ async function cleanup(env: Env): Promise<void> {
     stmt(db, 'DELETE FROM llm_usage WHERE ts < ?', now - 90 * DAY),
     // Chats the owner asked ACX Details to read: only needed for the talk that day.
     stmt(db, `DELETE FROM settings WHERE key LIKE 'state:ask_read:%' AND updated_at < ?`, now - DAY),
+    stmt(db, `DELETE FROM settings WHERE key LIKE 'state:ask_list:%' AND updated_at < ?`, now - 3 * DAY),
     stmt(db, 'DELETE FROM sessions WHERE expires_at < ?', now),
     stmt(db, 'DELETE FROM pairing_codes WHERE expires_at < ?', now),
     stmt(db, `DELETE FROM outbox WHERE status IN ('sent', 'failed', 'cancelled', 'expired') AND created_at < ?`, now - 60 * DAY),

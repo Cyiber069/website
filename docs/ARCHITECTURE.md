@@ -986,6 +986,14 @@ A video the owner adds is cut in the browser (`public/js/screens/ask.js`): one f
 * Send: `/api/conversations/:id/send` when the person is in the Inbox, else `POST /api/ask/send-read` (who it goes to comes from the read, never from the browser). Not to groups, not to Do not contact.
 * Two chats that fit, no chat, an old extension or a laptop that is off: a plain line, no second AI call. Callers that cannot wait (Jarvis) do not send `can_read` and get a hint.
 
+### Send lists (owner, 2026-12-28)
+The owner pastes people into ACX Details, one line each with a name and a phone number or an email (a note in brackets is kept off the message), and the message under each line. `parseSendList` (`src/routes/ask-list.ts`) reads it from the owner's own words, never from the model, and `/api/ask` answers with `list: { id, rows }`: a card with every message, a tick each and one Send button. A list in an earlier turn comes back on "send them" (`LIST_GO`, or the model's `send_list`). One message for numbers typed in a question ("message 07... and say ...") is the model's `send_to` plus `send_message` (`sameForAll`, only addresses the owner typed).
+* `POST /api/ask/send-list { list, daytime, items: [{ i, message, subject? }] }` queues one `new_chat` job each (`ref_id` `asklist:<list>:<row>`, WhatsApp by number, Gmail by email), so the number need not be saved. Who it goes to comes from the saved list (`state:ask_list:<id>`, kept 3 days), the words may be changed on the card. Do not contact is left out. The same words to the same person queue once (`dedupe_key`).
+* One at a time: 90 to 150 seconds apart by `not_before`, and `leaseDue` hands out one list job a sync and none within a minute of the last (`LIST_GAP_MS`), also when the laptop was off and many are due. `daytime` (on unless unticked) holds a number until 9:00 where it is (`daytimeFor`, rough offsets by country code). A job expires 12 hours after its time.
+* `GET /api/ask/list/:id` gives each row's state (the screen follows it while one is due), `POST /api/ask/list/:id/stop` cancels what has not gone out.
+* Rows with a note start unticked. A row whose number is already a contact says so.
+* Checkout reminders are sent this way by hand: `migrations/0035` put the agent's own reminder message back to not approved, so the daily run only reports.
+
 ## Weekly report and shipped message
 `GET /api/reports/weekly` (`src/routes/reports.ts`) counts a London week from the live tables. `src/shopify/shipped.ts` runs from cron every 30 minutes and queues a `new_chat` job (`ref_id` `shipped:<order>`) on WhatsApp, or Gmail when there is no phone. It also queues one thank you per new order (`thanks:<order>`). It looks back to the last look Shopify answered (`shipped_ok`), so a failed look loses nothing, and a sent order message saves the order number on the contact (`contacts.order_name`). The outbox swaps a recovery or shipped job to Gmail when WhatsApp reports `not_on_whatsapp`.
 
