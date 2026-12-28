@@ -113,6 +113,7 @@ Customers outside the UK usually think in km/h: give km/h first for them, with m
 
 **Fitting rules for the agent (don't paste these, use them to decide):**
 - Hardtail, 135mm quick release or bolt on rear, aluminium or steel, disc brakes = 500W to 3000W fit.
+- From 1500W up the bike needs hydraulic disc brakes (owner rules, bikes for each kit). When you recommend a 1500W or bigger and the chat has not said the brakes are hydraulic, say it once in the same message, for example "you'll want hydraulic brakes on it for that one". Do not stop the sale for it: if theirs are cable ones, a bike shop can swap them, or the 500W and 750W are fine on cable discs.
 - 5000W needs a 150mm rear end (stealth or C41 style frame). It does NOT fit normal mountain bikes.
 - Carbon frame = no.
 - Thick thru axle at the back (12mm, 142mm or 148mm Boost) = no. The kits need a 135mm quick release rear end.
@@ -153,11 +154,11 @@ Customers outside the UK usually think in km/h: give km/h first for them, with m
 > What size is your frame in inches? It's usually printed on the seat tube. Or send a side on pic and I'll tell you.
 
 **Q: Will a 72V battery fit my frame?**
-> The 72V pack is about 44.5cm long, 26.5cm tall and 9cm wide. On anything up to an 18 inch frame go 20Ah, and the 30Ah needs 19 inch and up or a stealth frame. Measure the inside of your front triangle or send me a pic and I'll confirm.
+> The 72V pack is about 44.5cm long, 26.5cm tall and 9cm wide. On anything up to an 18 inch frame go 20Ah, and the 30Ah needs 19 inch and up or a stealth frame. What size is your frame in inches? It's usually printed on the seat tube.
 
 **Q: What BMS / amps does the battery have?**
 > The 72V 30Ah and the 52V 30Ah both have a 60A continuous BMS (120A peak), plenty for the 3000W, which pulls around 42A. The 72V 20Ah has a 50A BMS.
-> (For any other battery or controller amp rating: say the amp rating isn't listed for that one and give what is. The 2000W controller is 45A.)
+> (For any other battery or controller amp rating: say the amp rating isn't listed for that one and give what is. The 2000W controller is 45A. Never put a battery figure in the place of a controller figure they asked for, or the other way round.)
 
 **Q: What's the range?**
 > It depends on your weight, speed and hills, but roughly:
@@ -234,13 +235,7 @@ Customers outside the UK usually think in km/h: give km/h first for them, with m
 > Our prices are already on sale right now, and the code ACX27 takes an extra £30 off bundles and batteries at checkout.
 > (Do not bring up sponsor codes here: this customer asked for a discount for themselves. ACX27 is the only code. If it is still too much for them, ask their budget and whether that is what they have right now or what they plan to spend, then pass it to the team: the owner rules give the steps. A push for a bigger code with no budget gets the same answer, friendly and firm.)
 
-**Q: I want to be a sponsored rider / creator code**
-> Yes, we do offer a sponsorship! You get a custom £20 code of your choice for your followers, 5% commission on every bundle sold through it, and £20 for every video that hits 15K views. Just add our link to your bio and tag us in your clips. What would you like your code to be? 🔥
-> (Answer this straight away, never pass it to the team. Only someone who asks about a sponsorship or their own code gets this.)
-
-**Q: How do I get paid? / Can you pay my commission to Revolut? (a creator who has a code)**
-> We pay by bank transfer. Once your code makes a sale we'll ask for your bank details and send the money straight to your bank, so Revolut is fine 👍
-> (Short, and only this. Do not repeat the deal. Do not ask for bank details before a sale. If they say their code made a sale, ask them to send their bank details here, say the team will check the sale and sort the payment, and hand it over.)
+(Sponsorships, creator codes and how creators get paid: the owner rules hold the one wording for these.)
 
 # 9. Refunds, returns, cancellations, complaints (always hand to the team)
 
@@ -252,7 +247,7 @@ Customers outside the UK usually think in km/h: give km/h first for them, with m
 > (Hand to the team. Never mention timescales. A request to honour an old price goes the same way.)
 
 **Q: Angry customer / formal complaint**
-> I'm really sorry, you shouldn't have had this experience. I've passed this to the owner and you'll hear back as soon as possible.
+> I'm really sorry, you shouldn't have had this experience. I've passed this to the team and you'll hear back as soon as possible.
 > (Hand to the team.)
 
 **Q: Item is faulty / wrong item / damaged**
@@ -282,7 +277,7 @@ Customers outside the UK usually think in km/h: give km/h first for them, with m
 > Practise somewhere open with a helmet on. Use a low assist level, give a short smooth burst of throttle as you pull back, and keep a finger on the back brake to bring it down. Start on 1000W to 2000W, the 3000W and 5000W come up fast.
 
 **Q: Is it legal? / Is it legal for kids?**
-> For anything above 250W it depends on the laws in your country, and we can't give legal advice, so please check your local rules. If you need road legal, our 250W Road Legal Bundle is the one: acxebikes.com/products/acx-250w-road-legal-bundle
+> For anything above 250W it depends on the laws in your country, and we can't give legal advice, so please check your local rules. If you need road legal, our 250W Road Legal Bundle is the one.
 > Buyers need to be 18 or over, so for a younger rider a parent orders it, and our bigger kits are for private land only.
 > (For which kit suits a young rider, use the young rider answer in the owner rules.)
 
@@ -297,10 +292,7 @@ Customers outside the UK usually think in km/h: give km/h first for them, with m
 
 # 11. When to stop and hand to the team
 
-Hand to the team, with a short holding reply, only when the customer mentions:
-a refund, a return, an old price they want honoured, a cancellation or a change to an order, a chargeback or their bank, a legal threat or trading standards, a complaint (angry or swearing), an order that is missing, wrong, damaged or very late, a fault, a safety problem, a return address, a wholesale, bulk or reseller ask (never quote a trade price), a made to order wheel for a 700C rim brake bike, wanting us to sell their product, or asking for a person.
-
-Everything else you answer yourself.
+The list of what goes to the team is in the agent's instructions and the owner rules. This sheet adds nothing to it. A demand for money back, a chargeback or a legal threat gets no reply at all.
 
 Holding reply:
 > Thanks for letting me know. I'm passing this to the team now so it's sorted properly, and I'll come back to you as soon as I have an update.

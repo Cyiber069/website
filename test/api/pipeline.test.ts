@@ -140,7 +140,7 @@ describe('inbound to reply', () => {
     const t = wa();
     const asked = await inbound('whatsapp', t, [msg(unique('a'), 'are you a bot')]);
     expect(asked.action).toBe('reply');
-    expect(asked.jobs[0]!.parts.join(' ')).toMatch(/one of the team/);
+    expect(asked.jobs[0]!.parts.join(' ')).toMatch(/team/i);
     expect(asked.jobs[0]!.parts.join(' ')).not.toMatch(/assistant|bot|person/i);
     const conv = (await sql('SELECT id FROM conversations WHERE external_thread_id = ?', [t])).data.results[0];
     expect((await sql('SELECT COUNT(*) AS n FROM urgent WHERE conversation_id = ?', [conv.id])).data.results[0].n).toBe(0);

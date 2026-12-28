@@ -1,6 +1,6 @@
 // Voice: how the agent writes, and a playground to try it without sending anything.
 import { get, post, put } from '../api.js';
-import { $, html, raw, icon, setHTML, toast, toastError, friendly, unavailable, skeletonCards, segmented, field, switchRow, busy, CHANNELS, chName } from '../ui.js';
+import { $, html, icon, setHTML, toast, friendly, unavailable, skeletonCards, segmented, field, switchRow, busy, CHANNELS, chName } from '../ui.js';
 
 const REGISTER = { hype: 'Hyped', casual: 'Casual', neutral: 'Neutral', formal: 'Formal' };
 const MOOD = { positive: 'Happy', neutral: 'Calm', confused: 'Confused', frustrated: 'Frustrated', angry: 'Angry' };

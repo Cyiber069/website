@@ -1,6 +1,6 @@
 // Health: is everything working, and what went wrong if not.
 import { del, get, post } from '../api.js';
-import { $, html, icon, setHTML, unavailable, skeletonCards, ago, dayClock, chBadge, chName, CHANNELS, num, plural, copyText, toastError, clock, span } from '../ui.js';
+import { $, html, icon, setHTML, unavailable, skeletonCards, ago, dayClock, chBadge, CHANNELS, num, plural, copyText, toastError, clock, span } from '../ui.js';
 import { channelState } from './live.js';
 
 const LIMITS = { read: 5000000, write: 100000 };

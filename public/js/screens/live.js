@@ -1,7 +1,7 @@
 // Live: is it alive, does it need me, what did it just do.
 import { get, post } from '../api.js';
 import { toast } from '../ui.js';
-import { $, html, raw, icon, setHTML, chBadge, chName, CHANNELS, ago, clock, num, syncList, unavailable, timeTag, plural, span } from '../ui.js';
+import { $, html, raw, icon, setHTML, chBadge, chName, CHANNELS, ago, clock, num, syncList, unavailable, plural, span } from '../ui.js';
 import { agentStatus, overviewStale, urgentCount } from '../app.js';
 import { allLaptops, openTab } from '../people.js';
 
@@ -64,6 +64,9 @@ function warnings(ov) {
   return out;
 }
 
+/** The greeting on top of the Live screen, by the clock on this phone or laptop. */
+const hello = () => { const h = new Date().getHours(); return h < 5 ? 'Still up' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; };
+
 const STEPS = [
   ['device_paired', 'Pair your laptop', 'So the agent can read and send messages.', '#/connections'],
   ['brain_ready', 'Connect the AI brain', 'Paste your Claude key so replies are smart.', '#/connections'],
@@ -89,7 +92,7 @@ export default {
       <section class="hero" aria-label="Agent status" id="hero">
         <div class="hero__top">
           <div class="stack hero__words">
-            <span class="eyebrow">Agent</span>
+            <span class="eyebrow">${hello()}</span>
             <p class="hero__state" id="hero-state"><span class="skel skel--value" style="--w:240px"></span></p>
             <p class="hero__sub" id="hero-sub"><span class="skel" style="--w:70%"></span></p>
           </div>

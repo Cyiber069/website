@@ -258,6 +258,21 @@ async function main() {
   assert.equal(gmail.sent().length, 4, 'a redelivered new email is not sent twice');
   step('redelivered new email job confirmed without sending again');
 
+  // Send was pressed and the page went away before Gmail answered: the job must fail, never send a second time.
+  await sw.evaluate(async () => {
+    const { gmail_adapter: saved } = await chrome.storage.local.get('gmail_adapter');
+    await chrome.storage.local.set({ gmail_adapter: { ...(saved || {}), pressed: { ob_e2e_pressed: Date.now() } } });
+  });
+  await reloadGmail();
+  await sql(
+    `INSERT INTO outbox (id, channel, kind, conversation_id, target, parts, status, source, not_before, pacing, created_at) VALUES (?, 'gmail', 'new_chat', NULL, ?, ?, 'pending', 'manual', 0, '{}', ?)`,
+    ['ob_e2e_pressed', JSON.stringify({ ...target, email: 'pressed.once@example.com' }), JSON.stringify(['this one was already pressed']), Date.now()],
+  );
+  await until('the half sent new email to fail', async () => (await outbox('ob_e2e_pressed')).status === 'failed', 60_000);
+  await idle();
+  assert.equal(gmail.sent().length, 4, 'a new email whose Send was already pressed is not sent again');
+  step('new email with Send already pressed fails instead of sending twice');
+
   // ---- 6. automated mail is never reported -----------------------------------------------------------
   await idle();
   const contacts = (await sql(`SELECT email FROM contacts WHERE channel = 'gmail'`)).map((c) => c.email).sort();

@@ -1,6 +1,6 @@
 // Recovery: the evening checkout reminder. Teach the message, choose who gets it, see tonight's list.
 import { get, post, put } from '../api.js';
-import { $, html, raw, icon, setHTML, toast, toastError, friendly, unavailable, skeletonCards, emptyState, switchRow, field, busy, dayClock, num, plural, confirmDialog } from '../ui.js';
+import { $, html, raw, icon, setHTML, toast, toastError, friendly, unavailable, skeletonCards, switchRow, field, busy, dayClock, num, plural, confirmDialog } from '../ui.js';
 
 const VARS = { '{first_name}': 'First name', '{product}': 'What they left', '{total}': 'Basket total', '{checkout_link}': 'Checkout link', '{shop}': 'Shop name' };
 const londonClock = (ts) => new Date(ts).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' });

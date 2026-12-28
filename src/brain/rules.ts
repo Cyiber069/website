@@ -119,7 +119,7 @@ export const onlySaysLater = (pending: HistoryMessage[]): boolean => {
 };
 const DO_NOT_SHRUG = 'never say what you do not know or do not have. If they asked nothing, reply to what they told you in one short warm line. If they asked for a fact that is not in the knowledge, give the closest facts you do have and one useful next step, and if you must name the missing fact say it is not listed for that product';
 // shortcut: English only, a promise in another language is not seen. Add words here when a non English chat needs it.
-const FOLLOW_UP = /\b(?:let me (?:just )?(?:check|find out|confirm|ask|look)|i(?:'| wi)?ll (?:just )?(?:check|find out|ask|confirm|get back|come back|let you know|update you|look into)|(?:get|come) back to you|(?:check|confirm)(?:ing)? (?:\w+ ){0,3}with (?:the |our )?(?:team|warehouse|owner)|pass(?:ing|ed)? (?:this|that|it) (?:on |over )?to the team|the team will)\b/i;
+const FOLLOW_UP = /\b(?:let me (?:just )?(?:check|find out|confirm|ask|look)|i(?:'| wi)?ll (?:just )?(?:check|find out|ask|confirm|get back|come back|let you know|update you|look into)|(?:i|we)(?:'| wi)?ll get (?:the|our) (?:team|warehouse|owner)|(?:get|come) back to you|(?:check|confirm)(?:ing)? (?:\w+ ){0,3}with (?:the |our )?(?:team|warehouse|owner)|pass(?:ing|ed)? (?:this|that|it) (?:on |over )?to the team|the team will|(?:is|are|it's|that's) (?:still |now |already )?with the (?:team|warehouse|owner)|(?:asked|chased|asking|chasing) the (?:team|warehouse|owner))\b/i;
 /** True when a message promises that someone checks or comes back. Such a reply always opens an Urgent item, so the promise is kept. */
 export const promisesFollowUp = (text: string): boolean =>
   FOLLOW_UP.test(text.replace(/[\u2018\u2019\u02bc]/g, "'")) || Object.values(HOLDING).includes(text.trim());
@@ -299,7 +299,8 @@ export function enforceDecision(d: RawDecision, ctx: EnforceContext): Enforced {
     } else {
       if (out.parts.some(says)) {
         if (!final) out.retry.push('do not say what you are (assistant, AI, bot, a person, not a person): leave that out and answer what they asked');
-        else out.parts = out.parts.filter((p) => !says(p));
+        // Only the sentence that says what it is comes out. Dropping the whole message lost the real answer with it.
+        else out.parts = out.parts.map((p) => p.split(/(?<=[.!?])\s+/).filter((x) => !says(x)).join(' ')).filter(Boolean);
       }
       const onlyForThis = out.action === 'escalate' && !upset && ['human_request', 'bot_question'].includes(out.escalate?.category ?? '');
       if (asked && (onlyForThis || out.action === 'ignore')) {
@@ -447,22 +448,6 @@ export function enforceDecision(d: RawDecision, ctx: EnforceContext): Enforced {
     out.flags.needs_human = true;
     escalate('The draft was empty after the style rules were applied', 'other');
   }
-  // The 30Ah battery only fits XL or stealth frames (owner rule): a reply that talks about the 30Ah without
-  // saying so gets the line added, unless the shop already said it in this chat. A wrong battery is a return.
-  if (out.parts.length && (tone.language ?? 'en') === 'en' && /\b30\s?ah\b/i.test(out.parts.join(' ')) && !/\b(?:xl|stealth|19 inch)\b/i.test(out.parts.join(' '))
-    && !input.history.some((m) => m.direction === 'out' && /\b30\s?ah\b/i.test(m.body) && /\b(?:xl|stealth|19 inch)\b/i.test(m.body))) {
-    const at = out.parts.findIndex((p) => /\b30\s?ah\b/i.test(p));
-    const p = out.parts[at]!;
-    // A reply that already asks something only gets the fact: one question in a message is enough.
-    const note = p.includes('?') ? 'The 30Ah only fits XL or stealth frames' : 'The 30Ah only fits XL or stealth frames, so tell me your frame size and I will check it is the right one';
-    const link = /\s*(?:https?:\/\/\S+)\s*$/.exec(p);
-    // Straight after the sentence that names the 30Ah, not tacked on behind a question or "here's the link".
-    const sentences = (link ? p.slice(0, link.index) : p).trim().split(/(?<=[.!?])\s+/);
-    const said = sentences.map((x) => /\b30\s?ah\b/i.test(x)).lastIndexOf(true);
-    if (!/[.!?]$/.test(sentences[said]!)) sentences[said] += '.';
-    sentences.splice(said + 1, 0, said === sentences.length - 1 ? note : `${note}.`);
-    out.parts[at] = `${sentences.join(' ')}${link ? ` ${link[0].trim()}` : ''}`;
-  }
   // A customer abroad always sees the price in their currency and the speed in km/h (src/brain/currency.ts).
   if (out.parts.length) out.parts = out.parts.map((p) => localise(p, input.contact_phone, ctx.fxRates));
   out.sales = checkSales(out, tone);
@@ -532,7 +517,7 @@ export function withoutRefundPromise(text: string): string {
  * A refund demand, a chargeback, a bank or card dispute, or a legal threat (owner, 2026-12-07): the agent never
  * answers these. A question about the returns policy before buying does not match: the brain sorts that one.
  */
-const MONEY_BACK = /\b(charge\s?back|dispute|trading standards|small claims|ombudsman|solicitor|lawyer|legal action|take (?:you|this) to court|sue you|report(?:ing)? you|paypal (?:claim|case)|scammed|scammers?|fraudulent|fraudsters?|action fraud)\b|\b(?:go(?:ing)?|went|gone|speak(?:ing)?|spoke|talk(?:ing)?|contact(?:ing|ed)?|call(?:ing|ed)?|ring(?:ing)?|rang|tell(?:ing)?|told|claim(?:ing)?|report(?:ing|ed)?(?: (?:you|this|it))?|through|via)\s+(?:it\s+)?(?:to\s+|with\s+)?(?:my|the) (?:bank|card (?:company|provider))\b|\b(?:this is|that'?s|it'?s|you(?:'re| are)|been|what|such|total|absolute|complete|fucking|bloody)\s+(?:a\s+|an\s+)?(?:\w+\s+)?(?:scam|fraud)\b|\b(?:want|need|give|get|send|process|issue|request|demand|expect|asking for|waiting (?:for|on))\b.{0,30}\b(?:refund|money back)\b|\b(?:refund|money back)\b.{0,12}\b(?:me|now|please|asap|today|immediately|or else|or i)\b|\bwhere(?:'?s| is) my (?:refund|money)\b|\brefund(?:ed)?\b.{0,25}\b(?:not|never|still|hasn'?t|havent|haven'?t)\b/i;
+const MONEY_BACK = /\b(charge\s?back|dispute|trading standards|small claims|ombudsman|solicitor|lawyer|legal action|take (?:you|this) to court|sue you|report(?:ing)? you|paypal (?:claim|case)|scammed|scammers?|fraudulent|fraudsters?|action fraud)\b|\b(?:go(?:ing)?|went|gone|speak(?:ing)?|spoke|talk(?:ing)?|contact(?:ing|ed)?|call(?:ing|ed)?|ring(?:ing)?|rang|tell(?:ing)?|told|claim(?:ing)?|report(?:ing|ed)?(?: (?:you|this|it))?)\s+(?:it\s+)?(?:to\s+|with\s+|through\s+|via\s+)?(?:my|the) (?:bank|card (?:company|provider))\b|\b(?:this is|that'?s|it'?s|you(?:'re| are)|been|what|such|total|absolute|complete|fucking|bloody)\s+(?:a\s+|an\s+)?(?:\w+\s+)?(?:scam|fraud)\b|\b(?:want|need|give|get|send|process|issue|request|demand|expect|asking for|waiting (?:for|on))\b.{0,30}\b(?:refund|money back)\b|\b(?:refund|money back)\b.{0,12}\b(?:me|now|please|asap|today|immediately|or else|or i)\b|\bwhere(?:'?s| is) my (?:refund|money)\b|\brefund(?:ed)?\b.{0,25}\b(?:not|never|still|hasn'?t|havent|haven'?t)\b/i;
 // Someone still deciding, not someone who wants money back: "if it doesn't fit can I get a refund", "what's your refund
 // policy", "I got scammed before". These went to the owner in silence and the buyer heard nothing (found 2026-12-24).
 const STILL_DECIDING = new RegExp([
@@ -542,5 +527,14 @@ const STILL_DECIDING = new RegExp([
   String.raw`\bdo (?:you|u) (?:guys )?(?:do|offer|give|accept)\b[^.!?\n]{0,10}\b(?:refunds|returns)\b`,
   String.raw`\bscammed (?:before|once|last (?:year|time|month)|in the past|(?:by|on|off) (?:another|some|other|a different|facebook|fb|insta\w*|ebay|amazon|temu|ali\w*|tiktok|gumtree|vinted))\b`,
   String.raw`\b(?:not|don'?t|dont)\b[^.!?\n]{0,25}\b(?:get|be|getting|being) scammed\b`,
+  // Somebody trying to buy or checking we are safe (rules audit 2026-12-28): a bank that blocked the payment, paying by bank,
+  // "I'll call my bank to raise my limit", "do I get a refund if it never arrives", "loads of scammers about, are you legit".
+  String.raw`\b(?:bank|card)\b[^.!?\n]{0,25}\b(?:block|declin|stopp|flag|reject)\w*[^.!?\n]{0,40}`,
+  String.raw`\b(?:block|declin|flag|reject)\w*\b[^.!?\n]{0,30}\bby (?:my|the) bank\b`,
+  String.raw`\b(?:call|ring|speak to|talk to|contact|tell)\w*\s+(?:my|the) bank\b[^.!?\n]{0,50}\b(?:limit|unblock|approve|allow|authori[sz]e|let it|then)\b`,
+  String.raw`\bif\b[^.!?\n]{0,50}\b(?:faulty|broken|breaks?|damaged|arrives?|turns? up|shows? up|lost|wrong|goes wrong|stops working)\b[^.!?\n]{0,30}\b(?:can|could|do|will|would) (?:i|you|u|we)\b[^.!?\n]{0,30}\b(?:refund|money back)\b`,
+  String.raw`\b(?:can|could|do|will|would) (?:i|you|u|we)\b[^.!?\n]{0,30}\b(?:refund|money back)\b[^.!?\n]{0,15}\bif\b[^.!?\n]{0,60}`,
+  String.raw`\b(?:loads|lots|so many|full|plenty) of scammers\b|\bscammers?\b[^.!?\n]{0,40}\b(?:legit|real|trust\w*|safe|genuine)\b|\b(?:legit|real|genuine)\b[^.!?\n]{0,30}\bscammers?\b`,
+  String.raw`\b(?:don'?t|dont|do not|not) (?:want|wanna|going|gonna|trying|looking)(?: to)? (?:dispute|charge\s?back|complain)\b`,
 ].join('|'), 'gi');
 export const asksMoneyBack = (text: string): boolean => MONEY_BACK.test(text.replace(/[\u2019\u2018]/g, "'").replace(STILL_DECIDING, ' '));

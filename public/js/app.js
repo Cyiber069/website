@@ -107,7 +107,7 @@ function renderShell() {
   setHTML(root, html`<div class="app">
     <a class="skip" href="#main">Skip to content</a>
     <aside class="side" aria-label="Main">
-      <a class="brand" href="#/live"><img class="brand__logo" src="/img/logo.png" alt="ACX Ebikes" width="142" height="36"><span class="brand__tag">Agent</span></a>
+      <a class="brand" href="#/live"><img class="brand__logo" src="/img/logo.svg" alt="ACX Ebikes" width="111" height="36"><span class="brand__tag">Agent</span></a>
       <div class="people" data-people role="group" aria-label="People and their laptops"></div>
       <nav class="nav" aria-label="Screens">
         ${NAV.map(([id, label, ic]) => html`<a class="nav__item" href="#/${id}" data-nav="${id}">${icon(ic, 'nav__icon')}<span class="nav__label">${label}</span>${id === 'urgent' ? raw('<span class="count count--urgent nav__count" data-urgent-count hidden>0</span>') : ''}</a>`)}

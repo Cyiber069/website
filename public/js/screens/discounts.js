@@ -1,7 +1,7 @@
 // Discount codes: codes for creators and sponsorship asks. Made in Shopify when it is connected,
 // then a message to the customer in the same chat.
 import { get, post, put, del } from '../api.js';
-import { $, html, raw, icon, setHTML, chBadge, chName, toast, toastError, friendly, unavailable, skeletonCards, emptyState, busy, confirmDialog, timeTag, refreshTimes, syncList, segmented } from '../ui.js';
+import { $, html, raw, icon, setHTML, chBadge, chName, toast, toastError, friendly, unavailable, skeletonCards, busy, confirmDialog, timeTag, refreshTimes, syncList, segmented } from '../ui.js';
 
 const DEFAULT_AMOUNT = 20;
 const DEFAULT_APPLIES = 'bundles and batteries';

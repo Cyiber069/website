@@ -157,7 +157,7 @@ const EMOJI_BANNED = new Set(['\u{2705}', '\u{2728}', '\u{1F680}', '\u{1F4A1}', 
 // thumbs up, folded hands, sweat smile, joy, handshake, flexed arm, fire, ok hand, rofl, grin, slight smile, smile, salute, bolt, bicycle
 const EMOJI_SAFE = new Set(['\u{1F44D}', '\u{1F64F}', '\u{1F605}', '\u{1F602}', '\u{1F91D}', '\u{1F4AA}', '\u{1F525}', '\u{1F44C}', '\u{1F923}', '\u{1F601}', '\u{1F642}', '\u{1F60A}', '\u{1FAE1}', '\u{26A1}', '\u{26A1}\u{FE0F}', '\u{1F6B2}']);
 export const CLEAR_ADDR = ['bro', 'bruv', 'bruh', 'mate', 'pal', 'bud', 'buddy', 'fam', 'geezer', 'my man', 'my guy', 'big man'];   // unambiguous address terms: only say them if the customer did
-const KEEP_CAPS = new Set(['UK', 'ACX', 'DPD', 'DHL', 'UPS', 'BMS', 'LCD', 'PAS', 'VAT', 'EU', 'USA', 'OK', 'AI', 'FAQ', 'USB', 'LED', 'PDF', 'DM', 'MOT', 'DVLA', 'EAPC', 'AH', 'KW', 'MPH', 'RRP', 'GPS', 'AM', 'PM', 'UKCA', 'CE', 'NI', 'ROI', 'PO', 'KT', 'BBS', 'TV', 'ID', 'PIN', 'SMS', 'QR', 'MTB', 'BMX', 'TBC', 'XL', 'XXL', 'CHF', 'EUR', 'USD', 'GBP', 'AUD', 'CAD', 'NOK', 'SEK', 'DKK', 'PLN', 'WH', 'CNC', 'ODI', 'MHT', 'GT', 'ST']);
+const KEEP_CAPS = new Set(['SRAM', 'TRP', 'DHR', 'SLX', 'XT', 'GRX', 'RSC', 'UK', 'ACX', 'DPD', 'DHL', 'UPS', 'BMS', 'LCD', 'PAS', 'VAT', 'EU', 'USA', 'OK', 'AI', 'FAQ', 'USB', 'LED', 'PDF', 'DM', 'MOT', 'DVLA', 'EAPC', 'AH', 'KW', 'MPH', 'RRP', 'GPS', 'AM', 'PM', 'UKCA', 'CE', 'NI', 'ROI', 'PO', 'KT', 'BBS', 'TV', 'ID', 'PIN', 'SMS', 'QR', 'MTB', 'BMX', 'TBC', 'XL', 'XXL', 'CHF', 'EUR', 'USD', 'GBP', 'AUD', 'CAD', 'NOK', 'SEK', 'DKK', 'PLN', 'WH', 'CNC', 'ODI', 'MHT', 'GT', 'ST']);
 // dialect and in-group words the agent understands but never says, whoever said them first.
 // bare, peak and ends are left out on purpose: "peak power" and "bar ends" are normal shop words.
 const MARKED_SLANG = /(?<![\p{L}])(?:wagwan|wag1|mandem|gyaldem|blud|bredrin|fam|akh|akhi|ting|tings|innit|peng|leng|wallahi|inshallah|dat|dis|dem|wid|ya get me|you get me|my g|big man ting|roadman|yute)(?![\p{L}])/iu;
@@ -358,7 +358,8 @@ export function sanitizeParts(partsIn: string | string[], optsIn: Partial<Saniti
     if (CLEAR_ADDR.some((a) => !used.has(a) && new RegExp(`(?<![\\p{L}\\d])${a === 'bro' ? 'broo*' : a}(?![\\p{L}\\d])`, 'u').test(said))) flags.regen.push('address_term_not_mirrored');
     if (upset && /(?<![\p{L}])(?:haha+|lol|lmao)(?![\p{L}])/u.test(said)) flags.regen.push('laughing_at_upset_customer');
   }
-  if (MARKED_SLANG.test(parts.join(' '))) flags.regen.push('marked_slang');
+  // English only: "dem" and "dat" are ordinary words in German and Dutch.
+  if ((tone.language ?? 'en') === 'en' && MARKED_SLANG.test(parts.join(' '))) flags.regen.push('marked_slang');
   const bangCap = calm || formal ? 0 : tone.register === 'hype' ? 2 : 1;
   let bangs = 0, emojiCount = 0;
   const emojiCap = o.emojis === 'never' || calm || formal || o.mirror_level === 'off' ? 0 : o.emojis === 'sometimes' ? 1 : Math.min(2, Math.ceil(tone.emoji_rate || 0));
@@ -431,7 +432,8 @@ export function sanitizeParts(partsIn: string | string[], optsIn: Partial<Saniti
   // S13 final full stop comes off chat messages, nothing may trail a link, placeholders go back
   const masked = parts.map((p) => {
     p = p.replace(new RegExp(`(\\u{E000}([\\u{E100}-\\u{E8FF}])\\u{E001})[.,;:!?]+$`, 'u'), (m: string, ph: string, c: string) => (vault.isLink(c) ? ph : m));   // a link at the end of a message stays the last character
-    if (chat && !formal) p = p.replace(/(?<![.])\.$/, '');
+    // The owner's fixed line for trick requests is sent exactly as written, full stop included.
+    if (chat && !formal && !/unable to carry out your request/i.test(p)) p = p.replace(/(?<![.])\.$/, '');
     // Currency codes next to an amount are always in capitals: "chf 902" becomes "CHF 902".
     const codes = p.replace(/\b(chf|eur|usd|gbp|nok|sek|dkk|pln|czk|huf|aud|nzd|cad|zar|aed)\b(?=\s?\d)|(?<=\d\s?)\b(chf|eur|usd|gbp|nok|sek|dkk|pln|czk|huf|aud|nzd|cad|zar|aed)\b/gi, (m) => m.toUpperCase());
     return properCase(codes.trim(), (tone.language ?? 'en') === 'en');   // S13b capitals, while links and codes are still hidden

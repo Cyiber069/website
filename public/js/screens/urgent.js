@@ -1,6 +1,6 @@
 // Urgent: customers waiting on the owner, plus drafts waiting for a yes.
 import { get, post } from '../api.js';
-import { $, html, raw, icon, setHTML, chBadge, toast, toastError, syncList, emptyState, unavailable, skeletonCards, bubbles, mediaThumb, mediaNote, voiceNote, timeTag, waited, dayClock, plural, transition, confirmDialog, refreshTimes } from '../ui.js';
+import { $, html, setHTML, chBadge, toast, toastError, syncList, emptyState, unavailable, skeletonCards, bubbles, mediaThumb, mediaNote, voiceNote, timeTag, dayClock, plural, transition, confirmDialog, refreshTimes } from '../ui.js';
 
 const WHY = { low_confidence: 'The agent was not sure enough to answer on its own.', needs_human: 'This one needs a person.', unknown: 'The agent could not find this in what it knows.' };
 const SENT_HOLD_MS = 20000;

@@ -1,9 +1,9 @@
 # ACX Agent checkpoint
 
-Updated 2026-12-27. Keep this short: what is live, decisions, next action. Private business facts are not kept here (they are in Jarvis's memory on the laptop).
+Updated 2026-12-28. Keep this short: what is live, decisions, next action. Private business facts are not kept here (they are in Jarvis's memory on the laptop).
 
 ## Live (branch claude/brave-mccarthy-rp1440, auto deployed by Cloudflare on push)
-- Site: https://acxagent.kgosimosupi305.workers.dev, extension 0.7.11. Download: `/acx-agent-extension.zip` (after an extension change: `npm run zip`).
+- Site: https://acxagent.kgosimosupi305.workers.dev, extension 0.7.12. Download: `/acx-agent-extension.zip` (after an extension change: `npm run zip`).
 - ACX Details opens a WhatsApp chat on the laptop, reads it and drafts the follow up (owner, 2026-12-26). WhatsApp only.
 - Not ordering screen (owner, 2026-12-26): a quiet buyer is asked once, 5 hours later, what is stopping them. The reason, budget and date go on the screen, with yes, no or another amount for a discount. A discount that loses money is never shown.
 - Hands free voice in the dashboard ("Hey Jarvis", button on every screen).
@@ -11,6 +11,9 @@ Updated 2026-12-27. Keep this short: what is live, decisions, next action. Priva
 - Jarvis makes finished videos on the laptop, free and with no questions (owner, 2026-12-26). Tested on Linux with the real model, not yet on a Mac.
 
 ## Owner decisions
+- The dashboard look (owner, 2026-12-28): white and light blue like acxebikes.com, with the site's navy logo. No green and no dark robot look. Tokens are in `public/css/acx.css`, the popup keeps its own copy in `extension/popup.css`.
+- Mystery shop (2026-12-28): ten made up customers chat with the real brain over several messages and judges score every reply. Tooling is not in the repo. Round 1 averaged 7.5 out of 10. What it changed is in `seed/knowledge/owner-rules.md` (lines marked trainer 2026-12-28) and `src/brain/static-prompt.ts`.
+- TikTok creator outreach is gone from the code (it was switched off and had no screen). The `tt_creators` table stays in D1.
 - Asking for the order (owner, 2026-12-27): on a buying signal (delivery, paying, stock, what comes with it, sounds good, back another day) the agent answers and asks in the same reply, with the deal in one line the first time. Twice a chat at most, never two replies in a row, never after later or no. Measured old against new on Sonnet with the `c-` chats in `test/train/scenarios.json`.
 - Selling (appraisal, 2026-12-24): short replies, one pick, one worry, the order asked for once, then let go. Five steps in `<selling>` of `src/brain/static-prompt.ts`. Never "just checking in" (owner, 2026-11-21): the one message to a quiet buyer asks what is stopping them (owner, 2026-12-26).
 - Checkout reminders run every day at 20:00 UK time, 10pm in South Africa in winter (owner, 2026-12-26). They need the message approved on Recovery.
@@ -40,7 +43,7 @@ Updated 2026-12-27. Keep this short: what is live, decisions, next action. Priva
 - Paste the install line one more time on the MacBook. From then on Jarvis brings in each push by himself (`heal.mjs`), only new parts need the line again. Then scan the WhatsApp Business code once, download the new memory pack from the chat (it goes in by itself from Downloads). If something fails read `~/Jarvis/jarvis.log`.
 - Shop: the four home page reviews are the same words as on another shop, six help pages open empty, the Christmas timer ends 25 December.
 - Switch on notifications on the phone (dashboard) for Jarvis alerts. Keep the dashboard Jarvis off when the app is on.
-- Extension 0.7.11 on every laptop (Urgent clears by itself from 0.7.8, ACX Details reads a WhatsApp chat from 0.7.9, messages to a number with no chat yet work from 0.7.10: thank you, shipped, send lists. Before that WhatsApp's "Starting chat" spinner was read as a pop-up and nothing was typed, seen in the owner's video 2026-12-28). The four taps on the Recovery screen.
+- Extension 0.7.12 on every laptop (a new email is never sent twice after a Gmail reload from 0.7.12, Urgent clears by itself from 0.7.8, ACX Details reads a WhatsApp chat from 0.7.9, messages to a number with no chat yet work from 0.7.10: thank you, shipped, send lists. Before that WhatsApp's "Starting chat" spinner was read as a pop-up and nothing was typed, seen in the owner's video 2026-12-28). The four taps on the Recovery screen.
 - Real use review (2026-12-28, after "drastically improve all features"): fixed server side, no new zip. Still open from it: a new Gmail email can go twice if the page reloads right after Send (`gmail.js` `sendNew`, needs an extension change), the shipped look reads 25 orders a time, the hourly reply limit drops the waiting message (kept on purpose: it stops two bots talking). No thank you email has ever shown in the shop's Sent folder: unknown whether new emails work on real Gmail, the support report `order_messages` will tell.
 
 ## Next action

@@ -70,7 +70,7 @@ export async function pair(pairingString, deviceName, person = '') {
 /** This laptop is being disconnected: the server removes it at once. Older servers answer 404 (ignored). */
 export const leave = () => json('/api/agent/leave', { body: {}, timeoutMs: 5000 });
 
-/** One plain call for the extra TikTok tabs (comments, outreach): POST a JSON body, get JSON back. */
+/** One plain call for the extra TikTok tab (comments): POST a JSON body, get JSON back. */
 export const call = (path, body = {}, timeoutMs = 30_000) => json(path, { body, timeoutMs });
 
 export const sync = (status, selectorsVersion, version) =>

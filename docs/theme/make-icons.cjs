@@ -1,17 +1,17 @@
 // Draws every ACX Agent icon (dashboard PWA, favicon, Chrome extension) from one SVG.
 // Run from the repo root: node docs/theme/make-icons.cjs
 // The mark is the same as before (ACX, the signal line and the dot). Only the colour changed:
-// a blue to violet gradient tile with a white mark. badge-96.png is a plain white shape for
+// a light blue tile with a navy mark, the colours of acxebikes.com. badge-96.png is a plain white shape for
 // Android notifications, so it is not drawn here.
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
 
 const root = path.resolve(__dirname, '..', '..');
-const font = fs.readFileSync(path.join(root, 'public/fonts/oswald-latin-wght-normal.woff2')).toString('base64');
+const font = fs.readFileSync(path.join(root, 'public/fonts/outfit-latin-wght-normal.woff2')).toString('base64');
 
-// Colours: the brand gradient from public/css/acx.css, one step deeper so the white mark stays crisp.
-const FROM = '#2F6BF5', MID = '#6457F0', TO = '#9545F2', MARK = '#FFFFFF';
+// Colours: the light blue of acxebikes.com (public/css/acx.css) with the logo navy for the mark.
+const FROM = '#C3E8FB', MID = '#AEDFF9', TO = '#8FD0F4', MARK = '#0B2C46';
 
 // kind: 'rounded' (transparent corners), 'full' (square, the system rounds it), 'maskable' (square, mark inside the safe zone)
 const ICONS = [
@@ -39,7 +39,7 @@ function svg(kind, m) {
     <rect width="512" height="512" fill="url(#shine)"/>
   </g>
   <g transform="translate(256 256) scale(${scale}) translate(-256 -256)" fill="${MARK}">
-    <text x="${105 - m.left}" y="305" font-family="Oswald" font-weight="700" font-size="${m.size}" letter-spacing="${m.spacing}">ACX</text>
+    <text x="${100 - m.left}" y="312" font-family="Outfit" font-weight="800" font-size="${m.size}" letter-spacing="${m.spacing}">ACX</text>
     <rect x="100" y="345" width="195" height="18" rx="9"/>
     <circle cx="393" cy="354" r="20"/>
   </g>
@@ -49,18 +49,15 @@ function svg(kind, m) {
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 512, height: 512 } });
-  await page.setContent(`<style>@font-face{font-family:Oswald;font-weight:200 700;src:url(data:font/woff2;base64,${font}) format("woff2")}html,body{margin:0;background:transparent}svg{display:block}</style><div id="box"></div>`);
-  await page.evaluate(() => document.fonts.load('700 100px Oswald'));
-  // Fit the letters to the old mark: capitals 155 units tall, the word 305 units wide.
+  await page.setContent(`<style>@font-face{font-family:Outfit;font-weight:100 900;src:url(data:font/woff2;base64,${font}) format("woff2")}html,body{margin:0;background:transparent}svg{display:block}</style><div id="box"></div>`);
+  await page.evaluate(() => document.fonts.load('800 100px Outfit'));
+  // Fit the word to the mark: 312 units wide, sitting on the signal line.
   const m = await page.evaluate(() => {
     const c = document.createElement('canvas').getContext('2d');
-    c.font = '700 1000px Oswald';
-    const cap = c.measureText('X').actualBoundingBoxAscent / 1000;
-    const size = 155 / cap;
-    c.font = `700 ${size}px Oswald`;
+    c.font = '800 1000px Outfit';
     const w = c.measureText('ACX');
-    const ink = w.actualBoundingBoxLeft + w.actualBoundingBoxRight;
-    return { size, left: -w.actualBoundingBoxLeft, spacing: (305 - ink) / 2 };
+    const size = 312 / ((w.actualBoundingBoxLeft + w.actualBoundingBoxRight) / 1000);
+    return { size, left: -w.actualBoundingBoxLeft * size / 1000, spacing: 0 };
   });
   for (const [file, size, kind] of ICONS) {
     await page.setViewportSize({ width: size, height: size });

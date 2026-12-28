@@ -7,7 +7,7 @@ export default {
     const setup = mode === 'setup';
     setHTML(root, html`<main class="auth">
       <form class="card auth__card stack" novalidate>
-        <div class="auth__brand"><img src="/img/logo.png" alt="ACX Ebikes" width="158" height="40"><span class="brand__tag">Agent</span></div>
+        <div class="auth__brand"><img src="/img/logo.svg" alt="ACX Ebikes" width="123" height="40"><span class="brand__tag">Agent</span></div>
         <h1 class="auth__title">${setup ? 'Set your password' : 'Sign in'}</h1>
         <p class="muted">${setup ? 'You are the first one here, so you choose the password. You will use it on your phone and your laptop.' : (note || 'Enter your password to see what the agent is doing.')}</p>
         <div class="field">

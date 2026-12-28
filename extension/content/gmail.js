@@ -69,6 +69,7 @@
     sends: [], // { thread, text, parts, id, at }: what we sent, to recognise our own emails when reading
     skip: {}, // thread or feed id -> time: threads found to be automated mail when they were opened
     legacy: {}, // job id -> true: the new compose address did not open, use the old one next time
+    pressed: {}, // job id -> time Send was pressed on a new email, saved before the click so a reload cannot send it twice
     email: '', // the account address, kept for pages whose title does not show it
   };
   const stateReady = (async () => {
@@ -89,6 +90,8 @@
     state.sends = state.sends.filter((s) => s.at > cutoff).slice(-80);
     const legacyKeys = Object.keys(state.legacy);
     for (const k of legacyKeys.slice(0, Math.max(0, legacyKeys.length - 20))) delete state.legacy[k];
+    const pressedKeys = Object.keys(state.pressed);
+    for (const k of pressedKeys.slice(0, Math.max(0, pressedKeys.length - 50))) delete state.pressed[k];
     try { await chrome.storage.local.set({ [STATE_KEY]: state }); } catch { /* ignore */ }
   }
 
@@ -993,7 +996,7 @@
   async function prepare({ job }) {
     await stateReady;
     if (!job || job.kind !== 'new_chat') return { ready: true };
-    if (state.jobs[job.id]) return { ready: true }; // already sent: send() will just confirm it
+    if (state.jobs[job.id] || state.pressed[job.id]) return { ready: true }; // already sent or Send already pressed: send() answers without a new window
     const email = String((job.target && job.target.email) || '').trim();
     if (!EMAIL.test(email)) throw new Fail('thread_not_found', 'This job has no email address to write to', false);
     if (!isStandaloneCompose()) requireFree();
@@ -1061,6 +1064,8 @@
         throw new Fail('composer_missing', 'Could not find the Send button', true);
       }
       const toastBefore = toastText();
+      state.pressed[job.id] = Date.now();
+      await saveState();
       click(sendBtn);
 
       // The window closes its form and shows a sent notice. An error notice is the only clear "no".
@@ -1071,12 +1076,17 @@
         if (!body.isConnected || !visible(body)) return { proof: 'closed' };
         return null;
       }, { timeout: patience(30_000) });
-      if (outcome && outcome.error) throw new Fail('send_not_confirmed', `Gmail said: ${outcome.error.slice(0, 120)}`, true);
+      if (outcome && outcome.error) {
+        delete state.pressed[job.id]; // Gmail said no, so it did not go: trying again is safe
+        await saveState();
+        throw new Fail('send_not_confirmed', `Gmail said: ${outcome.error.slice(0, 120)}`, true);
+      }
       if (!outcome) {
         ACX.snapshot('gmail.newComposeProof');
         throw new Fail('send_not_confirmed', 'Pressed Send but could not confirm that the email went out', false);
       }
       delete state.legacy[job.id];
+      delete state.pressed[job.id];
       await remember(job, [], null, text);
       await sleep(num('timing.afterSendMs', 7000)); // the Undo period
       return { sent_external_ids: [], proof: outcome.proof };
@@ -1092,6 +1102,11 @@
     if (state.jobs[job.id]) {
       if (isStandaloneCompose()) goHomeSoon();
       return { sent_external_ids: state.jobs[job.id].ids || [], already_sent: true };
+    }
+    // Send was pressed on this new email before and the page went away before Gmail answered. Never press it twice.
+    if (state.pressed[job.id]) {
+      if (isStandaloneCompose()) goHomeSoon();
+      throw new Fail('send_not_confirmed', 'It may already have gone. Check Sent in Gmail', false);
     }
     if (probe().state === 'logged_out') throw new Fail('logged_out', 'Gmail is signed out', true);
     sending = true;

@@ -3,7 +3,7 @@
 //
 // How the work is organised: one LANE per (channel, tab role).
 //  * LANE_DEFS below is the registry. Today: whatsapp:inbox, gmail:inbox, tiktok:inbox. A new role
-//    (tiktok:comments, tiktok:outreach) is one more entry bound to its own pinned tab by URL path; the
+//    (tiktok:comments) is one more entry bound to its own pinned tab by URL path; the
 //    lane engine does not change.
 //  * Each lane runs on its own. It scans its tab, reads every chat that is due, posts each read to the
 //    server WITHOUT waiting for the decision, and sends replies from its own queue as soon as they
@@ -32,7 +32,6 @@ import * as core from './lib/lane-core.js';
 import { fetchAudio, fetchMedia, fetchVideo } from './lib/media.js';
 import * as store from './lib/store.js';
 import * as comments from './lib/tiktok-comments-lane.js';
-import * as outreach from './lib/tiktok-outreach-lane.js';
 
 const VERSION = chrome.runtime.getManifest().version;
 
@@ -1167,8 +1166,9 @@ async function findTab(lane) {
   let tabs = [];
   try { tabs = await chrome.tabs.query({ url: lane.def.match }); } catch { tabs = []; }
   const taken = new Set(lanes.filter((l) => l !== lane && l.tabId != null).map((l) => l.tabId));
-  // The creator outreach tab also visits /messages, and a logged out comments tab sits on /login: never the inbox's tab, never counted.
-  if (lane.channel === 'tiktok') for (const own of [await outreach.tabId(), await comments.tabId()]) if (own) taken.add(own);
+  // A logged out comments tab sits on /login: never the inbox's tab, never counted.
+  const own = lane.channel === 'tiktok' ? await comments.tabId() : null;
+  if (own) taken.add(own);
   const sticky = await store.sessionGet(`tab:${lane.id}`, 0).catch(() => 0);
   const opened = await store.sessionGet('opened_tabs', {}).catch(() => ({}));
   // A tab on a page the lane would have to send home (TikTok Business Suite) is only taken when it is
@@ -1967,8 +1967,6 @@ async function dashMessage(msg, sender) {
   return { ok: false, error: 'unknown_op' };
 }
 
-outreach.init();
-
 chrome.runtime.onMessage.addListener((msg, sender, respond) => {
   if (!msg || msg.acx !== true || !msg.type) return false;
   switch (msg.type) {
@@ -2039,9 +2037,6 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
       return true;
     case 'comments':
       return comments.onMessage(msg, sender, respond);
-    // ---- the creator outreach tab (lib/tiktok-outreach-lane.js) ----
-    case 'outreach':
-      return outreach.onMessage(msg, sender, respond);
     case 'lanes':
       // What each lane is doing right now (for the e2e tests and for debugging from the console).
       respond({ ok: true, lanes: lanes.map((l) => ({ id: l.id, state: l.probe.state, tab: l.tabId, queued: l.queue.length, queue_ids: l.queue.map((it) => it.job.id), inbound: l.inflight.size, sending: Boolean(l.job), op: l.op?.op || null, running: l.running })) });
