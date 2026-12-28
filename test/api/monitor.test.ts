@@ -228,3 +228,23 @@ describe('D1 usage meter', () => {
     await sql(`DELETE FROM settings WHERE key = 'state:d1_usage'`);
   });
 });
+
+describe('a customer nobody answered for six hours', () => {
+  it('becomes a card on Urgent before the chat leaves the queue', async () => {
+    const thread = `${unique('4477009')}@c.us`;
+    const res = await inbound('whatsapp', thread, [{ external_id: unique('m'), direction: 'in', body: 'hi do you ship to spain' }]);
+    const conv = res.conversation_id!;
+    await sql(`UPDATE outbox SET status = 'cancelled' WHERE conversation_id = ?`, [conv]);
+    await sql(`UPDATE urgent SET status = 'dismissed' WHERE conversation_id = ?`, [conv]);
+    const now = Date.now();
+    await sql(`INSERT INTO messages (id, conversation_id, direction, author, body, kind, status, ts, created_at) VALUES (?, ?, 'in', 'customer', 'hello? is anyone there', 'text', 'received', ?, ?)`, [unique('msg'), conv, now, now]);
+    await sql(`UPDATE conversations SET needs_reply_since = ?, retry_at = NULL, processing_until = NULL WHERE id = ?`, [now - 7 * 60 * MIN, conv]);
+    await cron();
+    const [card] = (await sql(`SELECT question, customer_message FROM urgent WHERE conversation_id = ? AND status = 'open'`, [conv])).data.results;
+    expect(card).toMatchObject({ question: 'This message got no answer for 6 hours', customer_message: 'hello? is anyone there' });
+    expect((await sql('SELECT needs_reply_since, status FROM conversations WHERE id = ?', [conv])).data.results[0]).toEqual({ needs_reply_since: null, status: 'waiting_owner' });
+    // The next run opens no second card.
+    await cron();
+    expect((await sql(`SELECT COUNT(*) AS n FROM urgent WHERE conversation_id = ?  AND status = 'open'`, [conv])).data.results[0].n).toBe(1);
+  });
+});

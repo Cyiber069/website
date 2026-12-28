@@ -117,6 +117,8 @@ export async function answerBlocker(env: Env, conversationId: string, a: { yes: 
     // Not made in Shopify: nothing was sent, so nothing stays behind and the owner can press Yes again.
     await run(db, 'UPDATE urgent SET discount_id = NULL WHERE id = ?', row.urgent_id);
     await run(db, `DELETE FROM discount_codes WHERE id = ? AND status = 'draft'`, draft.id);
+    // Shopify could not make the code. The words for that case name a button this screen does not have, so say what works here.
+    if (err instanceof HttpError && err.code === 'needs_confirm') throw new HttpError(409, 'needs_confirm', 'Shopify could not make the code, so nothing was sent. Check Shopify on the Connections screen, then press Yes again.');
     throw err;
   }
   await done('yes', off);

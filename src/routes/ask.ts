@@ -151,13 +151,17 @@ export function register(r: Router): void {
     const owned = turns.filter((t) => t.from === 'owner').map((t) => t.text);
     // A send list the owner pasted (people and the message for each), newest turn first. One name with no words under it is not a list.
     const ownerTurns = turns.filter((t) => t.from === 'owner');
-    let pasted: ListEntry[] = []; let pastedNow = false;
-    for (const t of [...ownerTurns].reverse().slice(0, 4)) {
+    let pasted: ListEntry[] = []; let pastedNow = false; let pastedBefore = false;
+    for (const [ago, t] of [...ownerTurns].reverse().slice(0, 4).entries()) {
       const found = parseSendList(t.text, settings.store.default_country);
-      if (found.length > 1 || found[0]?.message) { pasted = found; pastedNow = t === last; break; }
+      if (found.length > 1 || found[0]?.message) { pasted = found; pastedNow = t === last; pastedBefore = ago === 1; break; }
     }
     // The order the owner named, newest message first: looked up in Shopify so the agent knows who it is and what they bought.
-    const orderNo = [...owned].reverse().map(ownerOrderIn).find(Boolean) ?? null;
+    // An order from an earlier message counts only while the last message names nobody else: "tell Sam ..." after a talk
+    // about order 21020 is for Sam, and it used to come back as a message for that order.
+    const orderNow = ownerOrderIn(last.text);
+    const chatsNow: ChatMatch[] = orderNow ? [] : await findChats(c.db, last.text, c.now).catch((err) => { console.error('ask chat lookup failed', err); return []; });
+    const orderNo = orderNow ?? (chatsNow.length ? null : [...owned].reverse().map(ownerOrderIn).find(Boolean) ?? null);
     let order: Awaited<ReturnType<typeof findOrder>> = null;
     let orderNote = '';
     if (orderNo) {
@@ -172,19 +176,19 @@ export function register(r: Router): void {
     // Live facts, read for every question: cheap queries, no AI. A failed read only leaves that part out.
     const shop = await shopNow(c.env, c.now).catch((err) => { console.error('ask shop facts failed', err); return ''; });
     // The customer chat the owner means: their newest message that names someone, else the one before it (a follow up).
-    let chats: ChatMatch[] = [];
-    for (const said of [...owned].reverse().slice(0, 2)) { chats = await findChats(c.db, said, c.now).catch((err) => { console.error('ask chat lookup failed', err); return []; }); if (chats.length) break; }
+    let chats: ChatMatch[] = chatsNow;
+    if (!chats.length) for (const said of [...owned].reverse().slice(orderNow ? 0 : 1, 2)) { chats = await findChats(c.db, said, c.now).catch((err) => { console.error('ask chat lookup failed', err); return []; }); if (chats.length) break; }
     // No chat named: the chat with the order's customer, found by the phone and email on the order, so the agent knows what was already said.
     if (!chats.length && order && (order.phone || order.email)) chats = await findChats(c.db, [order.phone, order.email].filter(Boolean).join(' '), c.now).catch(() => []);
     // A chat the laptop read for this talk. It is the one the owner means, unless their last message names somebody else.
     const seen = await loadRead(c.db, body.read, c.now);
     const read = seen?.state === 'done' ? seen : null;
     const firstName = read ? read.title.toLowerCase().split(/\s+/)[0]! : '';
-    const useRead = Boolean(read) && (body.just_read === true || last.text.toLowerCase().includes(firstName) || !(await findChats(c.db, last.text, c.now).catch(() => [])).length);
+    const useRead = Boolean(read) && (body.just_read === true || last.text.toLowerCase().includes(firstName) || !(orderNow ? await findChats(c.db, last.text, c.now).catch(() => []) : chatsNow).length);
     if (useRead) chats = [];
     const unsure = chats.length > 1 && chats.every((x) => x.how === 'first_name');
     let latest: string[] = [];
-    if (!orderNo && /\b(?:orders?|sales?|sold|revenue|takings)\b/i.test(last.text) && await hasApiCredentials(c.db)) latest = await recentOrders(c.env, 10).catch((err) => { console.error('ask latest orders failed', err); return []; });
+    if (!orderNow && /\b(?:orders?|sales?|sold|revenue|takings)\b/i.test(last.text) && await hasApiCredentials(c.db)) latest = await recentOrders(c.env, 10).catch((err) => { console.error('ask latest orders failed', err); return []; });
     // A question about the shop's own state needs none of the knowledge: a small prompt, no cache to write (about 20,000 tokens less).
     const light = !orderNo && !images.length && !sound && !chats.length && !useRead && turns.length === 1 && SHOP_STATE.test(last.text.trim());
     const kb = light ? { stable: '', retrieved: '' } : await buildKnowledgeContext(c.env, owned.join('\n').slice(-2000));
@@ -213,7 +217,9 @@ export function register(r: Router): void {
     const a = res.data;
     let reply = String(a.reply ?? '').slice(0, 4000);
     // Open the chat on the laptop: the screen waits for it and asks the same thing again with what was read.
-    const wantList = pasted.length > 0 && (pastedNow || a.send_list === true || LIST_GO.test(last.text));
+    // A list from an earlier turn comes back only when the last message is about it: not when it names an order,
+    // and "send it" or "go ahead" count only right after the list (later they are about some other draft).
+    const wantList = pasted.length > 0 && (pastedNow || (!orderNow && (a.send_list === true || (pastedBefore && LIST_GO.test(last.text)))));
     // A send list needs no chat opened: every number in it is messaged through a new chat.
     const wants = body.just_read === true || wantList ? '' : String(a.read_chat ?? '').trim();
     if (wants && body.can_read === true) {
@@ -247,7 +253,9 @@ export function register(r: Router): void {
     let send: { order: string; channel: 'email' | 'whatsapp'; to: { email: string | null; whatsapp: string | null }; name: string | null; subject: string; message: string }
       | { conversation: string; channel: string; name: string; message: string } | { read: string; channel: 'whatsapp'; name: string; message: string } | null = null;
     const message = plain(String(a.send_message ?? '')).slice(0, MAX_SEND);
-    if (wantList) { /* the list card below: never one reply into one of those chats */ }
+    // A number or email the owner typed in this very message is who it goes to, whatever chat or order came up before.
+    const typedNow = !wantList && message && a.send_to ? sameForAll(String(a.send_to), message, last.text, settings.store.default_country) : [];
+    if (wantList || typedNow.length) { /* the list card below: never one reply into one of those chats */ }
     else if (message && useRead && !a.send_channel) {
       const { conv, blocked } = await whoIs(c.db, read!);
       if (read!.group) reply += '\n\nThat is a group. I can read it, but I do not send messages to groups.';
@@ -283,7 +291,7 @@ export function register(r: Router): void {
     let list: Awaited<ReturnType<typeof saveList>> | null = null;
     if (!send) {
       const people = wantList ? pasted.map((e) => (e.message ? e : { ...e, message }))
-        : !pasted.length && message && a.send_to ? sameForAll(String(a.send_to), message, owned.join('\n'), settings.store.default_country) : [];
+        : typedNow.length ? typedNow : !pasted.length && message && a.send_to ? sameForAll(String(a.send_to), message, owned.join('\n'), settings.store.default_country) : [];
       if (people.length) list = await saveList(c.db, people, c.now);
       else if (message && a.send_to) reply += '\n\nI did not line up a message: type the phone number or email in your own message and I will.';
     }

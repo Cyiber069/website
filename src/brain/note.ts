@@ -18,7 +18,10 @@ export function ownerGuidance(note: string, now = Date.now()): string {
 
 /** The note tells the agent to hold back rather than answer. */
 export const noteSaysWait = (note: string): boolean =>
-  /\b(wait|hold off|hold on|do not (reply|answer|respond)|don'?t (reply|answer|respond)|no reply|leave (it|him|her|them)|ignore (it|him|her|them))\b/i.test(note);
+  // The clear orders count anywhere. The loose words only as the start of the note: "say sorry for the wait" and
+  // "tell him to wait until Friday" are things to tell the customer, and they used to send nothing at all.
+  /\b(hold off|do not (reply|answer|respond)|don'?t (reply|answer|respond))\b/i.test(note)
+  || /^\s*(?:just |please |pls )?(?:wait|hold on|no reply|leave (?:it|him|her|them)|ignore (?:it|him|her|them))\b/i.test(note);
 
 /** Extra instruction for the one decide() call that answers from the note. */
 export const REPLY_NOW_NOTE =

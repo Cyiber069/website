@@ -41,6 +41,7 @@ Updated 2026-12-27. Keep this short: what is live, decisions, next action. Priva
 - Shop: the four home page reviews are the same words as on another shop, six help pages open empty, the Christmas timer ends 25 December.
 - Switch on notifications on the phone (dashboard) for Jarvis alerts. Keep the dashboard Jarvis off when the app is on.
 - Extension 0.7.11 on every laptop (Urgent clears by itself from 0.7.8, ACX Details reads a WhatsApp chat from 0.7.9, messages to a number with no chat yet work from 0.7.10: thank you, shipped, send lists. Before that WhatsApp's "Starting chat" spinner was read as a pop-up and nothing was typed, seen in the owner's video 2026-12-28). The four taps on the Recovery screen.
+- Real use review (2026-12-28, after "drastically improve all features"): fixed server side, no new zip. Still open from it: a new Gmail email can go twice if the page reloads right after Send (`gmail.js` `sendNew`, needs an extension change), the shipped look reads 25 orders a time, the hourly reply limit drops the waiting message (kept on purpose: it stops two bots talking). No thank you email has ever shown in the shop's Sent folder: unknown whether new emails work on real Gmail, the support report `order_messages` will tell.
 
 ## Next action
 Fix what the MacBook shows. First thing to time there: the hands against the picture tools, and talking over him through the laptop's own speakers.

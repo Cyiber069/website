@@ -155,7 +155,9 @@ export function toJob(row: OutboxRow, settings: Settings, legacy = false, now = 
     channel: row.channel,
     kind: row.kind,
     source: row.source,
-    target: parseJson<JobTarget>(row.target, emptyTarget()),
+    // A new WhatsApp chat is opened by its number only. With the first name the laptop opened any saved chat called
+    // the same ("Sam"), so the order number or the checkout link could reach another person.
+    target: { ...parseJson<JobTarget>(row.target, emptyTarget()), ...(row.kind === 'new_chat' && row.channel === 'whatsapp' ? { title: null } : {}) },
     parts: parseJson<string[]>(row.parts, []),
     pacing: jobPacing(row, settings, legacy),
     lease_until: row.lease_until ?? 0,
@@ -329,6 +331,25 @@ async function conversationForNewChat(db: D1Database, row: OutboxRow, target: Jo
   return conv?.id ?? null;
 }
 
+/**
+ * A thank you or shipped message that did not go by WhatsApp, as an email (the job carries both). The order is never
+ * looked at again once its message was queued, so without this a number that fails for any reason got nothing at all.
+ */
+function emailInsteadStatements(db: D1Database, row: Pick<OutboxRow, 'channel' | 'ref_id' | 'target' | 'parts'>, now: number): D1PreparedStatement[] {
+  if (row.channel !== 'whatsapp' || !/^(shipped|thanks):/.test(row.ref_id ?? '')) return [];
+  const t = parseJson<Partial<JobTarget>>(row.target, {});
+  if (!t.email) return [];
+  return enqueueStatements(db, { channel: 'gmail', kind: 'new_chat', source: 'manual', ref_id: row.ref_id!, dedupe_key: `email:${row.ref_id}`, target: emptyTarget({ email: t.email, title: t.title ?? null, subject: t.subject ?? 'Your order has shipped' }), parts: parseJson<string[]>(row.parts, []).map(thanksForEmail), expires_at: now + DAY }).statements;
+}
+async function emailInstead(db: D1Database, row: Pick<OutboxRow, 'channel' | 'ref_id' | 'target' | 'parts'>, now: number): Promise<boolean> {
+  const q = emailInsteadStatements(db, row, now);
+  if (!q.length) return false;
+  const res = await db.batch(q);
+  return (res[res.length - 1]?.meta?.changes ?? 0) > 0;
+}
+/** The order a thank you or shipped job is about, for the owner's feed. */
+const orderOf = (ref: string | null) => { const m = /^(?:thanks|shipped):(#?\d+)/.exec(ref ?? ''); return m ? ` (order ${m[1]})` : ''; };
+
 /** Who a job was for, in plain words for the owner. */
 const whoOf = (t: JobTarget) => t.title ?? t.phone ?? t.email ?? t.handle ?? 'a customer';
 
@@ -339,6 +360,13 @@ function failWords(code: string): string {
     case 'owner_busy': case 'draft_in_chat': return 'a draft or a half written message in the agent’s tab was in the way';
     case 'composer_busy': return 'the message box was in use or kept changing while the agent typed';
     case 'send_not_synced': return 'TikTok did not take the text';
+    case 'send_not_confirmed': return 'it may have gone, check the chat before you send it again';
+    case 'composer_missing': return 'the message box did not show on the laptop';
+    case 'timeout': return 'the page on the laptop did not load in time';
+    case 'blocked': return 'a pop up on the laptop was in the way';
+    case 'thread_not_found': return 'the chat could not be found on the laptop';
+    case 'not_on_whatsapp': return 'this number is not on WhatsApp';
+    case 'lease_expired': return 'the laptop took it and never said it was sent, check the chat';
     default: return code.replace(/_/g, ' ');
   }
 }
@@ -601,22 +629,23 @@ export async function completeJob(env: Env, device: DeviceRow, id: string, resul
     // other: a checkout already messaged stays messaged, and the one that is still queued can still land.
     await run(db, `UPDATE checkouts SET status = 'failed', skip_reason = ?, updated_at = ? WHERE id = ? AND status = 'queued'`, code, now, row.ref_id);
   }
-  // A shipped or thank you message to a number that is not on WhatsApp goes by email instead (the job carries both).
-  if (row.channel === 'whatsapp' && /^(shipped|thanks):/.test(row.ref_id ?? '') && (code === 'not_on_whatsapp' || code === 'invalid_number')) {
-    const t = parseJson<Partial<JobTarget>>(row.target, {});
-    if (t.email) await enqueue(db, { channel: 'gmail', kind: 'new_chat', source: 'manual', ref_id: row.ref_id, dedupe_key: `email:${row.ref_id}`, target: emptyTarget({ email: t.email, title: t.title ?? null, subject: t.subject ?? 'Your order has shipped' }), parts: parseJson<string[]>(row.parts, []).map(thanksForEmail), expires_at: now + DAY });
-  }
+  // A thank you or shipped message that could not go by WhatsApp goes by email instead. Not when it may have gone.
+  const mailed = code !== 'send_not_confirmed' && (await emailInstead(db, row, now));
   if (row.source !== 'alert') {
     const mins = Math.round((now - busySince) / MIN);
     await logEvent(db, {
       level: code === 'not_on_whatsapp' ? 'warn' : 'error', type: 'send_failed', channel: row.channel, conversation_id: row.conversation_id,
       message: !busy
-        ? `Could not send to ${target.title ?? target.phone ?? target.email ?? 'customer'} (${failWords(code)})`
+        ? `Could not send to ${target.title ?? target.phone ?? target.email ?? 'customer'}${orderOf(row.ref_id)} (${failWords(code)})${mailed ? '. It goes by email instead' : ''}`
         : kind === 'draft'
           ? `Could not send to ${who}. A draft in the agent’s tab was in the way for ${mins} min. Send or delete it, then answer from Inbox.`
           : `Could not send to ${who}. The message box in the agent’s tab kept changing for ${mins} min. Answer from Inbox.`,
       data: { outbox_id: id, source: row.source, error: result.error ?? '' },
     });
+    // A reply the customer is waiting for that could not be typed: the owner's phone rings, as nothing tries again.
+    if (!busy && row.kind === 'reply' && code !== 'not_on_whatsapp' && code !== 'invalid_number' && code !== 'newer_message') {
+      await alertOwner(env, await getSettings(db), { kind: 'waiting', title: 'A reply could not be sent', body: `${who}: ${failWords(code)}. Answer from Inbox.`, path: '/#/live' });
+    }
     // Unless the owner already got the push about this wait (busy_warned 1), they get this one.
     if (busy && warned !== 1) {
       await alertOwner(env, await getSettings(db), {
@@ -652,8 +681,8 @@ export async function sweepOutbox(db: D1Database): Promise<void> {
        AND EXISTS (SELECT 1 FROM conversations cv WHERE cv.id = outbox.conversation_id AND cv.paused_until > ?)`,
     now,
   );
-  const expired = await all<{ id: string; status: string; source: string; ref_id: string | null; channel: Channel; conversation_id: string | null; target: string; last_error: string | null }>(
-    db, `SELECT id, status, source, ref_id, channel, conversation_id, target, last_error FROM outbox WHERE status IN ('pending', 'review') AND expires_at IS NOT NULL AND expires_at < ? LIMIT 100`, now,
+  const expired = await all<{ id: string; status: string; source: string; ref_id: string | null; channel: Channel; conversation_id: string | null; target: string; parts: string; last_error: string | null }>(
+    db, `SELECT id, status, source, ref_id, channel, conversation_id, target, parts, last_error FROM outbox WHERE status IN ('pending', 'review') AND expires_at IS NOT NULL AND expires_at < ? LIMIT 100`, now,
   );
   if (!expired.length) return;
   const writes: D1PreparedStatement[] = [
@@ -665,6 +694,9 @@ export async function sweepOutbox(db: D1Database): Promise<void> {
       writes.push(stmt(db, `UPDATE checkouts SET status = 'new', outbox_id = NULL, updated_at = ? WHERE id = ? AND status = 'queued'`, now, e.ref_id));
     }
   }
+  // A thank you or shipped message the laptop never got to send on WhatsApp still reaches the customer, by email.
+  const mailed = new Set<string>();
+  for (const e of expired) if (e.status === 'pending') { const q = emailInsteadStatements(db, e, now); if (q.length) { writes.push(...q); mailed.add(e.id); } }
   const told = expired.filter((e) => e.source !== 'alert' && e.source !== 'recovery');
   const event = (level: string, channel: Channel | null, conv: string | null, message: string, data: Record<string, unknown>) =>
     stmt(db, 'INSERT INTO events (ts, level, type, channel, conversation_id, message, data) VALUES (?, ?, ?, ?, ?, ?, ?)', now, level, 'send_expired', channel, conv, clip(message, 400), JSON.stringify(data));
@@ -674,7 +706,7 @@ export async function sweepOutbox(db: D1Database): Promise<void> {
     writes.push(event(e.status === 'review' ? 'warn' : 'error', e.channel, e.conversation_id,
       e.status === 'review'
         ? `The draft for ${who} waited too long for your OK and was dropped.`
-        : `Not sent to ${who} in time${reason ? ` (${failWords(reason)})` : ' (the laptop did not send it)'}.`,
+        : `Not sent to ${who}${orderOf(e.ref_id)} in time${reason ? ` (${failWords(reason)})` : ' (the laptop did not send it)'}.${mailed.has(e.id) ? ' It goes by email instead.' : ''}`,
       { outbox_id: e.id, source: e.source }));
   }
   if (told.length > EXPIRY_EVENTS) writes.push(event('error', null, null, `${told.length - EXPIRY_EVENTS} more replies were not sent in time.`, {}));

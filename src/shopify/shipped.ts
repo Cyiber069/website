@@ -18,19 +18,28 @@ const MAX_PER_RUN = 10;
 export interface ShippedOrder {
   name: string; createdAt?: string; email: string | null; phone: string | null; cancelledAt: string | null;
   shippingAddress?: { phone?: string | null; firstName?: string | null; countryCodeV2?: string | null } | null;
-  fulfillments: { createdAt: string; trackingInfo: { number: string | null; url: string | null; company: string | null }[] }[];
+  fulfillments: { createdAt: string; updatedAt?: string | null; displayStatus?: string | null; trackingInfo: { number: string | null; url: string | null; company: string | null }[] }[];
 }
 
 const QUERY = `query($q: String!) { orders(first: 25, sortKey: UPDATED_AT, reverse: true, query: $q) { nodes {
   name createdAt email phone cancelledAt
   shippingAddress { phone firstName countryCodeV2 }
-  fulfillments(first: 5) { createdAt trackingInfo(first: 3) { number url company } }
+  fulfillments(first: 5) { createdAt updatedAt displayStatus trackingInfo(first: 3) { number url company } }
 } } }`;
+
+/**
+ * The parcels of an order that got a tracking number since `since`. A number added to a parcel after it was marked
+ * sent counts too (the parcel changed since, is under two weeks old and is not delivered): that one used to get no message.
+ */
+export function freshTracking(o: ShippedOrder, since: number): ShippedOrder['fulfillments'][number]['trackingInfo'] {
+  if (o.cancelledAt) return [];
+  const late = (f: ShippedOrder['fulfillments'][number]) => Boolean(f.updatedAt) && Date.parse(f.updatedAt!) >= since && Date.parse(f.createdAt) >= since - 14 * DAY && f.displayStatus !== 'DELIVERED';
+  return o.fulfillments.filter((f) => Date.parse(f.createdAt) >= since || late(f)).flatMap((f) => f.trackingInfo).filter((t) => t.number);
+}
 
 /** The message for an order, or null when no tracking number appeared since `since`. */
 export function shippedMessage(o: ShippedOrder, since: number): string | null {
-  if (o.cancelledAt) return null;
-  const fresh = o.fulfillments.filter((f) => Date.parse(f.createdAt) >= since).flatMap((f) => f.trackingInfo).filter((t) => t.number);
+  const fresh = freshTracking(o, since);
   if (!fresh.length) return null;
   const uk = o.shippingAddress?.countryCodeV2 === 'GB';
   const lines = fresh.map((t) => `Tracking number: ${t.number}${t.company ? ` with ${t.company}` : uk ? ' with DPD' : ''}\n${t.url || (uk ? DPD_UK : TRACK_PAGE)}`);
@@ -75,27 +84,35 @@ export async function shippedTick(env: Env, now: number): Promise<boolean> {
     return true;
   }
   // The messages to send: shipped first, then one thank you per new order. WhatsApp first, else email.
-  const jobs: { ref: string; o: ShippedOrder; subject: string; text: (channel: 'whatsapp' | 'gmail') => string }[] = [];
-  for (const o of shipped) { const text = shippedMessage(o, since); if (text) jobs.push({ ref: `shipped:${o.name}`, o, subject: SHIPPED_SUBJECT, text: () => text }); }
+  // A shipped message is known by its first tracking number, so a parcel that only changes state later is not sent
+  // again and a second parcel still gets its own. `old` is the name these had before, checked so none repeats.
+  const jobs: { ref: string; old?: string; o: ShippedOrder; subject: string; text: (channel: 'whatsapp' | 'gmail') => string }[] = [];
+  for (const o of shipped) { const text = shippedMessage(o, since); if (text) jobs.push({ ref: `shipped:${o.name}:${freshTracking(o, since)[0]!.number}`, old: `shipped:${o.name}`, o, subject: SHIPPED_SUBJECT, text: () => text }); }
   for (const o of fresh) if (!o.cancelledAt) jobs.push({ ref: `thanks:${o.name}`, o, subject: THANKS_SUBJECT, text: (channel) => thanksMessage(o, channel) });
   // An order that ever had its message queued is done, sent or not: a longer look back never sends twice or retries a dead number.
-  const done = new Set(jobs.length ? (await all<{ ref_id: string }>(db, `SELECT ref_id FROM outbox WHERE source = 'manual' AND created_at > ? AND ref_id IN (${jobs.map(() => '?').join(',')})`, now - 3 * DAY, ...jobs.map((j) => j.ref))).map((r) => r.ref_id) : []);
+  const refs = jobs.flatMap((j) => (j.old ? [j.ref, j.old] : [j.ref]));
+  const done = new Set(jobs.length ? (await all<{ ref_id: string }>(db, `SELECT ref_id FROM outbox WHERE source = 'manual' AND created_at > ? AND ref_id IN (${refs.map(() => '?').join(',')})`, now - 30 * DAY, ...refs)).map((r) => r.ref_id) : []);
   const sent: string[] = [];
+  const blank: string[] = [];
   let left = false;
   for (const j of jobs) {
-    if (done.has(j.ref)) continue;
+    if (done.has(j.ref) || (j.old && done.has(j.old))) continue;
     const { phone, email } = contactOf(j.o);
-    if (!phone && !email) continue;
+    if (!phone && !email) { blank.push(j.o.name); continue; }
     if (sent.length >= MAX_PER_RUN) { left = true; break; }
     const channel = phone ? 'whatsapp' : 'gmail';
     const id = await enqueue(db, {
       channel, kind: 'new_chat', source: 'manual', ref_id: j.ref, dedupe_key: j.ref,
       target: emptyTarget({ phone, email, title: j.o.shippingAddress?.firstName ?? null, subject: j.subject }), parts: [j.text(channel)], expires_at: now + DAY,
+      // New chats two minutes apart, like a send list: a burst of first messages is what gets a number banned.
+      not_before: now + (channel === 'whatsapp' ? sent.length * 2 * MIN : 0),
     });
     if (id) sent.push(`${j.ref.startsWith('thanks') ? 'thank you' : 'shipped'} ${j.o.name}`);
   }
   // More than one run can send: the next look starts from the same place and picks up the rest.
   if (!left) await setState(db, 'shipped_ok', now);
   if (sent.length) await logEvent(db, { level: 'info', type: 'order_messages', message: `Order messages queued: ${sent.join(', ')}` });
+  // Shopify hides phone and email when the app may not read customer details: say so, as nothing can go out.
+  if (blank.length) await logEvent(db, { level: 'warn', type: 'order_messages', message: `Shopify gave no phone or email for order ${[...new Set(blank)].slice(0, 5).join(', ')}, so no message went out. Check the Shopify app can read customer details.` });
   return true;
 }

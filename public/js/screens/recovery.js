@@ -43,8 +43,10 @@ export default {
       else if (!tpl.approved || !s.consent_confirmed) todo.push(['Approve the message', 'Check the wording and choose who gets it, below.', '#teach']);
       if (!s.enabled) todo.push(['Switch reminders on', 'They are switched off right now.', '#rec-settings']);
       const ov = ctx.overview;
-      if (ov && !ov.agent?.enabled) todo.push(['Switch the agent on', 'Nothing sends while the agent is off.', '#/live']);
-      if (ov && !ov.device) todo.push(['Pair your laptop', 'Reminders go out through WhatsApp on your laptop.', '#/connections']);
+      // Reminders off is the owner's choice (they send them by hand from a list in ACX Details): nothing is "missing" then.
+      if (!s.enabled) todo.length = 0;
+      else if (ov && !ov.agent?.enabled) todo.push(['Switch the agent on', 'Nothing sends while the agent is off.', '#/live']);
+      if (s.enabled && ov && !ov.device) todo.push(['Pair your laptop', 'Reminders go out through WhatsApp on your laptop.', '#/connections']);
       const stats = data.stats || {};
       const eligible = data.eligible || [];
       const skipped = data.skipped || [];
@@ -66,6 +68,7 @@ export default {
           </div>
         </section>
 
+        ${!s.enabled ? html`<section class="card"><p class="muted">You send checkout reminders yourself. Paste your list into ACX Details and press Send. The agent sends none by itself while this is switched off.</p></section>` : ''}
         ${todo.length ? html`<section class="card"><div class="card__head"><h2 class="eyebrow">Still missing</h2><span class="meta num">${plural(todo.length, 'thing')}</span></div>
           <ol class="steps">${todo.map(([t, d, href]) => html`<li class="step"><a class="step__link" href="${href}" ${href.startsWith('#/') ? '' : raw('data-jump')}><span class="step__mark" aria-hidden="true"></span><span class="step__body"><b>${t}</b><span>${d}</span></span>${icon('i-chev', 'step__chev')}</a></li>`)}</ol></section>` : ''}
 
@@ -94,7 +97,7 @@ export default {
               <label class="choice"><input type="radio" name="consent" value="all" ${consent === 'all' ? raw('checked') : ''}><span class="choice__body"><b>Everyone who left a number</b><span>Reaches more people, but cold WhatsApp messages can get your number restricted and UK marketing rules still apply to you.</span></span></label>
             </fieldset>
             <p class="form-error" role="alert" hidden></p>
-            <div class="wrap"><button type="submit" class="btn btn--primary" data-approve="1">Approve this message</button><button type="button" class="btn btn--ghost" data-action="save-draft">Save as draft</button></div>
+            <div class="wrap"><button type="button" class="btn btn--primary" data-action="save-draft">Save as draft</button><button type="submit" class="btn btn--ghost" data-approve="1">Approve this message</button></div>
           </form>
         </section>
 

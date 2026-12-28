@@ -91,13 +91,17 @@ async function urgentView(db: D1Database, rows: UrgentRow[], now: number) {
   // A few queries for the whole list, not four per card: the free plan allows 50 per request.
   const convIds = rows.map((u) => u.conversation_id);
   const discountIds = rows.map((u) => u.discount_id).filter((x): x is string => Boolean(x));
-  const [convs, recentBy, discounts] = await Promise.all([
+  const jobIds = rows.filter((u) => u.status !== 'open').map((u) => u.outbox_id).filter((x): x is string => Boolean(x));
+  const [convs, recentBy, jobs, discounts] = await Promise.all([
     conversationsById(db, convIds),
     recentMessages(db, convIds, 8),
+    // What became of each answer: a card that says "Queued to send" for ever hid answers that never went out.
+    byIds<{ id: string; status: string }>(db, `SELECT id, status FROM outbox WHERE id IN (${IDS})`, jobIds),
     byIds<{ id: string; code: string; amount: number; status: string; shopify_status: string; error: string | null; message_text: string }>(
       db, `SELECT id, code, amount, status, shopify_status, error, message_text FROM discount_codes WHERE id IN (${IDS})`, discountIds),
   ]);
   const dcById = new Map(discounts.map((d) => [d.id, d]));
+  const jobById = new Map(jobs.map((j) => [j.id, j.status]));
   const out = [];
   for (const u of rows) {
     const conv = convs.get(u.conversation_id) ?? null;
@@ -108,6 +112,7 @@ async function urgentView(db: D1Database, rows: UrgentRow[], now: number) {
       reason: u.reason, category: u.category, can_wait: canWait(u.category), draft: u.status === 'open' ? u.polished_answer : null,
       owner_answer: u.owner_answer, owner_note: u.owner_note, sent_text: u.status !== 'open' ? u.polished_answer : null,
       created_at: u.created_at, answered_at: u.answered_at, sent_at: u.sent_at,
+      send_state: u.status === 'open' || u.status === 'dismissed' ? null : u.sent_at ? 'sent' : u.outbox_id ? jobById.get(u.outbox_id) ?? 'gone' : 'none',
       conversation_id: u.conversation_id, customer: conv?.display_name || conv?.title || 'Customer',
       recent: recent.map((m) => ({ direction: m.direction, author: m.author, body: m.body, kind: m.kind, ts: m.ts, media: mediaOf(m, now), voice: voiceOf(m) })),
       discount: dc ? { id: dc.id, code: dc.code, amount: dc.amount, status: dc.status, shopify_status: dc.shopify_status, error: dc.error, message_text: dc.message_text } : null,

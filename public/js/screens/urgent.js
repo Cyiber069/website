@@ -102,7 +102,9 @@ function reviewCard(r) {
 }
 
 function doneCard(u) {
-  const state = u.status === 'dismissed' ? 'Closed with no reply' : u.sent_at ? 'Sent' : 'Queued to send';
+  const s = u.send_state;
+  const state = u.status === 'dismissed' ? 'Closed with no reply' : u.sent_at || s === 'sent' ? 'Sent' : s === 'none' && !u.sent_text ? 'Nothing was sent' : s === 'review' ? 'Waiting for your OK'
+    : s === 'failed' || s === 'expired' ? 'Not sent. Open the chat and send it again' : s === 'cancelled' || s === 'gone' ? 'Not sent' : 'Queued to send';
   return html`<article class="card donecard">
     <header class="ucard__head">${chBadge(u.channel)}<a class="ucard__who" href="#/inbox/${u.conversation_id}">${u.customer}</a><span class="meta">${dayClock(u.answered_at || u.created_at)}</span></header>
     <p class="donecard__q">${quote(u.customer_message || u.question)}</p>

@@ -59,6 +59,10 @@ describe('Ask the agent', () => {
     expect(shown.data.send).toBeNull();
     expect(shown.data.list.rows.map((r: any) => [r.name, r.phone, r.note, r.blocked])).toEqual([['Ann Able', pa, '', false], ['Bo Best', pb, 'check stock first', false], ['Cy Stop', pc, '', true]]);
     expect(await jobs()).toHaveLength(0); // nothing goes anywhere by asking
+    // "Send them" in the next message means this list. A message about an order does not bring the list back.
+    const talk = (text: string) => api<any>('/api/ask', { body: { messages: [{ from: 'owner', text: paste }, { from: 'agent', text: 'Here is the list.' }, { from: 'owner', text }] } });
+    expect((await talk('ok send them')).data.list.rows).toHaveLength(3);
+    expect((await talk('message order 990001 and tell them their kit ships Monday')).data.list).toBeNull();
     // "Send them" one turn later brings the same list.
     const later = await api('/api/ask', { body: { messages: [{ from: 'owner', text: paste }, { from: 'agent', text: 'Here it is.' }, { from: 'owner', text: 'send them one at a time' }] } });
     expect(later.data.list.rows).toHaveLength(3);

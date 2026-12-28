@@ -58,3 +58,13 @@ describe('extension versions', () => {
     expect(['0.7.10', '0.8.0', '1.0.0', 'test', null].map(canStartChats)).toEqual([true, true, true, true, true]);
   });
 });
+
+describe('a pasted list with untidy lines', () => {
+  it('still sees a person whose line ends in a comma or a full stop', async () => {
+    const { parseSendList } = await import('../../src/routes/ask-list');
+    const list = parseSendList('Sam Jones, +44 7700 900123\nHi Sam, still want the kit?\nLogan Smith +44 7700 900456,\nHi Logan, your basket is saved.\nAda Lovelace ada@example.com.\nHi Ada.');
+    expect(list.map((p) => [p.name, p.phone ?? p.email, p.message])).toEqual([
+      ['Sam Jones', '+447700900123', 'Hi Sam, still want the kit?'], ['Logan Smith', '+447700900456', 'Hi Logan, your basket is saved.'], ['Ada Lovelace', 'ada@example.com', 'Hi Ada.'],
+    ]);
+  });
+});

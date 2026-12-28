@@ -55,6 +55,27 @@ describe('order messages', () => {
     expect(found.find((c) => c.id === conv.id)?.customer).toBe(`Sam ${name}`);
   });
 
+  it('goes by email when WhatsApp could not send it, and the laptop gets the number only', async () => {
+    const [a, b] = [`#${70000 + Math.floor(Math.random() * 9999)}`, `#${60000 + Math.floor(Math.random() * 9999)}`];
+    shop.state.orders = [order(a), order(b)];
+    await due(); await cron();
+    const [ja, jb] = [(await queued(`thanks:${a}`))[0], (await queued(`thanks:${b}`))[0]];
+    // The laptop opens a new chat by its number, never by a first name that another saved chat may carry.
+    const job = ((await sync(['whatsapp'])).data.jobs as { id: string; target: { title: string | null; phone: string } }[]).find((j) => j.id === ja.id)!;
+    expect(job.target.title).toBeNull();
+    expect(job.target.phone).toMatch(/^\+447700900/);
+    // It fails for good on the laptop (not "number not on WhatsApp"): the customer still hears from the shop, by email.
+    expect((await finish(ja.id, { status: 'failed', error_code: 'blocked', error: 'A WhatsApp pop-up needs you', retryable: false })).status).toBe(200);
+    const afterA = await queued(`thanks:${a}`);
+    expect(afterA.map((r: any) => [r.channel, r.status])).toEqual([['whatsapp', 'failed'], ['gmail', 'pending']]);
+    expect(JSON.parse(afterA[1].parts)[0]).toContain('just reply to this email');
+    expect((await sql(`SELECT message FROM events WHERE type = 'send_failed' ORDER BY ts DESC, id DESC LIMIT 1`)).data.results[0].message).toMatch(new RegExp(`order ${a}.*by email instead`));
+    // One the laptop never got to in a day goes by email too.
+    await sql('UPDATE outbox SET expires_at = ?, status = ? WHERE id = ?', [Date.now() - 1000, 'pending', jb.id]);
+    await cron();
+    expect((await queued(`thanks:${b}`)).map((r: any) => [r.channel, r.status])).toEqual([['whatsapp', 'expired'], ['gmail', 'pending']]);
+  });
+
   it('loses no order when Shopify fails for a look', async () => {
     const name = `#${80000 + Math.floor(Math.random() * 9999)}`;
     // Shopify last answered 70 minutes ago. An order came in 50 minutes ago, then the look 31 minutes ago failed.

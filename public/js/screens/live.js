@@ -68,8 +68,7 @@ const STEPS = [
   ['device_paired', 'Pair your laptop', 'So the agent can read and send messages.', '#/connections'],
   ['brain_ready', 'Connect the AI brain', 'Paste your Claude key so replies are smart.', '#/connections'],
   ['knowledge_added', 'Add what the agent should know', 'Prices, delivery, returns. Upload files or type notes.', '#/knowledge'],
-  ['shopify_connected', 'Connect your Shopify store', 'Needed for checkout reminders.', '#/connections'],
-  ['recovery_taught', 'Write your checkout reminder', 'Teach the message sent to people who left a checkout.', '#/recovery'],
+  ['shopify_connected', 'Connect your Shopify store', 'So the agent can see orders and make discount codes.', '#/connections'],
   ['push_enabled', 'Turn on phone notifications', 'Get a ping the moment a customer needs you.', '#/connections'],
 ];
 

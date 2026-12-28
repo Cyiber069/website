@@ -1164,8 +1164,36 @@ export async function sweepConversations(env: Env, limit = 2): Promise<number> {
     now - 2 * MIN, now - 6 * HOUR, now, now, now, limit,
   );
   for (const row of due) await processConversation(env, row.id, null);
-  // Give up on very old ones so they do not sit in the queue forever.
-  await run(env.DB, 'UPDATE conversations SET needs_reply_since = NULL WHERE needs_reply_since IS NOT NULL AND needs_reply_since <= ?', now - 6 * HOUR);
+  // Very old ones leave the queue so they do not sit in it forever, a few a run. A customer whose message is still
+  // the last word gets a card on Urgent first: before, a chat left by Stop or by a model outage was dropped unseen.
+  const old = await all<{ id: string; channel: Channel; name: string | null; opted_out: number | null; paused: number; direction: string | null; body: string | null; open: number }>(
+    env.DB,
+    `SELECT cv.id, cv.channel, ct.display_name AS name, ct.opted_out, (cv.paused_until IS NOT NULL AND cv.paused_until > ?) AS paused,
+       (SELECT m.direction FROM messages m WHERE m.conversation_id = cv.id ORDER BY m.ts DESC LIMIT 1) AS direction,
+       (SELECT m.body FROM messages m WHERE m.conversation_id = cv.id AND m.direction = 'in' ORDER BY m.ts DESC LIMIT 1) AS body,
+       EXISTS (SELECT 1 FROM urgent u WHERE u.conversation_id = cv.id AND u.status = 'open') AS open
+     FROM conversations cv LEFT JOIN contacts ct ON ct.id = cv.contact_id
+     WHERE cv.needs_reply_since IS NOT NULL AND cv.needs_reply_since <= ? ORDER BY cv.needs_reply_since LIMIT 5`,
+    now, now - 6 * HOUR,
+  );
+  if (old.length) {
+    const settings = await getSettings(env.DB);
+    const cards = old.filter((c) => !c.open && !c.paused && !c.opted_out && c.direction === 'in' && (c.body ?? '').trim() && settings.channels[c.channel]?.mode !== 'off');
+    await env.DB.batch([
+      ...cards.flatMap((c) => [
+        stmt(env.DB, `INSERT INTO urgent (id, conversation_id, channel, question, customer_message, reason, category, status, created_at)
+          SELECT ?, ?, ?, ?, ?, ?, 'other', 'open', ? WHERE NOT EXISTS (SELECT 1 FROM urgent WHERE conversation_id = ? AND status = 'open')`,
+          uid('u'), c.id, c.channel, 'This message got no answer for 6 hours', clip(c.body ?? '', 1500), 'The agent was stopped or could not answer in time', now, c.id),
+        stmt(env.DB, `UPDATE conversations SET status = 'waiting_owner' WHERE id = ?`, c.id),
+      ]),
+      stmt(env.DB, 'UPDATE conversations SET needs_reply_since = NULL WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(old.map((c) => c.id))),
+    ]);
+    if (cards.length) {
+      const who = cards.map((c) => c.name || 'A customer').slice(0, 3).join(', ');
+      await logEvent(env.DB, { level: 'warn', type: 'escalated', message: `Needs you: ${who} got no answer for 6 hours. ${cards.length === 1 ? 'It is' : 'They are'} on Urgent.` });
+      await alertOwner(env, settings, { kind: 'urgent', title: 'A customer got no answer', body: `${who}: no answer for 6 hours. Open Urgent.`, path: '/#/urgent' });
+    }
+  }
   return due.length;
 }
 

@@ -522,7 +522,7 @@ describe('the run', () => {
     const job = first[0]!;
     const row = await checkout(ids[0]!);
     expect(job).toMatchObject({ id: row.outbox_id, channel: 'whatsapp', kind: 'new_chat', source: 'recovery' });
-    expect(job.target).toMatchObject({ phone: row.phone_e164, title: 'Ana', thread_external_id: null });
+    expect(job.target).toMatchObject({ phone: row.phone_e164, title: null, thread_external_id: null }); // the number only: a first name could open another saved chat
     expect(job.parts).toHaveLength(1);
     expect(job.parts[0]).toBe(row.message_text);
     expect(job.parts[0]).toMatch(/^Hey Ana, you left Trail Kit 72V in your basket at ACX Ebikes\. Want me to hold it for you\? Reply STOP/);
@@ -546,7 +546,7 @@ describe('the run', () => {
     await sql('UPDATE outbox SET not_before = ? WHERE id = ?', [Date.now() - 1000, jobs[1].id]);
     const second = (await sync(['whatsapp'])).data.jobs;
     expect(second.map((j) => j.id)).toEqual([jobs[1].id]);
-    expect(second[0]!.target.title).toBe('Ben');
+    expect(second[0]!.target.title).toBeNull();
     // WhatsApp says the number is not on WhatsApp: no retry, checkout marked failed.
     await finish(second[0]!.id, { status: 'failed', error_code: 'not_on_whatsapp', retryable: false });
     expect(await checkout(ids[1]!)).toMatchObject({ status: 'failed', skip_reason: 'not_on_whatsapp' });

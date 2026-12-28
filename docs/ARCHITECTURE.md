@@ -986,6 +986,20 @@ A video the owner adds is cut in the browser (`public/js/screens/ask.js`): one f
 * Send: `/api/conversations/:id/send` when the person is in the Inbox, else `POST /api/ask/send-read` (who it goes to comes from the read, never from the browser). Not to groups, not to Do not contact.
 * Two chats that fit, no chat, an old extension or a laptop that is off: a plain line, no second AI call. Callers that cannot wait (Jarvis) do not send `can_read` and get a hint.
 
+### What the real use review changed (2026-12-28)
+
+Found by reading for things that fail quietly in real use, each checked by a second reader. All server side.
+
+* A WhatsApp `new_chat` job reaches the laptop with no `title` (`toJob`): a new chat is opened by number only. With the first name the laptop opened any saved chat of that name.
+* A thank you or shipped message that fails for good on WhatsApp, or expires unsent, is queued as an email (`emailInsteadStatements`). Not after `send_not_confirmed` or a lease that ran out: those may have gone. The failure line names the order.
+* A reply that fails for good rings the owner's phone ("A reply could not be sent"). Failure codes are plain words (`failWords`).
+* `shippedTick`: new chats two minutes apart, a warn when Shopify gives no phone or email, and a tracking number added after the parcel was marked sent still gets its message (`freshTracking`; the ref carries the number, `shipped:<order>:<number>`, checked for 30 days together with the old `shipped:<order>`).
+* A chat that waited six hours leaves the queue as a card on Urgent ("This message got no answer for 6 hours"), five a run, when the customer's message is still the last word.
+* `noteSaysWait`: loose words (wait, hold on, leave it) count only at the start of the note.
+* Urgent Done shows what became of the answer (`send_state` from the outbox row).
+* ACX Details: an older order no longer wins over a chat named in the last message, a number typed in the last message is who it goes to, an old pasted list comes back only for "send them" right after it or when the model says so, never when the message names an order. A list line ending in a comma or a full stop is still a person. `hold` also says when WhatsApp is switched off or its tab is not ready, and Send refuses while WhatsApp is off.
+* Recovery, Live and the weekly report no longer ask the owner to approve the checkout reminder (they send reminders by hand).
+
 ### Send lists (owner, 2026-12-28)
 The owner pastes people into ACX Details, one line each with a name and a phone number or an email (a note in brackets is kept off the message), and the message under each line. `parseSendList` (`src/routes/ask-list.ts`) reads it from the owner's own words, never from the model, and `/api/ask` answers with `list: { id, rows }`: a card with every message, a tick each and one Send button. A list in an earlier turn comes back on "send them" (`LIST_GO`, or the model's `send_list`). One message for numbers typed in a question ("message 07... and say ...") is the model's `send_to` plus `send_message` (`sameForAll`, only addresses the owner typed).
 * `POST /api/ask/send-list { list, items: [{ i, message, subject? }] }` queues one `new_chat` job each (`ref_id` `asklist:<list>:<row>`, WhatsApp by number, Gmail by email), so the number need not be saved. Who it goes to comes from the saved list (`state:ask_list:<id>`, kept 3 days), the words may be changed on the card. Do not contact is left out. The same words to the same person queue once (`dedupe_key`).

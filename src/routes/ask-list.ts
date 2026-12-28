@@ -2,7 +2,7 @@
 // for each, and one press sends them one at a time from the laptop. The numbers need not be saved: a new
 // WhatsApp chat is opened through the same link a person follows from wa.me (the `new_chat` job the checkout
 // reminders use). Who gets what comes from the owner's own typed words, kept here, never from the model.
-import { all, clip, run, uid } from '../lib/db';
+import { all, clip, parseJson, run, uid } from '../lib/db';
 import { sha256Hex } from '../lib/crypto';
 import { logEvent } from '../lib/events';
 import { bad, json, type Router } from '../lib/http';
@@ -31,10 +31,13 @@ const plain = (t: string) => t.replace(/\s*[\u2014\u2013]\s*/g, ', ').trim();
 
 /** "Logan Fowlke, +44 7384 299909 (check stock first)" or "Sam, email sam@x.com": a person, not a sentence. */
 function header(line: string, country: string): Omit<ListEntry, 'message'> | null {
-  let s = line.trim();
+  // A comma or a full stop left at the end of the line is not part of the number: with one there the person was
+  // missed, and their line and message went into the message of the person above.
+  const tidy = (t: string) => t.trim().replace(/[\s,;:.]+$/, '');
+  let s = tidy(line);
   if (!s || s.length > 400) return null;
   let note = '';
-  s = s.replace(/\(([^()]{1,300})\)?\s*$/, (_m, n: string) => { note = n.trim(); return ''; }).trim();
+  s = tidy(s.replace(/\(([^()]{1,300})\)?\s*$/, (_m, n: string) => { note = n.trim(); return ''; }));
   const em = EMAIL.exec(s);
   const ph = em ? null : PHONE.exec(s);
   const hit = em ?? ph;
@@ -139,19 +142,27 @@ async function statesOf(db: D1Database, list: SavedList): Promise<RowState[]> {
     if (j.status === 'pending' || j.status === 'review') return { state: 'waiting', at: j.not_before, why: said ? `Tried and will try again. ${said}` : '' };
     if (j.status === 'cancelled') return { state: 'stopped', at: null, why: '' };
     const code = (j.last_error ?? '').split(':')[0]!;
-    return { state: 'failed', at: null, why: j.status === 'expired' ? 'The laptop was off for too long' : WHY[code] ?? (said || 'WhatsApp on the laptop could not send it') };
+    return { state: 'failed', at: null, why: j.status === 'expired' ? 'It was not sent in time' : WHY[code] ?? (said || 'WhatsApp on the laptop could not send it') };
   });
 }
 
 /** Why the WhatsApp messages of a list are not moving, in the owner's words. Empty when a laptop that can send them is online. */
 async function holdOf(db: D1Database, states: RowState[], now: number): Promise<string> {
   if (!states.some((s) => s.state === 'waiting')) return '';
-  const online = await all<{ version: string | null }>(db, 'SELECT version FROM devices WHERE revoked_at IS NULL AND last_seen_at > ?', now - 2 * MIN);
+  const online = await all<{ version: string | null; status: string | null }>(db, 'SELECT version, status FROM devices WHERE revoked_at IS NULL AND last_seen_at > ?', now - 2 * MIN);
   if (!online.length) return 'No laptop is online right now. They go out when one is, with WhatsApp open.';
+  if ((await getSettings(db)).channels.whatsapp.mode === 'off') return 'WhatsApp is switched off for the agent, so WhatsApp messages wait. Switch it on in Settings.';
+  // The laptop is on but its WhatsApp tab is closed or signed out: nothing is handed to it, and the card used to say nothing.
+  const ready = (d: { status: string | null }) => parseJson<{ channels?: Record<string, { state?: string }> }>(d.status, {}).channels?.whatsapp?.state === 'ready';
+  if (!online.some(ready)) return 'WhatsApp Web is not open and signed in on the laptop. Open it and these go out by themselves.';
   if (!online.some((d) => canStartChats(d.version))) return `The laptop has an older extension (${online[0]!.version || 'unknown'}). It cannot message new numbers. Put the new extension on it and these go out by themselves.`;
   return '';
 }
-const answer = async (db: D1Database, list: SavedList, now: number) => { const states = await statesOf(db, list); return { states, hold: await holdOf(db, states, now) }; };
+const answer = async (db: D1Database, list: SavedList, now: number) => {
+  const states = await statesOf(db, list);
+  // Only WhatsApp rows wait on the WhatsApp tab.
+  return { states, hold: await holdOf(db, states.filter((_s, i) => list.rows[i]?.phone), now) };
+};
 
 export function registerList(r: Router): void {
   // The owner pressed Send on a list. Who it goes to is what was read from their message, the words may have been changed on the card.
@@ -169,6 +180,7 @@ export function registerList(r: Router): void {
     const queue: { i: number; id: string; at: number; last: number }[] = [];
     const statements: D1PreparedStatement[] = [];
     const good = items.filter((it) => { const row = list.rows[it.i]!; return !row.blocked && !row.problem && it.message && (row.phone || row.email); });
+    if (settings.channels.whatsapp.mode === 'off' && good.some((it) => list.rows[it.i]!.phone)) throw bad('whatsapp_off', 'WhatsApp is switched off for the agent, so these would never go out. Switch it on in Settings first. Nothing was sent.');
     const times = sendTimes(good.map((it) => list.rows[it.i]!.phone), c.now);
     for (const [k, it] of good.entries()) {
       const row = list.rows[it.i]!;

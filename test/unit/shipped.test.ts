@@ -31,3 +31,15 @@ describe('your order has shipped', () => {
     expect(thanksForEmail(wa)).not.toContain('WhatsApp');
   });
 });
+
+describe('tracking added after the parcel was marked sent', () => {
+  it('still gets its message, and a delivered or old parcel does not', async () => {
+    const { freshTracking } = await import('../../src/shopify/shipped');
+    const since = Date.parse('2026-12-08T09:00:00Z');
+    const parcel = (over: object) => order({ fulfillments: [{ createdAt: '2026-12-06T10:00:00Z', updatedAt: '2026-12-08T10:00:00Z', displayStatus: 'IN_TRANSIT', trackingInfo: [{ number: 'T1', url: null, company: null }], ...over }] });
+    expect(freshTracking(parcel({}), since).map((t) => t.number)).toEqual(['T1']);
+    expect(freshTracking(parcel({ displayStatus: 'DELIVERED' }), since)).toEqual([]);
+    expect(freshTracking(parcel({ createdAt: '2026-11-01T10:00:00Z' }), since)).toEqual([]);
+    expect(freshTracking(parcel({ updatedAt: '2026-12-07T10:00:00Z' }), since)).toEqual([]);
+  });
+});
