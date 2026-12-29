@@ -1,8 +1,23 @@
-// The small bits of motion glow.css cannot do alone. Looks only: it reads the page and sets classes,
-// and never changes what the dashboard does.
+// "Night Ride, lights on": the small bits of motion glow.css cannot do alone. Looks only: it reads the
+// page and sets classes and CSS variables, and never changes what the dashboard does.
+//   * a light that follows the pointer over cards (--mx, --my)
 //   * the page rises in when the screen changes (#view.is-entering)
 //   * a number bumps when its value changes (.stat__value.is-bump)
 const still = matchMedia('(prefers-reduced-motion: reduce)');
+
+// ---- pointer light ----------------------------------------------------------------------------------
+let frame = 0;
+addEventListener('pointermove', (e) => {
+  if (frame || e.pointerType === 'touch') return;
+  frame = requestAnimationFrame(() => {
+    frame = 0;
+    const card = e.target instanceof Element ? e.target.closest('.stat, .chcard, .card') : null;
+    if (!card) return;
+    const r = card.getBoundingClientRect();
+    card.style.setProperty('--mx', `${Math.round(e.clientX - r.left)}px`);
+    card.style.setProperty('--my', `${Math.round(e.clientY - r.top)}px`);
+  });
+}, { passive: true });
 
 // ---- screen entrance --------------------------------------------------------------------------------
 let leaving = 0;

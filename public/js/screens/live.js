@@ -64,9 +64,6 @@ function warnings(ov) {
   return out;
 }
 
-/** The greeting on top of the Live screen, by the clock on this phone or laptop. */
-const hello = () => { const h = new Date().getHours(); return h < 5 ? 'Still up' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; };
-
 const STEPS = [
   ['device_paired', 'Pair your laptop', 'So the agent can read and send messages.', '#/connections'],
   ['brain_ready', 'Connect the AI brain', 'Paste your Claude key so replies are smart.', '#/connections'],
@@ -92,7 +89,7 @@ export default {
       <section class="hero" aria-label="Agent status" id="hero">
         <div class="hero__top">
           <div class="stack hero__words">
-            <span class="eyebrow">${hello()}</span>
+            <span class="eyebrow">Agent</span>
             <p class="hero__state" id="hero-state"><span class="skel skel--value" style="--w:240px"></span></p>
             <p class="hero__sub" id="hero-sub"><span class="skel" style="--w:70%"></span></p>
           </div>
