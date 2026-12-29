@@ -231,6 +231,7 @@ function protectSpans(p: string, vault: Vault, protect: string[] = []): string {
   for (const lit of protect) if (lit && lit.trim()) p = vault.hide(p, new RegExp(`(?<![\\w-])${esc(lit.trim().replace(/[\u{2010}-\u{2015}\u{2212}]/gu, '-'))}(?![\\w-])`, 'gi'), KEEP_TAIL);   // S2a KB literals
   p = p.replace(new RegExp(`(${MONEY})(?:\\s?${DASH}\\s?|-)((?:${MONEY})|\\d+(?:,\\d{3})*(?:\\.\\d+)?)(?![\\w-]|\\.\\d)`, 'gu'), '$1 to $2');                               // S2b price ranges
   p = vault.hide(p, new RegExp(MONEY, 'gu'), KEEP_TAIL);                                                                                 // S2c prices
+  p = vault.hide(p, /\b(?:ca|circa|inkl|zzgl|bzw)\.(?=\s)/giu, KEEP_TAIL);   // "(ca. €701)" is one sentence: without this a German reply with three prices went over the sentence cap and lost real answers
   p = vault.hide(p, /\bhttps?:\/\/[^\s<>"\u{2014}\u{E000}]+/giu, null, 'link');                                                          // S2d links
   p = vault.hide(p, /#[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*/g);                                                                                // S2e order numbers
   p = vault.hide(p, /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g);                                                                                  // S2f emails

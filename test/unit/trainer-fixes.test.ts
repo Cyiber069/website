@@ -66,6 +66,16 @@ describe('round 2: faults found on Sonnet', () => {
   });
 });
 
+describe('converted prices in a German reply (mystery shop round 5)', () => {
+  it('does not count "ca." as the end of a sentence, so no answer is cut for length', () => {
+    const reply = 'Mit 29 Zoll, 20Ah Akku und SW900 Display sind es genau £589 (ca. €701) plus £79 (ca. €94) Lieferung, also £668 (ca. €795). Teurer wird es nur durch Akku oder Display: Mit 25Ah kostet das Bundle £635 (ca. €756) und mit 30Ah £679 (ca. €808), das UKC1 Display jeweils £40 (ca. €48) mehr. Reifen, Schlauch und Bremsscheibe sind nicht dabei. An den Kurier zahlst du nichts, denn Zoll und Abgaben übernehmen wir. Es kommt mit einem 5A Ladegerät und den Stecker kläre ich mit dem Lager. Das 1500W wird nur für Privatgelände und Offroad verkauft. Die Regeln hängen vom Land ab und Rechtsberatung geben wir nicht. Welche Rahmengröße in Zoll hat dein Hardtail?';
+    const r = sanitizeParts([reply], { max_sentences: 10, max_chars: 900 });
+    expect(r.flags.dropped).toEqual([]);
+    expect(r.parts.join(' ')).toContain('An den Kurier zahlst du nichts');
+    expect(r.parts.join(' ')).toContain('(ca. €701)');
+  });
+});
+
 describe('a hand over on a card that is already open (mystery shop round 3)', () => {
   it('tells a real answer from a bare holding line', async () => {
     const { saysMoreThanHolding } = await import('../../src/brain/rules');
