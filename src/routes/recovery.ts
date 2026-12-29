@@ -11,6 +11,7 @@ import {
 } from '../recovery';
 import { maskPhone } from '../shopify/phone';
 import { maskEmail } from '../recovery';
+import { handlePaxora, paxoraLine, paxoraStatus } from '../recovery/paxora';
 
 const MAX_TEMPLATE_CHARS = 900;
 
@@ -19,12 +20,16 @@ const count = async (db: D1Database, sql: string, ...p: (string | number)[]) => 
 const itemsOf = (row: CheckoutRow) => parseJson<{ title: string; quantity: number }[]>(row.items, []);
 
 export function register(r: Router): void {
+  // The laptop reports what its Paxora tab shows (extension/lib/paxora-lane.js).
+  r.post('/api/agent/paxora', 'device', async (c) => json(await handlePaxora(c.env, c.device!.id, await c.body(400_000), c.now)));
+
   r.get('/api/recovery', 'owner', async (c) => {
     const db = c.db;
     const now = c.now;
     const settings = await getSettings(db, true);
     const rs = settings.recovery;
-    const [hints, evaluation, runs] = await Promise.all([
+    const [paxora, hints, evaluation, runs] = await Promise.all([
+      paxoraStatus(db),
       secretHints(db),
       evaluateCheckouts(db, settings, now),
       all<Parameters<typeof parseRun>[0]>(db, 'SELECT * FROM recovery_runs ORDER BY started_at DESC LIMIT 15'),
@@ -74,6 +79,8 @@ export function register(r: Router): void {
       next_run_at: nextLondonHour(now, Math.min(23, Math.max(0, Math.round(rs.send_hour_london)))),
       // null when tonight's run will send for real, otherwise the plain reason it will only be a dry run.
       blocked_by: liveBlocker(settings),
+      // What the laptop last read from the owner's Paxora tab. `report` is the shape of that page with no customer text, for fixing the reader.
+      paxora: { line: paxoraLine(paxora, now), state: paxora?.state ?? 'never', report: paxora && (paxora.state !== 'ready' || !paxora.found) ? JSON.stringify({ state: paxora.state, detail: paxora.detail, shape: paxora.shape }) : '' },
       template: rs.template,
       variables: [...TEMPLATE_VARIABLES],
       variable_notes: VARIABLE_NOTES,

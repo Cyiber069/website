@@ -16,6 +16,9 @@ function checkoutFacts(c: NormalCheckout): OrderFacts | null {
   };
 }
 
+/** Where a checkout row came from: Shopify's API, a Shopify webhook, or the owner's Paxora tab (src/recovery/paxora.ts). */
+export type CheckoutSource = 'api' | 'webhook' | 'paxora';
+
 export interface NormalCheckout {
   id: string;
   token: string | null;
@@ -190,7 +193,7 @@ async function findExisting(db: D1Database, c: NormalCheckout): Promise<Checkout
 }
 
 /** What to write for one checkout, given the row it already has (or null). Nothing is run here. */
-function upsertStatements(db: D1Database, c: NormalCheckout, source: 'api' | 'webhook', existing: CheckoutRow | null, now: number): { result: 'inserted' | 'updated' | 'stale'; statements: D1PreparedStatement[] } {
+function upsertStatements(db: D1Database, c: NormalCheckout, source: CheckoutSource, existing: CheckoutRow | null, now: number): { result: 'inserted' | 'updated' | 'stale'; statements: D1PreparedStatement[] } {
   if (!existing) {
     return {
       result: 'inserted',
@@ -242,7 +245,7 @@ export async function upsertCheckout(db: D1Database, c: NormalCheckout, source: 
  * Insert or refresh many checkouts (the daily pull from the Admin API) in two D1 round trips: one
  * read of the rows they may already have, one batch of writes. The free plan allows 50 queries per run.
  */
-export async function upsertCheckouts(db: D1Database, list: NormalCheckout[], source: 'api' | 'webhook', since: number): Promise<void> {
+export async function upsertCheckouts(db: D1Database, list: NormalCheckout[], source: CheckoutSource, since: number): Promise<void> {
   if (!list.length) return;
   const keys = JSON.stringify([...new Set(list.flatMap((c) => [c.id, c.token]).filter((x): x is string => Boolean(x)))]);
   const rows = await all<CheckoutRow>(
@@ -254,15 +257,17 @@ export async function upsertCheckouts(db: D1Database, list: NormalCheckout[], so
   const byId = new Map(rows.map((r) => [r.id, r]));
   const byToken = new Map(rows.filter((r) => r.token).map((r) => [r.token!, r]));
   const byLink = new Map<string, CheckoutRow>();
-  for (const r of rows) { const k = linkKey(r.recovery_url); if (k && !byLink.has(k)) byLink.set(k, r); }
+  // Paxora rows are matched by id only: their links are read off a page and two people can share one.
+  for (const r of rows) { const k = r.source === 'paxora' ? null : linkKey(r.recovery_url); if (k && !byLink.has(k)) byLink.set(k, r); }
   const now = Date.now();
   const statements: D1PreparedStatement[] = [];
   const completed: OrderFacts[] = []; // SALES
   for (const c of list) {
-    const key = linkKey(c.recovery_url);
+    const key = source === 'paxora' ? null : linkKey(c.recovery_url);
     const existing = byId.get(c.id) ?? (c.token ? byToken.get(c.token) : undefined) ?? (key ? byLink.get(key) : undefined) ?? null;
     statements.push(...upsertStatements(db, c, source, existing, now).statements);
-    const facts = !existing?.completed_at ? checkoutFacts(c) : null;
+    // (Not for Paxora rows: the order itself is recorded from Shopify, and "paid" read off a page has no real time.)
+    const facts = source !== 'paxora' && !existing?.completed_at ? checkoutFacts(c) : null;
     if (facts) completed.push(facts);
   }
   if (statements.length) await db.batch(statements);

@@ -7,6 +7,7 @@ import { getSettings, getState, secretHints } from '../lib/settings';
 import { DAY, HOUR, MIN, londonTime } from '../lib/time';
 import { todayStats } from '../pipeline/today';
 import { liveBlocker } from '../recovery';
+import { paxoraLine, paxoraStatus } from '../recovery/paxora';
 import { hasApiCredentials } from '../shopify/client';
 
 const ago = (ms: number): string => (ms < HOUR ? `${Math.max(1, Math.round(ms / MIN))} min` : ms < 2 * DAY ? `${Math.round(ms / HOUR)} h` : `${Math.round(ms / DAY)} days`);
@@ -64,7 +65,8 @@ export async function shopNow(env: Env, now: number): Promise<string> {
       return `${l.name} ${on ? `online (${Object.entries(ch).map(([c, v]) => `${CHANNEL[c] ?? c} ${v.state ?? 'unknown'}`).join(', ') || 'no channel reported'})` : `OFFLINE, last seen ${l.last_seen_at ? `${ago(now - l.last_seen_at)} ago` : 'never'}`}`; }).join('. ') : 'none paired'}.`,
   );
   const blocker = liveBlocker(settings);
-  lines.push(`Checkout reminders: ${blocker ? `not sending for real because ${blocker}` : `live, every day at ${settings.recovery.send_hour_london}:00 UK time`}.`);
+  lines.push(`Checkout reminders: ${blocker ? `not sending for real because ${blocker}` : `live, every day at ${settings.recovery.send_hour_london}:00 UK time, about ${Math.round((settings.recovery.spacing_seconds[0] ?? 120) / 60)} minutes apart, to the unfinished checkouts from Shopify and from Paxora. People from Paxora get WhatsApp only because Paxora emails them itself`}.`);
+  lines.push(paxoraLine(await paxoraStatus(db), now));
   if (problems.length) lines.push(`Warnings in the last day, newest first:\n${problems.map((p) => `  - ${ago(now - p.ts)} ago: ${clip(p.message, 180)}`).join('\n')}`);
   return lines.join('\n');
 }

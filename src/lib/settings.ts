@@ -72,16 +72,17 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   recovery: {
     enabled: true,
-    send_hour_london: 20, // 10pm in South Africa while the UK is on winter time (owner, 2026-12-26)
+    // shortcut: a UK hour, so 10pm in South Africa only while the UK is on winter time. From 28 March 2027 it must be 21, or this needs a time zone.
+    send_hour_london: 20,
     window_minutes: 90,
     min_age_minutes: 60,
     max_age_hours: 48,
-    daily_cap: 5,
+    daily_cap: 10,
     cooldown_days: 30,
     consent_mode: 'all',
     consent_confirmed: false,
     countries: [],
-    spacing_seconds: [180, 480],
+    spacing_seconds: [120, 120], // two minutes apart (the owner, 2026-12-29)
     personalize: true,
     include_link: false,
     opt_out_line: true,

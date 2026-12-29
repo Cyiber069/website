@@ -474,7 +474,8 @@ export async function completeJob(env: Env, device: DeviceRow, id: string, resul
       if (row.source === 'recovery' && row.ref_id) {
         const co = await one<{ items: string; recovery_url: string | null }>(db, 'SELECT items, recovery_url FROM checkouts WHERE id = ?', row.ref_id);
         const items = parseJson<{ title: string }[]>(co?.items ?? '[]', []).map((i) => i.title).join(', ');
-        const note = `We messaged this customer first about a checkout they did not finish (${items || 'their basket'}). Their checkout link: ${co?.recovery_url ?? 'unknown'}.`;
+        // The reply to a reminder is a sales chat: the brain is told what we know and what the job is.
+        const note = `We messaged this customer first about a checkout they did not finish (${items || 'their basket'}). ${co?.recovery_url ? `Their checkout link: ${co.recovery_url}.` : 'We have no checkout link for them: when they are ready to buy, give the product page link.'} That message already asked what held them back, so do not ask it again. Their reply is a normal sales chat: answer the worry they name with facts you know and follow the usual selling rules. This note no longer matters once they have ordered.`;
         await run(db, 'UPDATE conversations SET context_notes = ? WHERE id = ?', JSON.stringify([note]), convId);
       }
     }

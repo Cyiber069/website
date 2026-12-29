@@ -1,6 +1,6 @@
 // Recovery: the evening checkout reminder. Teach the message, choose who gets it, see tonight's list.
 import { get, post, put } from '../api.js';
-import { $, html, raw, icon, setHTML, toast, toastError, friendly, unavailable, skeletonCards, switchRow, field, busy, dayClock, num, plural, confirmDialog } from '../ui.js';
+import { $, html, raw, icon, setHTML, toast, toastError, friendly, unavailable, skeletonCards, switchRow, field, busy, dayClock, num, plural, confirmDialog, copyText } from '../ui.js';
 
 const VARS = { '{first_name}': 'First name', '{product}': 'What they left', '{total}': 'Basket total', '{checkout_link}': 'Checkout link', '{shop}': 'Shop name' };
 const londonClock = (ts) => new Date(ts).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' });
@@ -34,7 +34,7 @@ export default {
       const s = data.settings || {};
       const tpl = data.template || { text: '', approved: false };
       // No message yet: a starting point the owner can change. Nothing is sent until they approve it.
-      if (draft === null) draft = tpl.text || "Hey {first_name}, it's ACX Ebikes 👋 You left {product} in your basket. Any questions before you order? Happy to help.";
+      if (draft === null) draft = tpl.text || "Hey {first_name}, it's ACX Ebikes 👋 I saw you were looking at {product} but didn't finish the order. Was something holding you back? Happy to answer anything.";
       if (consent === null) consent = s.consent_confirmed ? s.consent_mode : null;
       const live = data.blocked_by === undefined ? Boolean(tpl.approved && s.consent_confirmed && s.enabled) : !data.blocked_by;
       const todo = [];
@@ -51,7 +51,7 @@ export default {
       const eligible = data.eligible || [];
       const skipped = data.skipped || [];
       const runs = data.runs || [];
-      const spacing = Array.isArray(s.spacing_seconds) ? s.spacing_seconds : [180, 480];
+      const spacing = Array.isArray(s.spacing_seconds) ? s.spacing_seconds : [120, 120];
 
       setHTML(view, html`
         <section class="hero ${live ? '' : 'is-paused'}" aria-label="Next run">
@@ -68,6 +68,8 @@ export default {
           </div>
         </section>
 
+        ${s.enabled && data.paxora ? html`<section class="card stack" aria-label="Paxora"><p class="${data.paxora.state === 'ready' ? 'muted' : ''}">${data.paxora.line}</p>
+          ${data.paxora.report ? html`<div><button type="button" class="btn btn--ghost btn--sm" data-action="pax-report">Copy the report for Claude</button><p class="meta">It holds the shape of the Paxora page only. No names, numbers or emails.</p></div>` : ''}</section>` : ''}
         ${!s.enabled ? html`<section class="card"><p class="muted">You send checkout reminders yourself. Paste your list into ACX Details and press Send. The agent sends none by itself while this is switched off.</p></section>` : ''}
         ${todo.length ? html`<section class="card"><div class="card__head"><h2 class="eyebrow">Still missing</h2><span class="meta num">${plural(todo.length, 'thing')}</span></div>
           <ol class="steps">${todo.map(([t, d, href]) => html`<li class="step"><a class="step__link" href="${href}" ${href.startsWith('#/') ? '' : raw('data-jump')}><span class="step__mark" aria-hidden="true"></span><span class="step__body"><b>${t}</b><span>${d}</span></span>${icon('i-chev', 'step__chev')}</a></li>`)}</ol></section>` : ''}
@@ -104,7 +106,7 @@ export default {
         <section class="card stack" id="rec-settings" aria-labelledby="set-h" data-lock="recovery_settings">
           <h2 class="eyebrow" id="set-h">Settings</h2>
           <form class="stack form" id="set-form" novalidate>
-            ${switchRow({ name: 'enabled', checked: s.enabled, label: 'Send checkout reminders', hint: `Every day at ${String(s.send_hour_london ?? 20).padStart(2, '0')}:00 UK time, by WhatsApp and by email when they left both` })}
+            ${switchRow({ name: 'enabled', checked: s.enabled, label: 'Send checkout reminders', hint: `Every day at ${String(s.send_hour_london ?? 20).padStart(2, '0')}:00 UK time, by WhatsApp. A Shopify checkout with an email gets the email too. People from Paxora get no email from us because Paxora emails them itself` })}
             <div class="grid grid--2">
               ${field({ label: 'Send time (UK hour)', name: 'send_hour', type: 'number', value: s.send_hour_london ?? 20, attrs: 'min="0" max="23" inputmode="numeric"', hint: '20 is 8 in the evening UK time, which is 10pm in South Africa while the UK is on winter time. WhatsApp first. Email only when they have no WhatsApp.' })}
               ${field({ label: 'Most messages per day', name: 'daily_cap', type: 'number', value: s.daily_cap, attrs: 'min="1" max="50" inputmode="numeric"', hint: 'Keep this small. New chats are what get numbers restricted.' })}
@@ -240,6 +242,7 @@ export default {
       const action = b.dataset.action;
       if (action === 'retry') return load();
       if (action === 'save-draft') return saveTemplate(false, b);
+      if (action === 'pax-report') return copyText(data.paxora.report, 'Copied. Paste it to Claude.');
       if (action === 'dry') {
         return busy(b, async () => {
           b.textContent = 'Running';

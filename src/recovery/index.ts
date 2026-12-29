@@ -33,6 +33,7 @@ export const SKIP_REASONS = {
   window_full: 'No time left in the sending window, waits for the next run',
   already_queued: 'A message for this checkout already exists',
   no_message: 'The message came out empty',
+  paxora_email: 'No phone number. Paxora already emails this person',
   owner: 'You skipped it',
 } as const;
 export type SkipCode = keyof typeof SKIP_REASONS;
@@ -46,6 +47,8 @@ export const EMAIL_SUBJECT = 'You left something in your basket';
 export const maskEmail = (e: string | null): string => { const [a, d] = String(e ?? '').split('@'); return d ? `${a!.slice(0, 2)}***@${d}` : ''; };
 const clampHour = (h: number) => Math.min(23, Math.max(0, Math.round(h)));
 const startedAt = (row: CheckoutRow) => row.created_at_shop ?? row.first_seen_at;
+/** The name the contact is saved under. Paxora gives the full name, Shopify's `name` is only the checkout number. */
+const titleOf = (row: CheckoutRow): string | null => (row.source === 'paxora' && row.name ? row.name : row.first_name || row.name || null);
 
 /** Unix ms of the most recent London midnight. */
 function londonDayStart(now: number): number {
@@ -93,6 +96,21 @@ export async function evaluateCheckouts(db: D1Database, settings: Settings, now:
       cooldownStart, cooldownStart,
     ),
   ]);
+  // Someone who got an order thank you since is a buyer, even when no webhook closed their checkout (Paxora).
+  // The same read finds who the owner already reminded by hand from a list in ACX Details: no second reminder.
+  const byHand = await all<{ ref_id: string; target: string; created_at: number }>(
+    db, `SELECT ref_id, target, created_at FROM outbox WHERE source = 'manual' AND created_at > ? AND (ref_id LIKE 'thanks:%' OR (ref_id LIKE 'asklist:%' AND status IN ('pending', 'leased', 'sent')))`, cooldownStart,
+  );
+  const boughtAt = new Map<string, number>();
+  const handSent = new Set<string>();
+  for (const t of byHand) {
+    const who = parseJson<{ phone?: string | null; email?: string | null }>(t.target, {});
+    for (const k of [who.phone, who.email?.toLowerCase()]) {
+      if (!k) continue;
+      if (t.ref_id.startsWith('thanks:')) boughtAt.set(k, Math.max(boughtAt.get(k) ?? 0, t.created_at));
+      else handSent.add(k);
+    }
+  }
   const optedOut = new Set<string>();
   for (const c of optedRows) { if (c.phone) optedOut.add(c.phone); if (c.email) optedOut.add(c.email.toLowerCase()); optedOut.add(c.external_id); }
   const recentBy = new Map<string, string[]>();
@@ -104,7 +122,12 @@ export async function evaluateCheckouts(db: D1Database, settings: Settings, now:
     // Who it is counted by: the phone number, or the email when there is no usable number.
     const email = row.phone_e164 ? '' : (row.email ?? '').trim().toLowerCase();
     if (!row.phone_e164 && !email.includes('@')) { skip(row.phone_raw ? 'invalid_phone' : 'no_phone'); continue; }
+    // Paxora sends its own reminder emails, so a Paxora checkout gets the WhatsApp message only.
+    if (row.source === 'paxora' && !row.phone_e164) { skip('paxora_email'); continue; }
     const who = row.phone_e164 ?? email;
+    // With no date from the page, any thank you in the look back counts: the first read is not when they started.
+    if ([who, (row.email ?? '').toLowerCase()].some((k) => k && (boughtAt.get(k) ?? 0) > (row.created_at_shop ? startedAt(row) - HOUR : 0))) { skip('completed'); continue; }
+    if ([who, (row.email ?? '').toLowerCase()].some((k) => k && handSent.has(k))) { skip('cooldown'); continue; }
     // "Still shopping" is judged from their last activity, "too old" from when they started.
     const lastActivity = Math.max(startedAt(row), row.updated_at_shop ?? 0);
     if (now - lastActivity < rs.min_age_minutes * MIN) { skip('too_recent'); continue; }
@@ -124,7 +147,7 @@ export async function evaluateCheckouts(db: D1Database, settings: Settings, now:
     out.eligible.push(row);
     // A phone number and an email: WhatsApp and email both (the owner, 2026-12-20), each under its own consent and opt out.
     const second = row.phone_e164 ? (row.email ?? '').trim().toLowerCase() : '';
-    if (second.includes('@') && !optedOut.has(second) && (rs.consent_mode !== 'opted_in' || row.consent_email)) out.alsoEmail[row.id] = second;
+    if (row.source !== 'paxora' && second.includes('@') && !optedOut.has(second) && (rs.consent_mode !== 'opted_in' || row.consent_email)) out.alsoEmail[row.id] = second;
   }
   return out;
 }
@@ -287,7 +310,7 @@ export async function runRecovery(env: Env, opts: { trigger: RunTrigger; now?: n
     const windowStart = opts.trigger === 'schedule' ? londonDateTimeToTs(lt.date, clampHour(rs.send_hour_london)) : now;
     const expiresAt = windowStart + Math.max(5, rs.window_minutes) * MIN;
     summary.expires_at = expiresAt;
-    const [gapMin, gapMax] = [Math.max(0, rs.spacing_seconds[0] ?? 180), Math.max(0, rs.spacing_seconds[1] ?? 480)];
+    const [gapMin, gapMax] = [Math.max(0, rs.spacing_seconds[0] ?? 120), Math.max(0, rs.spacing_seconds[1] ?? 120)];
     let notBefore = now;
     // Every reminder is queued in one batch at the end: one D1 round trip, not three per checkout.
     const queue: { row: CheckoutRow; entry: RunMessage; id: string; statements: D1PreparedStatement[] }[] = [];
@@ -306,8 +329,8 @@ export async function runRecovery(env: Env, opts: { trigger: RunTrigger; now?: n
       // An earlier attempt that expired or was cancelled does not block this one (enqueue frees its key).
       const q = enqueueStatements(db, {
         channel: row.phone_e164 ? 'whatsapp' : 'gmail', kind: 'new_chat', source: 'recovery', ref_id: row.id, dedupe_key: `recovery:${row.id}`,
-        target: row.phone_e164 ? emptyTarget({ phone: row.phone_e164, title: row.first_name || row.name || null })
-          : emptyTarget({ email: row.email!.trim().toLowerCase(), title: row.first_name || row.name || null, subject: EMAIL_SUBJECT }),
+        target: row.phone_e164 ? emptyTarget({ phone: row.phone_e164, title: titleOf(row) })
+          : emptyTarget({ email: row.email!.trim().toLowerCase(), title: titleOf(row), subject: EMAIL_SUBJECT }),
         parts: rendered.parts, not_before: notBefore, expires_at: expiresAt,
         pacing: { delay_ms: Math.round(randomBetween(2000, 7000)), typing_cps: settings.pacing.typing_cps },
       });
@@ -320,7 +343,7 @@ export async function runRecovery(env: Env, opts: { trigger: RunTrigger; now?: n
       const second = evaluation.alsoEmail[row.id];
       if (second) q.statements.unshift(...enqueueStatements(db, {
         channel: 'gmail', kind: 'new_chat', source: 'recovery', ref_id: row.id, dedupe_key: `recovery-email:${row.id}`,
-        target: emptyTarget({ email: second, title: row.first_name || row.name || null, subject: EMAIL_SUBJECT }), parts: rendered.parts, not_before: notBefore, expires_at: expiresAt,
+        target: emptyTarget({ email: second, title: titleOf(row), subject: EMAIL_SUBJECT }), parts: rendered.parts, not_before: notBefore, expires_at: expiresAt,
       }).statements);
       entry.not_before = notBefore;
       queue.push({ row, entry, ...q });

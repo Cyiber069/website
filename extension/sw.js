@@ -32,6 +32,7 @@ import * as core from './lib/lane-core.js';
 import { fetchAudio, fetchMedia, fetchVideo } from './lib/media.js';
 import * as store from './lib/store.js';
 import * as comments from './lib/tiktok-comments-lane.js';
+import * as paxora from './lib/paxora-lane.js';
 
 const VERSION = chrome.runtime.getManifest().version;
 
@@ -1226,7 +1227,7 @@ async function homeReached(lane) {
 
 /**
  * The owner's Paxora checkout dashboard, kept open as one more pinned tab next to the channel tabs
- * (the owner, 2026-12-29). The agent only opens it: it never reads it or clicks in it. A tab we opened
+ * (the owner, 2026-12-29). This only opens it. lib/paxora-lane.js reads the unfinished checkouts from it. A tab we opened
  * that Paxora moved to a sign in page on another address is still ours, so no second one is opened.
  */
 const PAXORA = 'https://app.paxora.io/';
@@ -1757,6 +1758,7 @@ async function wake(why) {
 chrome.runtime.onInstalled.addListener(() => { boot(); });
 chrome.runtime.onStartup.addListener(() => { boot(); });
 chrome.alarms.onAlarm.addListener((alarm) => { if (alarm.name === TICK_ALARM) syncTick(); });
+paxora.init(); // the Paxora tab is read every half hour for unfinished checkouts (lib/paxora-lane.js)
 comments.init(); // TikTok comments tab: its own pinned tab and loop (lib/tiktok-comments-lane.js)
 try {
   chrome.idle.setDetectionInterval(60);
@@ -2057,6 +2059,8 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
       return true;
     case 'comments':
       return comments.onMessage(msg, sender, respond);
+    case 'paxora':
+      return paxora.onMessage(msg, sender, respond);
     case 'lanes':
       // What each lane is doing right now (for the e2e tests and for debugging from the console).
       respond({ ok: true, lanes: lanes.map((l) => ({ id: l.id, state: l.probe.state, tab: l.tabId, queued: l.queue.length, queue_ids: l.queue.map((it) => it.job.id), inbound: l.inflight.size, sending: Boolean(l.job), op: l.op?.op || null, running: l.running })) });
