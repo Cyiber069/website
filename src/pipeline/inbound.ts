@@ -14,7 +14,7 @@ import { DAY, HOUR, MIN } from '../lib/time';
 import { handleCodeTurn } from '../discounts/agent';
 import { promisesLiveCode } from '../discounts/rules';
 import { alertOwner } from './alerts';
-import { closesChat, noReplyNeeded, signOffReply } from './noreply';
+import { nameToStore, closesChat, noReplyNeeded, signOffReply } from './noreply';
 export { noReplyNeeded };
 import { cancelAgentJobs, cancelForOptOut, clearUrgentAnswered, emptyTarget, enqueue, leaseById, reofferOwn } from './outbox';
 import { isLegacyExtension } from '../lib/version';
@@ -159,7 +159,7 @@ const placeholderFor = (kind: MessageKind): string => {
     case 'video': return '[sent a video]';
     case 'sticker': return '[sent a sticker]';
     case 'document': return '[sent a file]';
-    default: return '[sent something that is not text]';
+    default: return '[sent something the agent cannot open. Open the chat to see it]';
   }
 };
 
@@ -251,7 +251,7 @@ async function resolveConversation(db: D1Database, p: InboundPayload): Promise<{
 
   if (conv) {
     const contact = (await one<ContactRow>(db, 'SELECT * FROM contacts WHERE id = ?', conv.contact_id))!;
-    const name = thread.contact.name || thread.title;
+    const name = nameToStore(thread.contact.name, thread.title, contact.display_name);
     if (name && name !== contact.display_name) {
       await run(db, 'UPDATE contacts SET display_name = ?, phone = COALESCE(?, phone), email = COALESCE(?, email), handle = COALESCE(?, handle), updated_at = ? WHERE id = ?',
         name, thread.contact.phone, thread.contact.email, thread.contact.handle, now, contact.id);
@@ -777,10 +777,12 @@ export async function processConversation(env: Env, convId: string, device: Devi
       const media = loaded.media;
       // Google AI Studio describes what is not described yet, inside a time limit. Without a key, with
       // the switch off or out of time, nothing changes (src/vision). Never throws.
-      if (media.length) await describeForBrain(env, settings, media, opts.extras ?? new Map(), { deadlineAt, channel: conv!.channel, conversationId: convId });
       // Workers AI writes out voice notes, inside a time limit and the free allowance. Without it the voice
-      // note goes to the owner as before (src/speech). Never throws.
-      if (loaded.voice.length) await transcribeForBrain(env, settings, loaded.voice, { deadlineAt, channel: conv!.channel, conversationId: convId });
+      // note goes to the owner as before (src/speech). Never throws. Both at once: a photo and a voice note wait for the slower one, not the sum.
+      await Promise.all([
+        media.length ? describeForBrain(env, settings, media, opts.extras ?? new Map(), { deadlineAt, channel: conv!.channel, conversationId: convId }) : null,
+        loaded.voice.length ? transcribeForBrain(env, settings, loaded.voice, { deadlineAt, channel: conv!.channel, conversationId: convId }) : null,
+      ]);
       for (const v of loaded.voice) if (v.transcript) heardBy.set(v.message_id, v.transcript);
       decision = await decide(env, {
         channel: conv!.channel, contact_name: contact.display_name || null, contact_phone: contact.phone ?? null, subject: conv!.subject,
@@ -962,7 +964,7 @@ export async function processConversation(env: Env, convId: string, device: Devi
       const esc = decision.escalate ?? { question: clip(lastMsgNow.body, 300), reason: 'Needs the owner', category: 'unknown' };
       // Only their latest message: the card shows what is urgent now, the rest is under Recent chat.
       const customerWords = rows.filter((m) => m.direction === 'in' && m.status !== 'history').slice(-1)
-        .map((m) => (heardBy.has(m.id) ? `[voice note] ${heardBy.get(m.id)}` : m.body)).join('\n');
+        .map((m) => (heardBy.has(m.id) ? `[voice note] ${heardBy.get(m.id)}` : m.body || placeholderFor(m.kind as MessageKind))).join('\n');
       draft = draft || esc.suggested || null; // the agent's suggested reply, for the owner to send or edit
       if (openUrgent) {
         // One card per chat. The same kind of question again: the card shows the newest wording. Something else
@@ -1074,7 +1076,7 @@ async function quickRepeat(env: Env, device: DeviceRow, p: InboundPayload, setti
   if (!row || Number(row.known) !== ids.length) return null;
   // What the full path would write: a new title or name, or the preview of the last message.
   const last = msgs[msgs.length - 1]!;
-  const name = p.thread.contact.name || p.thread.title;
+  const name = nameToStore(p.thread.contact.name, p.thread.title, row.display_name);
   if ((p.thread.title && p.thread.title !== row.title) || (name && name !== row.display_name)) return null;
   if (row.last_preview !== clip(last.body || placeholderFor(last.kind), 140) || row.last_direction !== last.direction) return null;
 
@@ -1179,7 +1181,7 @@ export async function sweepConversations(env: Env, limit = 2): Promise<number> {
     `SELECT id FROM conversations WHERE needs_reply_since IS NOT NULL AND needs_reply_since < ? AND needs_reply_since > ?
        AND (processing_until IS NULL OR processing_until < ?) AND (paused_until IS NULL OR paused_until < ?) AND (retry_at IS NULL OR retry_at < ?)
      ORDER BY needs_reply_since ASC LIMIT ?`,
-    now - 2 * MIN, now - 6 * HOUR, now, now, now, limit,
+    now - 75_000, now - 6 * HOUR, now, now, now, limit,
   );
   for (const row of due) await processConversation(env, row.id, null);
   // Very old ones leave the queue so they do not sit in it forever, a few a run. A customer whose message is still

@@ -59,6 +59,36 @@ describe('extension versions', () => {
   });
 });
 
+describe('a list the way Claude writes it (the owner, 2026-12-29)', () => {
+  const CLAUDE = `Sam Kowal (Poland), +44 7700 900 123. 3000W bundle, 27.5, 20Ah, about PLN 3,100.
+
+Hey Sam, it's ACX Ebikes. Saw you were checking out the 3000W bundle but didn't finish. Here's the link: https://acxebikes.com/products/acx-3000w-bundle
+
+Rita Byrne (Ireland), +44 7700 900 456. 2000W kit, 27.5, €354. She's been back twice.
+
+Hi Rita, it's ACX Ebikes. Order 12345678. It ships Monday.`;
+  it('reads the person, the number and the message, and keeps the details after the number as a note', () => {
+    const list = parseSendList(CLAUDE);
+    expect(list.map((e) => [e.name, e.phone])).toEqual([['Sam Kowal', '+447700900123'], ['Rita Byrne', '+447700900456']]);
+    expect(list[0]).toMatchObject({ note: '', info: 'Poland. 3000W bundle, 27.5, 20Ah, about PLN 3,100' });   // details, not a caution: the row stays ticked
+    expect(list[0]!.message).toMatch(/^Hey Sam[\s\S]*acx-3000w-bundle$/);
+    expect(list[1]!.message).toContain('Order 12345678. It ships Monday.');   // a line of the message is not a new person
+    expect(list.every((e) => !e.problem)).toBe(true);
+  });
+});
+
+describe('numbers first, then one message (the owner pastes checkout numbers this way)', () => {
+  it('gives that one message to everybody in the list', () => {
+    const list = parseSendList('+44 7700 900111\n+44 7700 900222\nSam, 07700 900333\nHey, it is ACX Ebikes. Still want the bundle?');
+    expect(list).toHaveLength(3);
+    expect(list.every((e) => e.message === 'Hey, it is ACX Ebikes. Still want the bundle?')).toBe(true);
+  });
+  it('leaves a list alone when two people have their own words', () => {
+    const list = parseSendList('Sam, 07700 900333\nHi Sam\nKit, 07700 900444\n\nJo, 07700 900555\nHi Jo');
+    expect(list.map((e) => e.message)).toEqual(['Hi Sam', '', 'Hi Jo']);
+  });
+});
+
 describe('a pasted list with untidy lines', () => {
   it('still sees a person whose line ends in a comma or a full stop', async () => {
     const { parseSendList } = await import('../../src/routes/ask-list');
@@ -66,5 +96,15 @@ describe('a pasted list with untidy lines', () => {
     expect(list.map((p) => [p.name, p.phone ?? p.email, p.message])).toEqual([
       ['Sam Jones', '+447700900123', 'Hi Sam, still want the kit?'], ['Logan Smith', '+447700900456', 'Hi Logan, your basket is saved.'], ['Ada Lovelace', 'ada@example.com', 'Hi Ada.'],
     ]);
+  });
+});
+
+describe('the name of someone messaged from a list', () => {
+  it('is not replaced by their own number when WhatsApp has no name for them', async () => {
+    const { nameToStore } = await import('../../src/pipeline/noreply');
+    expect(nameToStore('', '+44 7700 900111', 'Sam Kowal')).toBe('');            // nothing to write: Sam Kowal stays
+    expect(nameToStore('', '+44 7700 900111', '')).toBe('+44 7700 900111');      // no name yet: the number is better than nothing
+    expect(nameToStore('Sam K', '+44 7700 900111', 'Sam Kowal')).toBe('Sam K');  // a real name from WhatsApp still wins
+    expect(nameToStore('', 'ACX riders group', 'Old name')).toBe('ACX riders group');
   });
 });

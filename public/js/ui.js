@@ -310,5 +310,5 @@ export function bubbles(messages) {
   });
 }
 export function kindLabel(kind) {
-  return { image: 'Sent a photo', voice: 'Sent a voice note', video: 'Sent a video', sticker: 'Sent a sticker', document: 'Sent a file' }[kind] || 'Sent something that is not text';
+  return { image: 'Sent a photo', voice: 'Sent a voice note', video: 'Sent a video', sticker: 'Sent a sticker', document: 'Sent a file' }[kind] || 'Sent something the agent cannot open. Open the chat to see it';
 }

@@ -21,11 +21,15 @@ const SUBJECT = 'A quick message from ACX Ebikes';
 /** Between two WhatsApp messages of a list: slow on purpose, new chats in a burst get a number banned. */
 const GAP_MS = 120_000;
 
-export interface ListEntry { name: string; phone: string | null; email: string | null; note: string; message: string; problem: string }
+/** note: a caution the owner wrote in brackets at the end of the line (the row starts unticked). info: what Claude's lists say after the number (country, product, price), shown and nothing more. */
+export interface ListEntry { name: string; phone: string | null; email: string | null; note: string; info?: string; message: string; problem: string }
 export interface ListRow extends ListEntry { flag: string; blocked: boolean; job?: string; at?: number }
 interface SavedList { id: string; at: number; rows: ListRow[] }
 
-const PHONE = /\+?\d[\d\s().-]{5,20}\d/;
+// A space or a dot inside a number has a digit after it. "+44 7700 900111. 3000W bundle" used to be read as one long wrong number.
+const PHONE = /\+?\d(?:[\d()-]|[ \t\u00A0.](?=[\d(])){5,20}\d/;
+/** Words that start a line of a message, never a person's name ("Order 12345678. It ships Monday"). */
+const NOT_A_NAME = /^(?:order|kit|bundle|battery|tracking|ref|code|link|tel|phone|call|whatsapp|total|price|invoice)\b/i;
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
 const plain = (t: string) => t.replace(/\s*[\u2014\u2013]\s*/g, ', ').trim();
 
@@ -36,34 +40,48 @@ function header(line: string, country: string): Omit<ListEntry, 'message'> | nul
   const tidy = (t: string) => t.trim().replace(/[\s,;:.]+$/, '');
   let s = tidy(line);
   if (!s || s.length > 400) return null;
-  let note = '';
+  let note = ''; let info = '';
   s = tidy(s.replace(/\(([^()]{1,300})\)?\s*$/, (_m, n: string) => { note = n.trim(); return ''; }));
   const em = EMAIL.exec(s);
   const ph = em ? null : PHONE.exec(s);
   const hit = em ?? ph;
   if (!hit || (ph && hit[0].replace(/\D/g, '').length < 7)) return null;
-  const name = `${s.slice(0, hit.index)} ${s.slice(hit.index + hit[0].length)}`
+  // The way Claude writes its lists: "Sam Rider (Spain), +44 7700 900111. 3000W bundle, 27.5, about £700."
+  // A name in capitals, the number, then a note about the person. The note is kept out of the name and out of the message.
+  let lead = s.slice(0, hit.index); let rest = s.slice(hit.index + hit[0].length);
+  const tail = /^\s*[.,;:|-]\s+(\S.*)$/.exec(rest);
+  const words = lead.replace(/\([^()]*\)/g, ' ').replace(/[\s,:;|•*\-.]+/g, ' ').trim().split(' ').filter(Boolean);
+  const named = Boolean(ph) && words.length >= 1 && words.length <= 4 && /^\p{Lu}/u.test(words[0]!) && words.every((w) => /^\p{Lu}/u.test(w) || /^(?:de|van|der|den|von|la|le|el|al|bin|da|di|du|o)$/.test(w)) && !NOT_A_NAME.test(words[0]!);
+  const tailed = Boolean(tail) && named;
+  if (tailed) {
+    lead = lead.replace(/\(([^()]{1,80})\)/g, (_m, n: string) => { info = n.trim(); return ' '; });
+    info = [info, tail![1]!.trim()].filter(Boolean).join('. ').slice(0, 300); rest = '';
+  }
+  const name = `${lead} ${rest}`
     .replace(/\b(?:e-?mail|whats\s?app|phone|tel|mobile|number)\b\.?/gi, ' ')
     .replace(/^[\s,:;|•*\-\d.)]+|[\s,:;|•*\-.]+$/g, '').replace(/\s+/g, ' ');
   // A line of a message that happens to hold a number ("call us on 07...") is not a person.
-  const edge = hit.index === 0 || hit.index + hit[0].length === s.length || s.slice(0, hit.index).trim().length <= 3;
+  const edge = tailed || hit.index === 0 || hit.index + hit[0].length === s.length || s.slice(0, hit.index).trim().length <= 3;
   // The number or email stands at the start or the end of the line, as in a list. In the middle it is a sentence.
   if (!edge) return null;
   if (name.length > 50 || name.split(' ').length > 5 || /[!?]/.test(name) || /\b(?:us|on|at|call|message|text|me|you|your|our|or|is|the|to|here|link)\b/i.test(name)) return null;
   const phone = ph ? toE164(hit[0], null, country) : null;
-  return { name, phone, email: em ? hit[0].toLowerCase() : null, note, problem: ph && !phone ? 'That number does not look complete' : '' };
+  return { name, phone, email: em ? hit[0].toLowerCase() : null, note, info, problem: ph && !phone ? 'That number does not look complete' : '' };
 }
 
 /** The people in a pasted list, each with the message written under their line. Empty when the text is not a list. */
 export function parseSendList(text: string, country = 'GB'): ListEntry[] {
   const out: ListEntry[] = [];
   let cur: (Omit<ListEntry, 'message'> & { lines: string[] }) | null = null;
-  const close = () => { if (cur) out.push({ name: cur.name, phone: cur.phone, email: cur.email, note: cur.note, problem: cur.problem, message: plain(cur.lines.join('\n')).slice(0, MAX_MESSAGE) }); };
+  const close = () => { if (cur) out.push({ name: cur.name, phone: cur.phone, email: cur.email, note: cur.note, info: cur.info, problem: cur.problem, message: plain(cur.lines.join('\n')).slice(0, MAX_MESSAGE) }); };
   for (const line of text.split(/\r?\n/)) {
     const h = header(line, country);
     if (h) { close(); cur = { ...h, lines: [] }; } else if (cur) cur.lines.push(line.trimEnd());
   }
   close();
+  // Numbers first and one message under the last of them: that message is for everyone above it too.
+  const withWords = out.filter((e) => e.message);
+  if (out.length > 1 && withWords.length === 1 && withWords[0] === out[out.length - 1]) for (const e of out) e.message = withWords[0]!.message;
   // The same person twice is messaged once.
   const seen = new Set<string>();
   return out.filter((e) => { const k = e.phone ?? e.email ?? `?${e.name}${seen.size}`; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, MAX_LIST);
@@ -116,7 +134,7 @@ async function loadList(db: D1Database, id: unknown, now: number): Promise<Saved
 export function listBlock(rows: ListRow[]): string {
   return [
     `# Send list (${rows.length} ${rows.length === 1 ? 'person' : 'people'}, read from the owner's own message)`,
-    'The screen shows this list under your answer with every message and one Send button. You do not open or read any chat for it: leave read_chat, send_channel and send_message empty unless the list has no messages. After the press they go out one at a time from the laptop, starting at once and two minutes apart, to numbers that are not saved too.',
+    'The screen shows this list under your answer with every message and one Send button. Nothing has been sent and you send nothing: never write that you are sending, have sent or will send them. Say the list is ready below and that they go out when the owner presses Send. You do not open or read any chat for it: leave read_chat, send_channel and send_message empty unless the list has no messages. After the press they go out one at a time from the laptop, starting at once and two minutes apart, to numbers that are not saved too.',
     'In "reply": one or two short lines that say the list is ready below, then only what the owner should fix or think about first (a wrong link, a claim you cannot back from the knowledge, someone who asked to be left alone, a note in the list). Never repeat the messages.',
     ...rows.map((r, i) => `${i + 1}. ${r.name || 'No name'}, ${r.phone ?? r.email ?? 'no number'}${r.note ? `. Note in the list: ${r.note}` : ''}${r.flag ? `. ${r.flag}` : ''}${r.problem ? `. ${r.problem}` : ''}${r.message ? '' : '. No message under this name'}`),
   ].join('\n');

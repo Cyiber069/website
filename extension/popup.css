@@ -1,14 +1,14 @@
 /* Same palette as the dashboard (public/css/acx.css). The popup cannot load that file, so the values are repeated here once. */
 :root {
-  color-scheme: light;
-  --bg: #FFFFFF; --surface: #F3F6F9; --raised: #E8EEF3; --line: #E1E8EE; --line-strong: #C3CED8;
-  --text: #0A0C0F; --muted: #5B6670;
-  --brand-blue: #AEDFF9; --brand-indigo: #96D6F7; --brand-violet: #8FD0F4;
+  color-scheme: dark;
+  --bg: #07080D; --surface: #0F1018; --raised: #1F2130; --line: #25283A; --line-strong: #393D54;
+  --text: #F3F4F8; --muted: #B1B4C4;
+  --brand-blue: #4F8BFF; --brand-indigo: #7C6BFF; --brand-violet: #A855F7;
   --grad: linear-gradient(135deg, var(--brand-blue) 0%, var(--brand-indigo) 52%, var(--brand-violet) 100%);
-  --grad-strong: linear-gradient(135deg, #AEDFF9 0%, #A2DAF8 52%, #96D6F7 100%);   /* dark text on it, as on the store's buttons */
-  --grad-strong-hover: linear-gradient(135deg, #96D6F7 0%, #92D3F6 52%, #8FD0F4 100%);
-  --accent: #0F6A99; --accent-ink: #0A0C0F;
-  --good: #0B8A5F; --warn: #C2410C; --bad: #C81E3A;
+  --grad-strong: linear-gradient(135deg, #2563EB 0%, #5850EC 52%, #7C3AED 100%);   /* white text 5.2:1 to 5.7:1 */
+  --grad-strong-hover: linear-gradient(135deg, #2F6BF0 0%, #6258EE 52%, #8344F0 100%);
+  --accent: #6C9BFF; --accent-ink: #FFFFFF;
+  --good: #38BDF8; --warn: #FFB224; --bad: #FF6680;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; }

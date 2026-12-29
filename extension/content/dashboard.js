@@ -15,7 +15,7 @@
   if (window.top !== window) return;
 
   const TAG = 'acx-dash';
-  const OPS = new Set(['hello', 'open_tab']);
+  const OPS = new Set(['hello', 'open_tab', 'sync']);
   const reply = (msg) => { try { window.postMessage({ tag: TAG, dir: 'res', ...msg }, location.origin); } catch { /* page gone */ } };
 
   window.addEventListener('message', (e) => {

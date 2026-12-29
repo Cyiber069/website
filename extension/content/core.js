@@ -1083,12 +1083,12 @@
   }
 
   // ---- activity nudges --------------------------------------------------------------------------------------
-  // At most one nudge every 2.5 s, and a change inside that window is never dropped: it sends one more
+  // At most one nudge every second (2.5 s before 0.7.13), and a change inside that window is never dropped: it sends one more
   // nudge at the end of the window, so the last message of a burst is always announced.
   let nudgeAt = 0;
   let nudgeTimer = null;
   function nudge() {
-    const wait = nudgeAt + 2500 - Date.now();
+    const wait = nudgeAt + 1000 - Date.now();
     if (wait <= 0) {
       nudgeAt = Date.now();
       toWorker({ type: 'activity' });

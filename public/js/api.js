@@ -46,7 +46,11 @@ export async function api(path, { method, body, form, quiet401 = false } = {}) {
 }
 
 export const get = (path) => api(path);
-export const post = (path, body = {}) => api(path, { method: 'POST', body });
+// A press that queues a message for the laptop (a send, an Urgent answer, a list): nudge the laptop so it goes now.
+// (extension/content/dashboard.js answers the `sync` op from 0.7.13 on. Nothing answers on a phone, and that is fine.)
+const syncHere = () => { try { window.postMessage({ tag: 'acx-dash', dir: 'req', id: 'sync', op: 'sync' }, location.origin); } catch { /* not in a page */ } };
+const SENDS = /^\/api\/(?:urgent\/|conversations\/|ask(?:\/send|$))/;
+export const post = (path, body = {}) => api(path, { method: 'POST', body }).then((r) => { if (SENDS.test(path)) syncHere(); return r; });
 export const put = (path, body = {}) => api(path, { method: 'PUT', body });
 export const patch = (path, body = {}) => api(path, { method: 'PATCH', body });
 export const del = (path) => api(path, { method: 'DELETE' });

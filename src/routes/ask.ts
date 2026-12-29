@@ -21,7 +21,7 @@ import { emptyTarget, enqueue } from '../pipeline/outbox';
 import { hasApiCredentials } from '../shopify/client';
 import { findOrder, ownerOrderIn, recentOrders } from '../shopify/orders';
 import { findChats, shopNow, type ChatMatch } from './ask-facts';
-import { listBlock, parseSendList, registerList, sameForAll, saveList, type ListEntry } from './ask-list';
+import { MAX_LIST, listBlock, parseSendList, registerList, sameForAll, saveList, type ListEntry } from './ask-list';
 import { hearOwner } from '../speech';
 
 const MAX_TURNS = 12;
@@ -107,7 +107,8 @@ Help them: answer questions about products, orders and rules from the knowledge 
 - When the owner then tells you to message that person, write the whole message in send_message and leave send_channel and send_subject empty. Write it the way our side already writes in that chat, short and natural, pick up where the chat left off and never ask again for something they already said. To a team member, the supplier or a friend write as the owner would, with no shop greeting and no sign off. The owner sends it with one press.
 - You can message people whose number is not saved and who have no chat yet, one or many. When the owner gives a phone number or an email (or several) and what to say, and no chat block, read or order below covers them, put the numbers and addresses in send_to exactly as typed and the full message in send_message (the owner's own words when they gave them, tidied only for spelling). Leave read_chat empty: no chat has to be opened for this. The screen shows it as a send list with one Send button, and the messages go out one at a time from the laptop. Never say you cannot message a number that is not saved, and never say you can only do one at a time.
 - With a "Send list" block below, follow what it says. Set send_list to true when the owner wants those people messaged (send them, message them, do it, go ahead, one at a time). The list and its messages are the owner's own words: you do not rewrite them and you do not need an order number or a chat for any of them.
-- Checkout reminders: the agent does not send them by itself (the owner, 2026-12-28). The owner sends them by hand, as a send list pasted here. Never tell the owner to approve the reminder message on Recovery, and when they ask why reminders are not sending, say that is how they set it and that they can paste the list here.
+- Checkout reminders (the owner, 2026-12-29): the agent sends them by itself once a day at 10pm South African time, by WhatsApp and by email, but only while the owner's reminder message is approved on the Recovery screen (More, then Recovery). It is the owner's own press and you cannot do it for them. When they ask why reminders are not sending, say that message is not approved yet and where the button is. They can also paste a list here to send by hand at any time.
+- You never send anything yourself and you cannot see a message go out. Never write "I'm sending", "sent" or "I will send". A draft or a list waits for the owner's Send press. When the owner asks whether messages went out, answer only from what the chat above says about that list or draft (not sent yet, started, how many sent). If it says not sent yet, say plainly that nothing has gone out and that the Send button is on the list card above.
 - When the owner names someone on email or TikTok and no chat block is below, say you could not find that chat and ask for the phone number, the TikTok name or the order number.
 - "Latest orders" below is from Shopify, read just now. Use it for questions about orders and sales. You see only those orders: say so when asked about a whole week or month, and point to Shopify for exact totals.
 - Pictures labelled as frames from the owner's video are in time order, spread over the whole clip. Read them as one video: say what happens from start to end, then answer. "What is said in the owner's video" is its sound written out. Put the two together. With no such block you did not hear the sound: say so when the answer may depend on what was said.
@@ -155,6 +156,25 @@ export function register(r: Router): void {
     for (const [ago, t] of [...ownerTurns].reverse().slice(0, 4).entries()) {
       const found = parseSendList(t.text, settings.store.default_country);
       if (found.length > 1 || found[0]?.message) { pasted = found; pastedNow = t === last; pastedBefore = ago === 1; break; }
+    }
+    // A list with a message for everyone needs no thinking: the card comes straight from the owner's own words, at once.
+    // (It used to wait for a whole model call, and the model sometimes answered "I can't see a question" with no card.)
+    // Two people or more: one person line with words under it can just as well be a question about that person.
+    const goList = pasted.length > 1 && pasted.every((e) => e.message) && !images.length && !sound
+      && (pastedNow || (pastedBefore && LIST_GO.test(last.text) && !ownerOrderIn(last.text)));
+    if (goList) {
+      const list = await saveList(c.db, pasted, c.now);
+      const off = list.rows.filter((x) => x.blocked || x.problem).length;
+      const noted = list.rows.filter((x) => x.note && !x.blocked && !x.problem).length;
+      const unsafe = pasted.map((e) => bankAskWarning(e.message)).find(Boolean);
+      const reply = [
+        `Your list of ${list.rows.length} is ready below. Nothing has been sent yet. Check each message, then press Send and they go out one at a time, two minutes apart.`,
+        off ? `${off} cannot be sent (see the line under the name).` : '',
+        noted ? `${noted} ${noted === 1 ? 'has' : 'have'} a note from your list, so ${noted === 1 ? 'it is' : 'they are'} not ticked. Tick to send anyway.` : '',
+        pasted.length >= MAX_LIST ? `A list holds ${MAX_LIST} people at most. If you pasted more, paste the rest when these have gone.` : '',
+        unsafe || '',
+      ].filter(Boolean).join('\n\n');
+      return json({ reply, learned: null, customer_reply: '', made: null, send: null, list, used: { heard: false, shop: false, chats: [], orders: 0, order: null }, heard: '' });
     }
     // The order the owner named, newest message first: looked up in Shopify so the agent knows who it is and what they bought.
     // An order from an earlier message counts only while the last message names nobody else: "tell Sam ..." after a talk
@@ -294,6 +314,10 @@ export function register(r: Router): void {
         : typedNow.length ? typedNow : !pasted.length && message && a.send_to ? sameForAll(String(a.send_to), message, owned.join('\n'), settings.store.default_country) : [];
       if (people.length) list = await saveList(c.db, people, c.now);
       else if (message && a.send_to) reply += '\n\nI did not line up a message: type the phone number or email in your own message and I will.';
+    }
+    // The model said a list or a draft is ready but nothing was lined up (the owner, 2026-12-29: "Press Send on the list" with no list on the screen).
+    if (!send && !list && !made && LIST_GO.test(last.text) && /\bpress(?:ing)? send\b|\bsend button\b|\blist (?:is )?(?:ready )?below\b|\b(?:i'm|i am) sending\b/i.test(reply) && !/\babove\b/i.test(reply)) {
+      reply = 'Nothing is lined up and nothing was sent: I could not read people and messages out of that. Paste the list again with each person on their own line (name, then number or email) and their message under it, and a Send button comes up.';
     }
     const unsafe = bankAskWarning(send?.message || String(a.customer_reply ?? ''));
     if (unsafe) reply += `\n\n${unsafe}`;

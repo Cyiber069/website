@@ -1224,6 +1224,23 @@ async function homeReached(lane) {
   await store.sessionSet('return_tries', tries).catch(() => {});
 }
 
+/**
+ * The owner's Paxora checkout dashboard, kept open as one more pinned tab next to the channel tabs
+ * (the owner, 2026-12-29). The agent only opens it: it never reads it or clicks in it. A tab we opened
+ * that Paxora moved to a sign in page on another address is still ours, so no second one is opened.
+ */
+const PAXORA = 'https://app.paxora.io/';
+async function ensurePaxora(serverUrl) {
+  if (/^https?:\/\/(?:127\.0\.0\.1|localhost)\b/.test(String(serverUrl || ''))) return; // a local test server: no real sites
+  try {
+    if ((await chrome.tabs.query({ url: 'https://*.paxora.io/*' })).length) return;
+    const opened = await store.sessionGet('opened_tabs', {});
+    if (opened.paxora) { try { await chrome.tabs.get(opened.paxora); return; } catch { /* closed: open it again */ } }
+    opened.paxora = (await chrome.tabs.create({ url: PAXORA, active: false, pinned: true })).id;
+    await store.sessionSet('opened_tabs', opened);
+  } catch { /* a tab that would not open is tried again on the next tick */ }
+}
+
 async function ensureTab(lane, autoOpen) {
   let tab = await findTab(lane);
   if (!tab) {
@@ -1604,6 +1621,7 @@ async function syncOnce() {
   }
 
   const probed = await probeAll(st.auto_open_tabs && !paused, wake ? T.wake_probe_ms : PROBE_MS);
+  if (st.auto_open_tabs && !paused) await ensurePaxora(st.auth?.server_url);
   if (wake) {
     for (const lane of lanes) {
       const i = probed[lane.id]?.info;
@@ -1964,6 +1982,8 @@ async function dashMessage(msg, sender) {
     if (!lane) return { ok: false, error: 'unknown_lane' };
     return openTab(lane, { focus: true });
   }
+  // The owner pressed Send on the dashboard on this laptop: fetch the job now, not at the next 20 s sync.
+  if (msg.op === 'sync') { syncSoon(0); return { ok: true }; }
   return { ok: false, error: 'unknown_op' };
 }
 

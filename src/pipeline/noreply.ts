@@ -47,3 +47,10 @@ export function signOffReply(body: string, lastShop: string | null | undefined, 
   const lines = !/\b(?:thanks?|thank (?:you|u)|thx|ty|cheers|ta)\b/i.test(body) ? NOTED : aboutOrder ? WELCOME_ORDER : WELCOME;
   return lines[Math.floor(Math.random() * lines.length)]!;
 }
+
+/**
+ * The name to store for a chat. A number that is not saved in WhatsApp shows as its own title: that never wipes a
+ * name the owner gave the person (a send list, a thank you by order number).
+ */
+export const nameToStore = (reported: string, title: string, stored: string | null | undefined): string =>
+  reported || (stored && /^[+\d][\d\s().-]{5,}$/.test(title) ? '' : title);

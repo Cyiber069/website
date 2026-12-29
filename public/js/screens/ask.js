@@ -157,7 +157,7 @@ export default {
     // A send list: the people the owner pasted, each with their message. One press, then they go out one at a time from the laptop.
     const LIVE = ['waiting', 'sending'];
     const when = (ts) => new Date(ts).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
-    const rowState = (s) => !s || s.state === 'new' ? 'Left out. You did not tick this one' : s.state === 'sent' ? 'Sent' : s.state === 'sending' ? 'Sending now' : s.state === 'stopped' ? 'Stopped, not sent'
+    const rowState = (s, r) => !s || s.state === 'new' ? (/^These exact words/.test(r?.flag || '') ? 'Not sent again' : 'Left out. You did not tick this one') : s.state === 'sent' ? 'Sent' : s.state === 'sending' ? 'Sending now' : s.state === 'stopped' ? 'Stopped, not sent'
       : s.state === 'waiting' ? `${s.at - Date.now() < 90_000 ? 'Next up' : `Waiting, goes about ${when(s.at)}`}${s.why ? `. ${s.why}` : ''}` : `Not sent. ${s.why}`;
     function listCard(l, i, readOnly) {
       const who = (r) => `${r.name || 'No name'} · ${r.phone || r.email || 'no number'}`;
@@ -166,7 +166,7 @@ export default {
         const st = l.states || [];
         const sent = st.filter((s) => s.state === 'sent').length; const live = st.filter((s) => LIVE.includes(s.state)).length; const total = st.filter((s) => s.state !== 'new').length;
         return html`<div class="msg msg--agent"><span class="msg__by">Send list · ${sent} of ${total} sent</span>
-          <div class="bubble">${l.rows.map((r, j) => html`<div style="margin-bottom:10px"><strong>${who(r)}</strong><br><span class="meta">${rowState(st[j])}${r.flag ? ` · ${r.flag}` : ''}</span></div>`)}
+          <div class="bubble">${l.rows.map((r, j) => html`<div style="margin-bottom:10px"><strong>${who(r)}</strong><br><span class="meta">${rowState(st[j], r)}${r.flag ? ` · ${r.flag}` : ''}</span></div>`)}
           ${live ? html`<p class="meta">${l.hold || 'They go out one at a time from the laptop, two minutes apart. Keep it on with WhatsApp open.'}</p>` : ''}</div>
           ${live && !readOnly ? html`<div class="wrap"><button type="button" class="btn btn--ghost btn--sm" data-list-stop="${i}">Stop the rest</button></div>` : ''}</div>`;
       }
@@ -175,7 +175,7 @@ export default {
       return html`<div class="msg msg--agent"><span class="msg__by">Send list · ${l.rows.length} ${l.rows.length === 1 ? 'person' : 'people'}</span>
         ${l.rows.map((r, j) => { const off = r.blocked || Boolean(r.problem) || !(r.phone || r.email); return html`<div class="bubble" style="display:grid;gap:6px">
           <label><input type="checkbox" data-list-pick="${i}:${j}" ${r.pick && !off ? raw('checked') : ''} ${off ? raw('disabled') : ''}> <strong>${who(r)}</strong> <span class="meta">${r.email && !r.phone ? 'email' : 'WhatsApp'}</span></label>
-          ${r.problem || r.flag || r.note ? html`<span class="meta">${[r.problem, r.flag, r.note ? `Your note: ${r.note}. Tick to send anyway.` : ''].filter(Boolean).join(' · ')}</span>` : ''}
+          ${r.problem || r.flag || r.note || r.info ? html`<span class="meta">${[r.problem, r.flag, r.note ? `Your note: ${r.note}. Tick to send anyway.` : '', r.info || ''].filter(Boolean).join(' · ')}</span>` : ''}
           ${r.email && !r.phone ? html`<label class="sr-only" for="ask-ls-${i}-${j}">Subject</label><input class="input" id="ask-ls-${i}-${j}" data-list-sub="${i}:${j}" value="${r.subject || 'A quick message from ACX Ebikes'}" maxlength="150">` : ''}
           <label class="sr-only" for="ask-lt-${i}-${j}">Message to ${r.name || 'this person'}</label><textarea class="input" id="ask-lt-${i}-${j}" data-list-text="${i}:${j}" rows="${Math.min(12, Math.max(3, Math.ceil(r.message.length / 30) + 1))}" maxlength="3000" placeholder="No message yet. Type it here.">${r.message}</textarea></div>`; })}
         <span class="meta">They start as soon as you press Send, two minutes apart.</span>
@@ -252,7 +252,7 @@ export default {
       const turns = chat.slice(chat.findLastIndex((m) => m.mark) + 1).filter((m) => !m.error);
       const mine = turns.pop();
       const away = turns.length && mine.at - (turns[turns.length - 1].at || 0) > HOUR;
-      const text = (m) => (m.from === 'agent' && m.send ? `${m.text}\n\nMessage drafted for ${m.send.conversation || m.send.read ? m.send.name : `order ${m.send.order}`} (${m.send.state === 'sent' ? 'sent' : 'not sent yet'}): ${m.send.message}` : m.from === 'agent' && m.list ? `${m.text}\n\nA send list of ${m.list.rows.length} people was shown to the owner (${m.list.state === 'started' ? 'they pressed Send, it is going out one at a time' : m.list.state === 'dropped' ? 'they chose not to send it' : 'not sent yet, it waits for their press'}).` : m.from === 'agent' && m.customer_reply ? `${m.text}\n\nReply to copy: ${m.customer_reply}` : m.heard ? `${m.text}\n\nSaid in the video I added: ${m.heard}` : m.text);
+      const text = (m) => (m.from === 'agent' && m.send ? `${m.text}\n\nMessage drafted for ${m.send.conversation || m.send.read ? m.send.name : `order ${m.send.order}`} (${m.send.state === 'sent' ? 'sent' : 'not sent yet'}): ${m.send.message}` : m.from === 'agent' && m.list ? `${m.text}\n\nA send list of ${m.list.rows.length} people was shown to the owner (${m.list.state === 'started' ? `they pressed Send. Right now: ${m.list.rows.map((r, j) => `${r.name || r.phone || r.email} ${({ sent: 'sent', sending: 'sending now', waiting: 'waiting its turn', failed: 'NOT sent', stopped: 'stopped', new: 'left out' })[m.list.states?.[j]?.state] || 'waiting'}${m.list.states?.[j]?.why ? ` (${m.list.states[j].why})` : ''}`).join(', ')}${m.list.hold ? `. ${m.list.hold}` : ''}` : m.list.state === 'dropped' ? 'they chose not to send it' : 'not sent yet, it waits for their press'}).` : m.from === 'agent' && m.customer_reply ? `${m.text}\n\nReply to copy: ${m.customer_reply}` : m.heard ? `${m.text}\n\nSaid in the video I added: ${m.heard}` : m.text);
       return [...turns.slice(away ? -2 : -6), mine].map((m) => ({ from: m.from, text: text(m) }));
     }
     /** Wait for the laptop: it picks the job up within about 20 seconds. The server says when it took too long. */
