@@ -7,6 +7,7 @@ import { DAY, HOUR, MIN } from '../lib/time';
 import { all, clip } from '../lib/db';
 import { logEvent } from '../lib/events';
 import { emptyTarget, enqueue } from '../pipeline/outbox';
+import { alertOwner } from '../pipeline/alerts';
 import { adminGraphQL, hasApiCredentials } from './client';
 import { DPD_UK, TRACK_PAGE } from './orders';
 import { toE164 } from './phone';
@@ -14,6 +15,8 @@ import { toE164 } from './phone';
 export const SHIPPED_SUBJECT = 'Your ACX order has shipped';
 const EVERY = 30 * MIN;
 const MAX_PER_RUN = 10;
+/** How far back a look reaches after Shopify could not be read: the owner needs time to notice and fix it, and the buyers are still thanked. */
+const LOOK_BACK = 3 * DAY;
 
 export interface ShippedOrder {
   name: string; createdAt?: string; email: string | null; phone: string | null; cancelledAt: string | null;
@@ -72,15 +75,21 @@ export async function shippedTick(env: Env, now: number): Promise<boolean> {
   await setState(db, 'shipped_at', now);
   // The first run only marks the start: orders from before the feature existed are never messaged.
   if (!last) { await setState(db, 'shipped_ok', now); return false; }
-  // Look back to the last look Shopify answered, not the last try, so a look that failed loses no order (a day at most).
-  const since = Math.max(await getState<number>(db, 'shipped_ok', 0), now - DAY) - 5 * MIN;
+  // Look back to the last look Shopify answered, not the last try, so a look that failed loses no order (three days at most).
+  const lastOk = await getState<number>(db, 'shipped_ok', 0);
+  const since = Math.max(lastOk, now - LOOK_BACK) - 5 * MIN;
   let shipped: ShippedOrder[]; let fresh: ShippedOrder[];
   try {
     // The time goes in single quotes: Shopify ignores the time of day on an unquoted one.
     shipped = (await adminGraphQL<{ orders: { nodes: ShippedOrder[] } }>(env, QUERY, { q: `fulfillment_status:shipped updated_at:>='${new Date(since - HOUR).toISOString()}'` })).orders?.nodes ?? [];
     fresh = (await adminGraphQL<{ orders: { nodes: ShippedOrder[] } }>(env, QUERY, { q: `created_at:>='${new Date(since).toISOString()}'` })).orders?.nodes ?? [];
   } catch (err) {
-    await logEvent(db, { level: 'warn', type: 'order_messages', message: `Could not read new orders from Shopify, so no thank you or shipped message went out this time. Trying again in 30 minutes. (${clip(err instanceof Error ? err.message : String(err), 120)})` });
+    const why = clip(err instanceof Error ? err.message : String(err), 600);
+    await logEvent(db, { level: 'warn', type: 'order_messages', message: `Could not read new orders from Shopify, so no thank you or shipped message went out this time. Trying again in 30 minutes. ${why}` });
+    // Two hours of this is not a blip: the owner is told once a day, on their phone, with the fix. (It once failed for
+    // every order for days and nobody knew, because a look with no new order in it still "worked".)
+    if (now - lastOk > 2 * HOUR && now - (await getState<number>(db, 'shipped_alert_at', 0)) > DAY
+      && (await alertOwner(env, settings, { kind: 'stuck', title: 'Thank you messages are not going out', body: `Shopify will not let the agent read your orders, so buyers get no thank you or shipped message and the agent cannot look an order up. ${why}`, path: '/#/connections' }))) await setState(db, 'shipped_alert_at', now);
     return true;
   }
   // The messages to send: shipped first, then one thank you per new order. WhatsApp first, else email.

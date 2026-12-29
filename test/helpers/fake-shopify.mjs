@@ -16,7 +16,7 @@ const json = (res, status, body) => {
 };
 
 export async function startFakeShopify() {
-  const state = { requests: [], taken: new Set(), orders: [], failOrders: false };
+  const state = { requests: [], taken: new Set(), orders: [], failOrders: false, denyOrders: false };
   const server = createServer((req, res) => {
     let raw = '';
     req.on('data', (c) => { raw += c; });
@@ -28,6 +28,7 @@ export async function startFakeShopify() {
       let body = {};
       try { body = JSON.parse(raw || '{}'); } catch { /* empty */ }
       const query = String(body.query || '');
+      if (/AcxShop\b/.test(query)) { state.requests.push({ path, op: 'shop' }); json(res, 200, { data: { shop: { name: 'Fake Shop' } } }); return; }
       if (/AcxDiscountCollections/.test(query)) {
         state.requests.push({ path, op: 'collections' });
         json(res, 200, { data: {
@@ -51,6 +52,8 @@ export async function startFakeShopify() {
         const q = String(body.variables?.q || '');
         state.requests.push({ path, op: 'orders', q });
         if (state.failOrders) { json(res, 500, { errors: 'Internal Server Error' }); return; }
+        // What Shopify answers when the app has read_orders but no protected customer data access (new apps since 10 December 2026).
+        if (state.denyOrders) { json(res, 200, { errors: [{ message: 'This app is not approved to access the Order object. See https://shopify.dev/docs/apps/launch/protected-customer-data for more details.', extensions: { code: 'ACCESS_DENIED' }, path: ['orders'] }] }); return; }
         const name = /name:#?(\d+)/.exec(q)?.[1];
         const from = Date.parse(/created_at:>='([^']+)'/.exec(q)?.[1] ?? '') || 0;
         const nodes = state.orders.filter((o) => (name ? o.name.replace(/\D/g, '') === name : true) && Date.parse(o.createdAt) >= from && (/fulfillment_status:shipped/.test(q) ? o.fulfillments.length > 0 : true));

@@ -65,6 +65,7 @@ Use **Voice** and its playground to see how it replies before it talks to real c
 3. On Versions set App URL to `https://shopify.dev/apps/default-app-home`, Webhooks API version `2026-10`, and Scopes `read_orders,read_all_orders,read_customers,read_products,write_discounts` (`write_discounts` lets the **Discount codes** screen make codes for you).
 4. Press **Release**, then **Release** again.
 5. On the app overview press **Install app**, pick the store, **Install**.
+5a. In the app's **Settings, Access requests, Protected customer data access** press **Manage**, tick customer data with name, email, phone and address, then **Request access** (it is given at once). Without this Shopify refuses every order: no thank you, no shipped message, no order lookup. If the page says it is included by default there is nothing to do.
 6. In the app's Settings copy the **Client ID** and **Client secret**.
 7. Paste both in the dashboard under **Connections, Shopify**. Save, then **Test**.
 

@@ -94,6 +94,28 @@ describe('order messages', () => {
     expect(rows[0].channel).toBe('gmail');
   });
 
+  it('says how to fix it when Shopify will not show orders, tells the owner, and still thanks the buyer a day and a half later', async () => {
+    const name = `#${60000 + Math.floor(Math.random() * 9999)}`;
+    const HOUR = 60 * MIN;
+    // Shopify last answered 40 hours ago. The order came in 30 hours ago and every look since was refused.
+    await sql(`UPDATE settings SET value = ? WHERE key = 'state:shipped_ok'`, [JSON.stringify(Date.now() - 40 * HOUR)]);
+    await sql(`DELETE FROM settings WHERE key IN ('state:shipped_alert_at', 'state:alert_last:stuck')`);
+    shop.state.orders = [order(name, { createdAt: new Date(Date.now() - 30 * HOUR).toISOString() })];
+    shop.state.denyOrders = true;
+    await due(); await cron();
+    expect(await queued(`thanks:${name}`)).toHaveLength(0);
+    const warn = (await sql(`SELECT message FROM events WHERE type = 'order_messages' AND level = 'warn' ORDER BY ts DESC LIMIT 1`)).data.results[0].message;
+    expect(warn).toContain('Protected customer data access'); // where to click
+    expect(warn).toContain('not approved to access the Order object'); // Shopify's own words, whole
+    expect((await sql(`SELECT value FROM settings WHERE key = 'state:shipped_alert_at'`)).data.results).toHaveLength(1); // the owner was told
+    expect((await api('/api/connections/shopify/test', { method: 'POST' })).data.orders_error).toContain('Protected customer data access');
+    // The owner switches the access on: the buyer from 30 hours ago still gets their thank you.
+    shop.state.denyOrders = false;
+    await due(); await cron();
+    expect(await queued(`thanks:${name}`)).toHaveLength(1);
+    expect((await api('/api/connections/shopify/test', { method: 'POST' })).data.orders_error).toBeUndefined();
+  });
+
   it('Ask the agent writes a message for the order the owner names, and it goes out only on Send', async () => {
     const n = 212000 + Math.floor(Math.random() * 999);
     shop.state.orders = [order(`#${n}`, { email: 'pat@example.com' })];

@@ -19,7 +19,7 @@ export async function logEvent(db: D1Database, e: EventInput): Promise<void> {
       db,
       'INSERT INTO events (ts, level, type, channel, conversation_id, message, data) VALUES (?, ?, ?, ?, ?, ?, ?)',
       Date.now(), e.level ?? 'info', e.type, e.channel ?? null, e.conversation_id ?? null,
-      clip(e.message, 400), JSON.stringify(e.data ?? {}),
+      clip(e.message, 700), JSON.stringify(e.data ?? {}),
     );
   } catch (err) {
     console.error('logEvent failed', err);

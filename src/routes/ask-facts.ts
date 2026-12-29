@@ -67,7 +67,7 @@ export async function shopNow(env: Env, now: number): Promise<string> {
   const blocker = liveBlocker(settings);
   lines.push(`Checkout reminders: ${blocker ? `not sending for real because ${blocker}` : `live, every day at ${settings.recovery.send_hour_london}:00 UK time, about ${Math.round((settings.recovery.spacing_seconds[0] ?? 120) / 60)} minutes apart, to the unfinished checkouts from Shopify and from Paxora. People from Paxora get WhatsApp only because Paxora emails them itself`}.`);
   lines.push(paxoraLine(await paxoraStatus(db), now));
-  if (problems.length) lines.push(`Warnings in the last day, newest first:\n${problems.map((p) => `  - ${ago(now - p.ts)} ago: ${clip(p.message, 180)}`).join('\n')}`);
+  if (problems.length) lines.push(`Warnings in the last day, newest first:\n${problems.map((p) => `  - ${ago(now - p.ts)} ago: ${clip(p.message, 700)}`).join('\n')}`);
   return lines.join('\n');
 }
 

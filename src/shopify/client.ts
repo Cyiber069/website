@@ -176,15 +176,28 @@ export async function adminGraphQL<T>(env: Env, query: string, variables: Record
     }
     if (errors.length && !body.data) {
       // With data present the errors are field redactions (protected customer data): the rest is still usable.
-      if (errors.some((e) => e.extensions?.code === 'ACCESS_DENIED')) {
-        throw new ShopifyError('missing_scope', 'The Shopify app is missing a permission. It needs read_orders and read_customers, then install the app again.');
-      }
+      const denied = errors.find((e) => e.extensions?.code === 'ACCESS_DENIED' || /access denied|not approved/i.test(e.message ?? ''));
+      if (denied) throw new ShopifyError('missing_scope', deniedMessage(denied.message ?? ''));
       throw new ShopifyError('graphql_error', `Shopify could not run the request: ${errors[0]!.message.slice(0, 200)}`);
     }
     if (!body.data) throw new ShopifyError('graphql_error', 'Shopify sent an empty answer.');
     return body.data;
   }
   throw new ShopifyError('busy', 'Shopify is busy right now. Try again in a minute.');
+}
+
+/** How to switch on customer data for the app: the same words on Connections, in the warnings and in the owner's alert. */
+export const CUSTOMER_DATA_FIX = 'Fix: in the Shopify Dev Dashboard open the app, then Settings, Access requests, Protected customer data access, Manage. Tick customer data with name, email, phone and address, then press Request access.';
+
+/**
+ * What Shopify refused, with the fix. Shopify's own sentence is kept because it names the field or the permission:
+ * the old fixed line ("it needs read_orders and read_customers") sent the owner to permissions the app already had.
+ * Since 10 December 2026 an app also needs "protected customer data access" before it may read an order at all.
+ */
+export function deniedMessage(said: string): string {
+  const words = said.replace(/\s+/g, ' ').trim().slice(0, 220);
+  if (/not approved|protected customer|customer data/i.test(words)) return `Shopify will not let the app read orders and customer details. ${CUSTOMER_DATA_FIX} (Shopify said: ${words})`;
+  return `The Shopify app is missing a permission.${words ? ` Shopify said: ${words}` : ' It needs read_orders and read_customers, then install the app again.'}`;
 }
 
 // ---- abandoned checkouts -----------------------------------------------------------------------------
@@ -281,6 +294,8 @@ export interface ConnectionTest {
   checkouts?: number;
   /** Permissions the agent needs that the app does not have (src/shopify/client.ts NEEDED_SCOPES). */
   missing_scopes?: string[];
+  /** Why orders cannot be read, when Shopify refuses them: no thank you, no shipped message, no order lookup. */
+  orders_error?: string;
   error?: string;
 }
 
@@ -289,6 +304,8 @@ export interface ConnectionTest {
  * discount code collections, discounts to make creator codes. read_all_orders lets it see orders older than 60 days.
  */
 export const NEEDED_SCOPES = ['read_orders', 'read_all_orders', 'read_customers', 'read_products', 'write_discounts'];
+
+const ORDERS_CHECK = 'query AcxOrdersCheck { orders(first: 3, reverse: true) { nodes { name email phone shippingAddress { phone } } } }';
 
 /** Proves the saved details work end to end: token, store name, and the exact query the daily run uses. */
 export async function testConnection(env: Env): Promise<ConnectionTest> {
@@ -305,7 +322,15 @@ export async function testConnection(env: Env): Promise<ConnectionTest> {
       missing = NEEDED_SCOPES.filter((s) => !have.has(s) && !(s.startsWith('read_') && have.has(s.replace('read_', 'write_'))));
     } catch { missing = undefined; }
     const recent = await fetchAbandonedCheckouts(env, Date.now() - 48 * 60 * MIN, 1).catch(() => [] as unknown[]);
-    return { ok: true, shop_name: shop.shop.name, checkouts: recent.length, ...(missing ? { missing_scopes: missing } : {}) };
+    // Reading an order is what the thank you, the shipped message and "where is my order" all need. Shopify can
+    // refuse it while everything above works (the app has the permission but not the customer data access).
+    let ordersError: string | undefined;
+    try {
+      const got = await adminGraphQL<{ orders: { nodes: { name: string; email: string | null; phone: string | null; shippingAddress: { phone: string | null } | null }[] } }>(env, ORDERS_CHECK);
+      const o = got.orders.nodes;
+      if (o.length && o.every((x) => !x.email && !x.phone && !x.shippingAddress?.phone)) ordersError = `Shopify hides the phone and email on orders, so no message can go to a buyer. ${CUSTOMER_DATA_FIX}`;
+    } catch (err) { ordersError = err instanceof ShopifyError ? err.message : 'Orders could not be read from Shopify.'; }
+    return { ok: true, shop_name: shop.shop.name, checkouts: recent.length, ...(missing ? { missing_scopes: missing } : {}), ...(ordersError ? { orders_error: ordersError } : {}) };
   } catch (err) {
     if (err instanceof ShopifyError) return { ok: false, error: err.message };
     console.error('shopify test failed', err);
