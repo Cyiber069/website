@@ -85,6 +85,18 @@ describe('Paxora checkouts from the laptop', () => {
     expect(linked.map((r: any) => [r.name, r.phone_e164])).toEqual(expect.arrayContaining([['Link One', '+447700900406'], ['Link Two', '+447700900407'], ['Dash Link', '+447700900408']]));
     expect(linked.find((r: any) => r.name === 'Dash Link').recovery_url).toBeNull();
     await sql(`DELETE FROM checkouts WHERE name LIKE '%Link%'`);
+    // Someone already messaged who leaves a NEW checkout weeks later (a later date on the page) gets a row of their own.
+    await sql(`UPDATE checkouts SET status = 'messaged', created_at_shop = ? WHERE name = 'Sam Rider'`, [Date.now() - 40 * 24 * HOUR]);
+    expect((await report({ state: 'ready', people: [person()] })).data.added).toBe(1);
+    expect((await rows()).filter((r: any) => r.name === 'Sam Rider').map((r: any) => r.status).sort()).toEqual(['messaged', 'new']);
+    expect((await report({ state: 'ready', people: [person()] })).data.added).toBe(0); // and from then on it is that one row
+    // The laptop was closed overnight: a new person with no date counts from the last good read, not as old backlog.
+    await sql(`UPDATE settings SET value = json_set(value, '$.ok_at', ?) WHERE key = 'state:paxora'`, [Date.now() - 13 * HOUR]);
+    await report({ state: 'ready', people: [person({ name: 'Night Owl', first_name: 'Night', phone: '07700 900409', email: '', started: 0 })] });
+    const owl = (await rows()).find((r: any) => r.name === 'Night Owl').created_at_shop;
+    expect(owl).toBeGreaterThan(Date.now() - 14 * HOUR);
+    expect(owl).toBeLessThan(Date.now() - 12 * HOUR);
+    await sql(`DELETE FROM checkouts WHERE name = 'Night Owl' OR (name = 'Sam Rider' AND status = 'messaged')`);
     // Someone on the list for longer than two weeks is still the same row, not a new person.
     await sql(`UPDATE checkouts SET first_seen_at = ? WHERE name = 'New Face'`, [Date.now() - 20 * 24 * HOUR]);
     expect((await report({ state: 'ready', people: [person({ name: 'New Face', first_name: 'New', phone: '07700 900405', email: '', started: 0 })] })).data.added).toBe(0);

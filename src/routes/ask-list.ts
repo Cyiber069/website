@@ -33,12 +33,16 @@ const NOT_A_NAME = /^(?:order|kit|bundle|battery|tracking|ref|code|link|tel|phon
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
 const plain = (t: string) => t.replace(/\s*[\u2014\u2013]\s*/g, ', ').trim();
 
-/** "Logan Fowlke, +44 7384 299909 (check stock first)" or "Sam, email sam@x.com": a person, not a sentence. */
+/** Words of a sentence, never of a name: "call us on 07..." is a line of a message, not a person. */
+const SENTENCE_WORD = /^(?:us|on|at|call|message|text|me|you|your|our|or|is|the|to|here|link)$/i;
+
+/** "Sam Rider, +44 7700 900111 (check stock first)" or "Sam, email sam@example.com": a person, not a sentence. */
 function header(line: string, country: string): Omit<ListEntry, 'message'> | null {
   // A comma or a full stop left at the end of the line is not part of the number: with one there the person was
   // missed, and their line and message went into the message of the person above.
   const tidy = (t: string) => t.trim().replace(/[\s,;:.]+$/, '');
-  let s = tidy(line);
+  // "1. Sam Rider ..." or "- Sam Rider ...": the list mark is not part of the name.
+  let s = tidy(line).replace(/^\s*(?:\d{1,2}[.)]|[-•*])\s+(?=\p{L})/u, '');
   if (!s || s.length > 400) return null;
   let note = ''; let info = '';
   s = tidy(s.replace(/\(([^()]{1,300})\)?\s*$/, (_m, n: string) => { note = n.trim(); return ''; }));
@@ -51,7 +55,12 @@ function header(line: string, country: string): Omit<ListEntry, 'message'> | nul
   let lead = s.slice(0, hit.index); let rest = s.slice(hit.index + hit[0].length);
   const tail = /^\s*[.,;:|-]\s+(\S.*)$/.exec(rest);
   const words = lead.replace(/\([^()]*\)/g, ' ').replace(/[\s,:;|•*\-.]+/g, ' ').trim().split(' ').filter(Boolean);
-  const named = Boolean(ph) && words.length >= 1 && words.length <= 4 && /^\p{Lu}/u.test(words[0]!) && words.every((w) => /^\p{Lu}/u.test(w) || /^(?:de|van|der|den|von|la|le|el|al|bin|da|di|du|o)$/.test(w)) && !NOT_A_NAME.test(words[0]!);
+  // Capitals as a name is written, or any letters when the line is plainly built like a list row: a bracket or a
+  // comma between the name and the number. (A name typed in small letters or in another script was not seen as a
+  // person, and that person's line and message went to the person above.)
+  const built = /[),]\s*$/.test(lead);
+  const named = words.length >= 1 && words.length <= 5 && !NOT_A_NAME.test(words[0]!) && !words.some((w) => SENTENCE_WORD.test(w))
+    && (words.every((w) => /^\p{Lu}/u.test(w) || /^(?:de|van|der|den|von|la|le|el|al|bin|da|di|du|o)$/.test(w)) || (built && words.every((w) => /^\p{L}[\p{L}'’.-]*$/u.test(w))));
   const tailed = Boolean(tail) && named;
   if (tailed) {
     lead = lead.replace(/\(([^()]{1,80})\)/g, (_m, n: string) => { info = n.trim(); return ' '; });
@@ -64,7 +73,7 @@ function header(line: string, country: string): Omit<ListEntry, 'message'> | nul
   const edge = tailed || hit.index === 0 || hit.index + hit[0].length === s.length || s.slice(0, hit.index).trim().length <= 3;
   // The number or email stands at the start or the end of the line, as in a list. In the middle it is a sentence.
   if (!edge) return null;
-  if (name.length > 50 || name.split(' ').length > 5 || /[!?]/.test(name) || /\b(?:us|on|at|call|message|text|me|you|your|our|or|is|the|to|here|link)\b/i.test(name)) return null;
+  if (name.length > 50 || name.split(' ').length > 5 || /[!?]/.test(name) || name.split(' ').some((w) => SENTENCE_WORD.test(w))) return null;
   const phone = ph ? toE164(hit[0], null, country) : null;
   return { name, phone, email: em ? hit[0].toLowerCase() : null, note, info, problem: ph && !phone ? 'That number does not look complete' : '' };
 }
@@ -131,10 +140,12 @@ async function loadList(db: D1Database, id: unknown, now: number): Promise<Saved
 }
 
 /** The list as facts for the model, so its answer fits the card the screen shows. */
-export function listBlock(rows: ListRow[]): string {
+export function listBlock(rows: ListRow[], earlier = false): string {
   return [
-    `# Send list (${rows.length} ${rows.length === 1 ? 'person' : 'people'}, read from the owner's own message)`,
-    'The screen shows this list under your answer with every message and one Send button. Nothing has been sent and you send nothing: never write that you are sending, have sent or will send them. Say the list is ready below and that they go out when the owner presses Send. You do not open or read any chat for it: leave read_chat, send_channel and send_message empty unless the list has no messages. After the press they go out one at a time from the laptop, starting at once and two minutes apart, to numbers that are not saved too.',
+    `# Send list (${rows.length} ${rows.length === 1 ? 'person' : 'people'}, read from the owner's own message${earlier ? ', already started' : ''})`,
+    earlier
+      ? 'The owner pasted this list earlier and has already pressed Send on it. How each message is going is in your own turn above ("Right now: ..."): answer from that. Never write that nothing was sent, never offer this list again and never write that you are sending or have sent anything yourself.'
+      : 'The screen shows this list under your answer with every message and one Send button. Nothing has been sent and you send nothing: never write that you are sending, have sent or will send them. Say the list is ready below and that they go out when the owner presses Send. You do not open or read any chat for it: leave read_chat, send_channel and send_message empty unless the list has no messages. After the press they go out one at a time from the laptop, starting at once and two minutes apart, to numbers that are not saved too.',
     'In "reply": one or two short lines that say the list is ready below, then only what the owner should fix or think about first (a wrong link, a claim you cannot back from the knowledge, someone who asked to be left alone, a note in the list). Never repeat the messages.',
     ...rows.map((r, i) => `${i + 1}. ${r.name || 'No name'}, ${r.phone ?? r.email ?? 'no number'}${r.note ? `. Note in the list: ${r.note}` : ''}${r.flag ? `. ${r.flag}` : ''}${r.problem ? `. ${r.problem}` : ''}${r.message ? '' : '. No message under this name'}`),
   ].join('\n');

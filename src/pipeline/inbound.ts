@@ -152,6 +152,7 @@ export const normBody = (text: string): string => text.replace(/\s+/g, ' ').trim
 /** Customer content quoted inside the brain's notes: one line, no quotes or tags that could end the quote or the block. */
 export const quotedContent = (text: string, max = 700): string => clip(text.replace(/["“”]/g, "'").replace(/[<>]/g, ' ').replace(/\s+/g, ' ').trim(), max);
 
+const OLD_STAND_IN = '[sent something that is not text]';
 const placeholderFor = (kind: MessageKind): string => {
   switch (kind) {
     case 'image': return '[sent a photo]';
@@ -352,7 +353,8 @@ export async function storeInbound(env: Env, p: InboundPayload, settings: Settin
     let matched = -1;
     for (let j = pointer; j < storedSeq.length; j++) {
       const st = storedSeq[j]!;
-      if (st.direction !== m.direction || normBody(st.body) !== key) continue;
+      // (The stand in for a message with no words was reworded on 2026-12-29: one stored under the old words is still the same message.)
+      if (st.direction !== m.direction || (normBody(st.body) !== key && !(!m.body && st.body === OLD_STAND_IN))) continue;
       if (st.external_id && m.external_id) continue; // both have ids and they differ: different messages
       matched = j;
       break;

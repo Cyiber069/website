@@ -233,6 +233,8 @@ export async function leaseDue(db: D1Database, device: DeviceRow, settings: Sett
   if (!settings.agent.enabled) return [];
   const now = Date.now();
   const jobs: AgentJob[] = [];
+  // A little under the owner's gap, so a job due exactly one gap later is not held for another sync.
+  const reminderGap = Math.max(30, (settings.recovery.spacing_seconds[0] ?? 120) - 10) * 1000;
   for (const channel of ready) {
     if (settings.channels[channel].mode === 'off') continue;
     const other = await one<{ id: string }>(
@@ -248,14 +250,18 @@ export async function leaseDue(db: D1Database, device: DeviceRow, settings: Sett
          AND NOT (source != 'manual' AND EXISTS (SELECT 1 FROM conversations cv JOIN contacts ct ON ct.id = cv.contact_id WHERE cv.id = outbox.conversation_id AND ct.opted_out = 1))
          ${canStartChats(device.version) ? '' : `AND NOT (kind = 'new_chat' AND channel = 'whatsapp')`}
          AND NOT (ref_id LIKE 'asklist:%' AND EXISTS (SELECT 1 FROM outbox o WHERE o.channel = outbox.channel AND o.ref_id LIKE 'asklist:%' AND ((o.status = 'leased' AND o.lease_until > ?) OR (o.status = 'sent' AND o.sent_at > ?))))
+         AND NOT (source = 'recovery' AND EXISTS (SELECT 1 FROM outbox o WHERE o.channel = outbox.channel AND o.source = 'recovery' AND ((o.status = 'leased' AND o.lease_until > ?) OR (o.status = 'sent' AND o.sent_at > ?))))
        ORDER BY CASE source WHEN 'urgent' THEN 0 WHEN 'manual' THEN 0 WHEN 'auto' THEN 1 WHEN 'review' THEN 1 WHEN 'holding' THEN 1 WHEN 'discount' THEN 1 ELSE 2 END, not_before, created_at LIMIT ?`,
-      channel, now, now, now, now, now - LIST_GAP_MS, JOBS_PER_SYNC,
+      channel, now, now, now, now, now - LIST_GAP_MS, now, now - reminderGap, JOBS_PER_SYNC,
     );
     // A send list from ACX Details goes one at a time: one of its messages a sync, and none while another is on its
     // way or went out in the last minute (the clause above), also when the laptop was off and many are due at once.
-    let listed = false;
+    // Checkout reminders the same way: their gap is only a start time each, so a laptop that wakes late would
+    // otherwise send a night's worth of new chats in one burst, which is what gets a number restricted.
+    let listed = false; let reminded = false;
     for (const next of chatOrder(due)) {
       if (next.ref_id?.startsWith('asklist:')) { if (listed) continue; listed = true; }
+      if (next.source === 'recovery') { if (reminded) continue; reminded = true; }
       const job = await leaseById(db, device, next.id, settings);
       if (job) jobs.push(job);
     }
@@ -671,6 +677,14 @@ export async function sweepOutbox(db: D1Database): Promise<void> {
        last_error = CASE WHEN attempts >= ${MAX_ATTEMPTS} THEN 'lease_expired: the laptop took the job but never confirmed it' ELSE last_error END,
        lease_until = NULL
      WHERE status = 'leased' AND lease_until < ?`,
+    now,
+  );
+  // A reminder that ended that way may or may not have gone out: its checkout is closed as failed, never left
+  // "queued" for ever (which kept that number in cooldown for good) and never tried again (it may have been sent).
+  await run(
+    db,
+    `UPDATE checkouts SET status = 'failed', skip_reason = 'send_not_confirmed', updated_at = ? WHERE status = 'queued'
+       AND EXISTS (SELECT 1 FROM outbox o WHERE o.id = checkouts.outbox_id AND o.status = 'failed' AND o.last_error LIKE 'lease_expired%')`,
     now,
   );
   // The agent's own words for a chat the owner paused or took over meanwhile (a decision that was

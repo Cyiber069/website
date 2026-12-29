@@ -28,6 +28,10 @@ export const cards = shell('Abandoned checkouts', `<h1>Abandoned checkouts</h1><
 <a class="card" href="/dashboard/abandoned-checkouts/co_aaaa1111"><div><span>Marco Bianchi</span><span>marco@example.com</span></div><div><span>ACX 5000W Bundle</span><span>€2,199.00</span></div><time datetime="${new Date(Date.now() - 4 * 3600_000).toISOString()}">4h</time></a>
 <a class="card" href="/dashboard/abandoned-checkouts/co_bbbb2222"><div><span>Aoife Byrne</span><span>aoife@example.com</span></div><div><span>ACX 60V Battery</span><span>€749.00</span></div><time datetime="${new Date(Date.now() - 6 * 3600_000).toISOString()}">6h</time></a>
 </div>`);
+/** The same list with one person on it: every parent of their card holds "one person", up to the whole page. */
+export const oneCard = shell('Abandoned checkouts', `<h1>Abandoned checkouts</h1><div class="stats"><span>Recovered</span><span>12</span></div><div class="grid">
+<div class="card"><div><span>Marco Bianchi</span><span>marco@example.com</span><span>+39 333 111 2223</span></div><div><span>ACX 5000W Bundle</span><span>€2,199.00</span></div><img src="https://cdn.shopify.com/s/files/1/0000/0001/thumb.png" alt=""><time datetime="${new Date(Date.now() - 3 * 3600_000).toISOString()}">3 hours ago</time><button>Send reminder</button></div>
+</div>`);
 export const cardDetail = {
   co_aaaa1111: shell('Checkout', '<h1>Marco Bianchi</h1><p>marco@example.com</p><p><a href="tel:+393331112223">+39 333 111 2223</a></p><p>Italy</p>'),
   co_bbbb2222: shell('Checkout', '<h1>Aoife Byrne</h1><p>aoife@example.com</p><p>Phone</p><p>+353 85 123 4567</p>'),

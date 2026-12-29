@@ -107,4 +107,19 @@ describe('the name of someone messaged from a list', () => {
     expect(nameToStore('Sam K', '+44 7700 900111', 'Sam Kowal')).toBe('Sam K');  // a real name from WhatsApp still wins
     expect(nameToStore('', 'ACX riders group', 'Old name')).toBe('ACX riders group');
   });
+
+  it('a person line in small letters, with an email or with a list number is still a person', () => {
+    const got = parseSendList([
+      '1. Sam Kowal (Poland), +44 7700 900123. 3000W bundle.', 'Hey Sam, was something holding you back?', '',
+      '2. rita byrne (Ireland), +44 7700 900456. 2000W kit.', 'Hi Rita, any questions on the kit?', '',
+      '3. Jo Lee (UK), jo@example.com. Battery.', 'Hi Jo, still thinking about the battery?',
+    ].join('\n'));
+    expect(got.map((e) => [e.name, e.phone ?? e.email, e.message])).toEqual([
+      ['Sam Kowal', '+447700900123', 'Hey Sam, was something holding you back?'],
+      ['rita byrne', '+447700900456', 'Hi Rita, any questions on the kit?'],
+      ['Jo Lee', 'jo@example.com', 'Hi Jo, still thinking about the battery?'],
+    ]);
+    // A line of a message with a number in it is still a line of the message.
+    expect(parseSendList('Sam, 07700 900333\nHi Sam, call us on 07700 900999. Any time.')).toHaveLength(1);
+  });
 });

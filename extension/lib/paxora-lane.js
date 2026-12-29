@@ -39,9 +39,12 @@ async function tick(force = false) {
     if (hello?.enabled) {
       const tab = await findTab();
       let read = tab ? null : { state: 'no_tab', detail: 'The Paxora tab is not open' };
+      // A sign in page on another address has no reader and must not be reloaded under the owner's hands.
+      const there = tab && /^https:\/\/app\.paxora\.io\//.test(tab.url || '');
+      if (tab && !there) read = { state: 'logged_out', detail: 'The Paxora tab is on another page' };
       // The page may have to open the list or load it fresh first: it says "navigating" and is asked again.
       let helped = false;
-      for (let i = 0; tab && i < 5; i++) {
+      for (let i = 0; there && i < 5; i++) {
         let r = null;
         let missing = false;
         try { r = await withTimeout(chrome.tabs.sendMessage(tab.id, { acx: true, paxora: 'read', shop: hello.shop }), 60_000); } catch { missing = true; }

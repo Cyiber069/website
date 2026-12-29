@@ -63,6 +63,10 @@ describe('Ask the agent', () => {
     const talk = (text: string) => api<any>('/api/ask', { body: { messages: [{ from: 'owner', text: paste }, { from: 'agent', text: 'Here is the list.' }, { from: 'owner', text }] } });
     expect((await talk('ok send them')).data.list.rows).toHaveLength(3);
     expect((await talk('message order 990001 and tell them their kit ships Monday')).data.list).toBeNull();
+    // After the press (the screen says so in the agent's turn) "did it send them all?" never brings a fresh card that says nothing was sent.
+    const after = await api<any>('/api/ask', { body: { messages: [{ from: 'owner', text: paste }, { from: 'agent', text: 'Here is the list.\n\nA send list of 3 people was shown to the owner (they pressed Send. Right now: Ann Able sent, Bo Best waiting its turn).' }, { from: 'owner', text: 'did it send them all?' }] } });
+    expect(after.data.list).toBeNull();
+    expect(after.data.reply).not.toMatch(/Nothing has been sent yet/);
     // "Send them" one turn later brings the same list.
     const later = await api('/api/ask', { body: { messages: [{ from: 'owner', text: paste }, { from: 'agent', text: 'Here it is.' }, { from: 'owner', text: 'send them one at a time' }] } });
     expect(later.data.list.rows).toHaveLength(3);

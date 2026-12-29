@@ -3,7 +3,7 @@
 Updated 2026-12-28. Keep this short: what is live, decisions, next action. Private business facts are not kept here (they are in Jarvis's memory on the laptop).
 
 ## Live (branch claude/brave-mccarthy-rp1440, auto deployed by Cloudflare on push)
-- Site: https://acxagent.kgosimosupi305.workers.dev, extension 0.7.14. Download: `/acx-agent-extension.zip` (after an extension change: `npm run zip`).
+- Site: https://acxagent.kgosimosupi305.workers.dev, extension 0.7.15. Download: `/acx-agent-extension.zip` (after an extension change: `npm run zip`).
 - ACX Details opens a WhatsApp chat on the laptop, reads it and drafts the follow up (owner, 2026-12-26). WhatsApp only.
 - Not ordering screen (owner, 2026-12-26): a quiet buyer is asked once, 5 hours later, what is stopping them. The reason, budget and date go on the screen, with yes, no or another amount for a discount. A discount that loses money is never shown.
 - Hands free voice in the dashboard ("Hey Jarvis", button on every screen).
@@ -44,8 +44,15 @@ Updated 2026-12-28. Keep this short: what is live, decisions, next action. Priva
 - Paste the install line one more time on the MacBook. From then on Jarvis brings in each push by himself (`heal.mjs`), only new parts need the line again. Then scan the WhatsApp Business code once, download the new memory pack from the chat (it goes in by itself from Downloads). If something fails read `~/Jarvis/jarvis.log`.
 - Shop: the four home page reviews are the same words as on another shop, six help pages open empty, the Christmas timer ends 25 December.
 - Switch on notifications on the phone (dashboard) for Jarvis alerts. Keep the dashboard Jarvis off when the app is on.
-- Extension 0.7.14 on every laptop (0.7.14: reads the Paxora list. 0.7.13: old dark popup, the Paxora tab, owner presses reach the laptop at once, a new message is seen about a second sooner. a new email is never sent twice after a Gmail reload from 0.7.12, Urgent clears by itself from 0.7.8, ACX Details reads a WhatsApp chat from 0.7.9, messages to a number with no chat yet work from 0.7.10: thank you, shipped, send lists. Before that WhatsApp's "Starting chat" spinner was read as a pop-up and nothing was typed, seen in the owner's video 2026-12-28). The four taps on the Recovery screen.
+- Extension 0.7.15 on every laptop (0.7.15: Paxora reader fixes from the 29 December bug hunt: one card on the list no longer takes the page title as the name, a picture or wa.me link no longer drops someone as another shop, a list opened by hand is accepted, a sign in page on another address is never reloaded. 0.7.14: reads the Paxora list. 0.7.13: old dark popup, the Paxora tab, owner presses reach the laptop at once, a new message is seen about a second sooner. a new email is never sent twice after a Gmail reload from 0.7.12, Urgent clears by itself from 0.7.8, ACX Details reads a WhatsApp chat from 0.7.9, messages to a number with no chat yet work from 0.7.10: thank you, shipped, send lists. Before that WhatsApp's "Starting chat" spinner was read as a pop-up and nothing was typed, seen in the owner's video 2026-12-28). The four taps on the Recovery screen.
 - Real use review (2026-12-28, after "drastically improve all features"): fixed server side, no new zip. Still open from it: a new Gmail email can go twice if the page reloads right after Send (`gmail.js` `sendNew`, needs an extension change), the shipped look reads 25 orders a time, the hourly reply limit drops the waiting message (kept on purpose: it stops two bots talking). No thank you email has ever shown in the shop's Sent folder: unknown whether new emails work on real Gmail, the support report `order_messages` will tell.
 
 ## Next action
 Fix what the MacBook shows. First thing to time there: the hands against the picture tools, and talking over him through the laptop's own speakers.
+
+## 29 December bug hunt (after 0.7.14)
+- Checkout reminders are handed to the laptop one at a time with the gap since the last one sent (`leaseDue` in `src/pipeline/outbox.ts`), so a laptop that wakes late cannot send the night's list in a burst.
+- A reminder whose lease ran out three times closes its checkout as failed (`sweepOutbox`), it no longer stays queued for ever.
+- Paxora: someone dealt with who leaves a new checkout later gets a new row (`cameBack` in `src/recovery/paxora.ts`). New people with no date after a gap over 12 hours count from the last good read, so the 48 hour rule decides.
+- ACX Details: a person line in small letters, with an email or with a list number is a person (`header` in `src/routes/ask-list.ts`). A list the owner already pressed Send on never comes back as a fresh card (`gone` in `src/routes/ask.ts`).
+- Not fixed, by choice: one message under the last number still goes to everyone above it (the owner's rule), and the Paxora reader is still unproven on the real page.

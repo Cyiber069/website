@@ -211,13 +211,14 @@
   // ---- 2. the rows on screen -------------------------------------------------------------------------------
 
   /** The pieces of text in an element, one per text node. (innerText glues neighbours together when the page has no layout between them.) */
-  function chunksOf(el) {
+  function chunksOf(el, skip) {
     const out = [];
     if (!el) return out;
     const walker = (el.ownerDocument || document).createTreeWalker(el, NodeFilter.SHOW_TEXT);
     let n;
     while ((n = walker.nextNode()) && out.length < 5000) {
       if (/^(?:SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/.test(n.parentElement?.tagName || '')) continue;
+      if (skip) { const s = n.parentElement?.closest(skip); if (s && el.contains(s) && s !== el) continue; }
       const t = (n.nodeValue || '').replace(/\s+/g, ' ').trim();
       if (t) out.push(t);
     }
@@ -248,6 +249,10 @@
       if (own.size !== 1) continue;
       const id = [...own][0];
       while (el.parentElement && el.parentElement !== root && el.parentElement !== document.body) {
+        // With one person on the list every parent holds "one person", up to the whole page: stop at the page's
+        // own frame (its main area, a page heading, tabs, a big block), or the page title becomes their name.
+        const par = el.parentElement;
+        if (par.matches('main,[role="main"]') || par.querySelector('h1,[role="tablist"],nav') || chunksOf(par).length > 30) break;
         const up = idsOf(el.parentElement);
         if (up.size !== 1 || !up.has(id)) break;
         el = el.parentElement;
@@ -260,7 +265,13 @@
 
   function fromRow(el) {
     const p = { src: 'row' };
-    const chunks = textOf(el).split(/[\n\t]+/).map((c) => clean(c, 160)).filter(Boolean).slice(0, 60);
+    // Words on a button, a heading or a label are the page's own, never the customer's name or status.
+    const chunks = chunksOf(el, 'button,[role="button"],[role="tab"],h1,label,select').map((c) => clean(c, 160)).filter(Boolean).slice(0, 60);
+    const nameLike = (c) => /^[\p{L}][\p{L}'’.-]*(?: [\p{L}][\p{L}'’.-]*){0,3}$/u.test(c) && c.length >= 2 && !LABEL.test(c) && !PRODUCT.test(c) && !countryCode(c) && !/abandon|checkout|\bcarts?\b|recover|remind|shipping|payment|method|declined/i.test(c);
+    // A table with column titles says where the name is: only that column gives one. No such column, no name.
+    const heads = el.tagName === 'TR' ? [...(el.closest('table')?.querySelectorAll('thead th') || [])].map((h) => clean(h.textContent, 40)) : [];
+    const nameCol = heads.findIndex((h) => /customer|name|buyer|shopper|contact/i.test(h) && !/e-?mail|phone|product|item/i.test(h));
+    const headName = heads.length && el.cells && heads.length === el.cells.length ? (nameCol >= 0 ? chunksOf(el.cells[nameCol]).map((c) => clean(c, 80)).find(nameLike) || '' : '') : null;
     p.email = ((el.querySelector('a[href^="mailto:"]')?.getAttribute('href') || '').replace(/^mailto:/i, '').split('?')[0] || (textOf(el).match(EMAIL) || [''])[0]).toLowerCase();
     const tel = el.querySelector('a[href^="tel:"]')?.getAttribute('href') || '';
     const wa = /wa\.me\/(\d{8,15})/.exec(el.querySelector('a[href*="wa.me/"]')?.getAttribute('href') || '');
@@ -278,9 +289,10 @@
         continue;
       }
       if (timeOf(c)) { p.started ||= timeOf(c); continue; }
-      if (DONE.test(c) && c.length <= 30) { if (!/not\s+(?:yet\s+)?recovered|unrecovered|un ?paid|not\s+paid/i.test(c)) p.completed = true; continue; }
-      if (!p.name && /^[\p{L}][\p{L}'’.-]*(?: [\p{L}][\p{L}'’.-]*){0,3}$/u.test(c) && c.length >= 2 && !LABEL.test(c) && !PRODUCT.test(c)) p.name = clean(c, 80);
+      if (DONE.test(c) && c.length <= 30) { if (!/not\s+(?:yet\s+)?(?:recovered|completed|converted|purchased|ordered|paid)|unrecovered|un ?paid|mark\s+as/i.test(c)) p.completed = true; continue; }
+      if (!p.name && headName === null && nameLike(c)) p.name = clean(c, 80);
     }
+    if (headName) p.name = headName;
     const dt = el.querySelector('time[datetime]')?.getAttribute('datetime');
     if (dt && timeOf(dt)) p.started = timeOf(dt);
     p.first_name = (p.name || '').split(' ')[0] || '';
@@ -294,7 +306,8 @@
     // (Never an address of this dashboard: the customer would land on the owner's sign in page.)
     const outside = urls.filter((u) => { try { return new URL(u).host !== location.host; } catch { return false; } });
     p.link = outside.find((u) => /recover|resume/i.test(u)) || outside.find((u) => /checkout|cart/i.test(u)) || '';
-    p.stores = urls.map((u) => { try { return new URL(u).host.toLowerCase(); } catch { return ''; } }).filter((h) => h && h !== location.host);
+    // Which shop the basket belongs to: only a basket link says so. A picture, an avatar or a wa.me link does not.
+    p.stores = outside.filter((u) => /recover|resume|checkout|cart/i.test(u)).map((u) => new URL(u).host.toLowerCase());
     for (const m of textOf(el).matchAll(/[a-z0-9-]+\.myshopify\.com/gi)) p.stores.push(m[0].toLowerCase());
     // Their own page on Paxora, where the number may be: the link around their name or email, or a plain "View".
     const links = [...el.querySelectorAll('a[href]')];
@@ -379,11 +392,13 @@
       .filter((a) => !NOT_THE_LIST.test(`${a.getAttribute('href')} ${a.textContent}`) && norm(a.href) !== norm(location.href));
     const menu = (a) => Boolean(a.closest('nav,aside,header,[role="navigation"]'));
     return links.find((a) => /abandon/i.test(a.getAttribute('href') || '')) || links.find((a) => /abandon/i.test(a.textContent || ''))
-      || links.find((a) => menu(a) && /\b(?:recover|incomplete|unfinished)/i.test(`${a.getAttribute('href')} ${a.textContent}`));
+      || links.find((a) => menu(a) && /\brecovery\b|incomplete|unfinished/i.test(`${a.getAttribute('href')} ${a.textContent}`));
   }
 
   async function read(shop) {
     if (loggedOut()) return { state: 'logged_out', detail: 'Paxora asks to sign in' };
+    // The owner opened the list by hand: the menu entry for it points at this very page.
+    if (!onList() && [...document.querySelectorAll('a[href]')].some((a) => norm(a.href) === norm(location.href) && /abandon/i.test(`${a.getAttribute('href')} ${a.textContent}`))) mem('acx_pax_list', norm(location.href));
     if (!onList()) {
       const link = listLink();
       // Twice at most in ten minutes: a link that never lands on the list must not reload the tab for ever.
@@ -452,6 +467,8 @@
     const shape = shapeOf(rows, objects);
     // Nobody read and the page does not say the list is empty: that is a list the reader cannot read, not an empty one.
     if (!people.length && !/\bno (?:abandoned|checkouts?|carts?|results?|data|records?)\b|nothing (?:here|yet|to show)|\bempty\b/i.test(document.body ? textOf(document.body) : '')) {
+      // A page the reader only took for the list because it landed there: forget it, so the menu is tried again.
+      if (!/abandon/i.test(location.pathname + location.search + location.hash)) mem('acx_pax_list', '');
       return { state: 'unread', detail: 'The list is open but no emails or numbers could be read from it', shape };
     }
     if (people.length && !pageNamesShop && !people.some((p) => p.store_seen)) return { state: 'wrong_store', detail: 'The Paxora tab does not show this shop', shape, other_shop: otherShop };

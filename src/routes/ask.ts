@@ -152,16 +152,22 @@ export function register(r: Router): void {
     const owned = turns.filter((t) => t.from === 'owner').map((t) => t.text);
     // A send list the owner pasted (people and the message for each), newest turn first. One name with no words under it is not a list.
     const ownerTurns = turns.filter((t) => t.from === 'owner');
-    let pasted: ListEntry[] = []; let pastedNow = false; let pastedBefore = false;
+    let pasted: ListEntry[] = []; let pastedNow = false; let pastedBefore = false; let gone = false;
     for (const [ago, t] of [...ownerTurns].reverse().slice(0, 4).entries()) {
       const found = parseSendList(t.text, settings.store.default_country);
-      if (found.length > 1 || found[0]?.message) { pasted = found; pastedNow = t === last; pastedBefore = ago === 1; break; }
+      if (found.length > 1 || found[0]?.message) {
+        pasted = found; pastedNow = t === last; pastedBefore = ago === 1;
+        // The owner already pressed Send on it (the screen says so in the agent's turn under it): that list never
+        // comes back as a fresh card with "nothing has been sent yet", which was false and could send twice.
+        gone = turns.slice(turns.indexOf(t) + 1).some((x) => x.from === 'agent' && /A send list of \d+ people was shown to the owner \(they pressed Send/.test(x.text));
+        break;
+      }
     }
     // A list with a message for everyone needs no thinking: the card comes straight from the owner's own words, at once.
     // (It used to wait for a whole model call, and the model sometimes answered "I can't see a question" with no card.)
     // Two people or more: one person line with words under it can just as well be a question about that person.
     const goList = pasted.length > 1 && pasted.every((e) => e.message) && !images.length && !sound
-      && (pastedNow || (pastedBefore && LIST_GO.test(last.text) && !ownerOrderIn(last.text)));
+      && (pastedNow || (pastedBefore && !gone && LIST_GO.test(last.text) && !ownerOrderIn(last.text)));
     if (goList) {
       const list = await saveList(c.db, pasted, c.now);
       const off = list.rows.filter((x) => x.blocked || x.problem).length;
@@ -220,7 +226,7 @@ export function register(r: Router): void {
       latest.length ? `# Latest orders (Shopify, the newest ${latest.length}, newest first)\n${latest.map((o) => `- ${o}`).join('\n')}` : '',
       ...chats.map((x) => `# ${x.block}`),
       useRead ? `# ${readBlock(read!, c.now)}` : '',
-      pasted.length ? listBlock(pasted.map((e) => ({ ...e, flag: '', blocked: false }))) : '',
+      pasted.length ? listBlock(pasted.map((e) => ({ ...e, flag: '', blocked: false })), gone) : '',
       unsure ? 'Two customers match that first name. Ask the owner which one they mean before you draft anything.' : '',
     ].filter(Boolean).join('\n\n');
     // A picture sent with no words is still a message: say so, or the model reads the turn as empty.
@@ -239,7 +245,7 @@ export function register(r: Router): void {
     // Open the chat on the laptop: the screen waits for it and asks the same thing again with what was read.
     // A list from an earlier turn comes back only when the last message is about it: not when it names an order,
     // and "send it" or "go ahead" count only right after the list (later they are about some other draft).
-    const wantList = pasted.length > 0 && (pastedNow || (!orderNow && (a.send_list === true || (pastedBefore && LIST_GO.test(last.text)))));
+    const wantList = pasted.length > 0 && (pastedNow || (!gone && !orderNow && (a.send_list === true || (pastedBefore && LIST_GO.test(last.text)))));
     // A send list needs no chat opened: every number in it is messaged through a new chat.
     const wants = body.just_read === true || wantList ? '' : String(a.read_chat ?? '').trim();
     if (wants && body.can_read === true) {
@@ -316,7 +322,7 @@ export function register(r: Router): void {
       else if (message && a.send_to) reply += '\n\nI did not line up a message: type the phone number or email in your own message and I will.';
     }
     // The model said a list or a draft is ready but nothing was lined up (the owner, 2026-12-29: "Press Send on the list" with no list on the screen).
-    if (!send && !list && !made && LIST_GO.test(last.text) && /\bpress(?:ing)? send\b|\bsend button\b|\blist (?:is )?(?:ready )?below\b|\b(?:i'm|i am) sending\b/i.test(reply) && !/\babove\b/i.test(reply)) {
+    if (!send && !list && !made && LIST_GO.test(last.text) && /\bpress(?:ing)? send\b|\bsend button\b|\blist (?:is )?(?:ready )?below\b|\b(?:i'm|i am) sending\b/i.test(String(a.reply ?? '')) && !/\babove\b/i.test(reply)) {
       reply = 'Nothing is lined up and nothing was sent: I could not read people and messages out of that. Paste the list again with each person on their own line (name, then number or email) and their message under it, and a Send button comes up.';
     }
     const unsafe = bankAskWarning(send?.message || String(a.customer_reply ?? ''));

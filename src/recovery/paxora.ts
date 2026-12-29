@@ -89,11 +89,21 @@ export async function handlePaxora(env: Env, deviceId: string, body: unknown, no
     const mine = people.filter((p) => !p.other_shop);
     // The same person on the next read is the same row, however long they stay on the list: by who they are.
     const whos = JSON.stringify([...new Set(mine.flatMap((p) => [p.phone_e164, p.email]).filter((x): x is string => Boolean(x)))]);
-    const known = await all<Pick<CheckoutRow, 'id' | 'phone_e164' | 'email'>>(
-      db, `SELECT id, phone_e164, email FROM checkouts WHERE source = 'paxora' AND (phone_e164 IN (SELECT value FROM json_each(?)) OR LOWER(email) IN (SELECT value FROM json_each(?))) ORDER BY first_seen_at ASC`, whos, whos,
+    const known = await all<Pick<CheckoutRow, 'id' | 'phone_e164' | 'email' | 'status' | 'created_at_shop' | 'updated_at'>>(
+      db, `SELECT id, phone_e164, email, status, created_at_shop, updated_at FROM checkouts WHERE source = 'paxora' AND (phone_e164 IN (SELECT value FROM json_each(?)) OR LOWER(email) IN (SELECT value FROM json_each(?))) ORDER BY first_seen_at ASC`, whos, whos,
     );
     const idOf = new Map<string, string>();
-    for (const k of known) { if (k.phone_e164) idOf.set(k.phone_e164, k.id); if (k.email) idOf.set(k.email.toLowerCase(), k.id); }
+    const rowOf = new Map(known.map((k) => [k.id, k]));
+    // Their newest row speaks for them, and one still waiting for its reminder before one that is finished.
+    const open = (id: string): boolean => ['new', 'queued'].includes(rowOf.get(id)!.status);
+    for (const k of known) for (const key of [k.phone_e164, k.email?.toLowerCase()]) if (key && !(idOf.has(key) && open(idOf.get(key)!) && !open(k.id))) idOf.set(key, k.id);
+    // Someone who was dealt with (messaged, bought, too old) and is on the list again with a later date, or after
+    // days off the list, left a NEW checkout: it gets a row of its own, and the cooldown rule decides the rest.
+    const cameBack = (id: string, started: number | null): boolean => {
+      const k = rowOf.get(id)!;
+      if (k.status === 'new' || k.status === 'queued') return false;
+      return started ? started > (k.created_at_shop ?? k.updated_at) + 3 * DAY : now - k.updated_at > 3 * DAY;
+    };
     // A link is only theirs when nobody else on the list has it and its path carries a token. The shop's own
     // address on every row would otherwise make them all look like one checkout.
     const linkCount = new Map<string, number>();
@@ -106,20 +116,23 @@ export async function handlePaxora(env: Env, deviceId: string, body: unknown, no
       if (seen.has(p.who)) continue;
       seen.add(p.who);
       const { who: _who, started: _started, other_shop: _other, ...row } = p;
-      const id = idOf.get(p.who) ?? (p.email ? idOf.get(p.email) : undefined);
+      let id = idOf.get(p.who) ?? (p.email ? idOf.get(p.email) : undefined);
+      if (id && cameBack(id, p.started)) id = undefined;
       const c: NormalCheckout = { id: id ?? uid('px'), token: null, ...row };
       if (!id) fresh.push(c);
       list.push(c);
     }
     // Someone new with no date beside them could have been on the list for weeks: "you left your basket" a
     // month late is worse than nothing. They only count as new when the laptop was watching (a read that
-    // stored people before, the last good read under 12 hours ago) and only a few turn up at once. The rest
-    // are stored as started long ago, so the run's own "too old" rule never messages them.
+    // stored people before, the last good read under 12 hours ago) and only a few turn up at once. After a
+    // longer gap they are stored as started at the last good read, the earliest they can have come, so the
+    // run's own "too old" rule decides. The rest are stored as started long ago and are never messaged.
     const undated = fresh.filter((c) => !c.created_at_shop);
-    const watching = Boolean(prior?.base_at) && now - (prior?.ok_at ?? 0) < 12 * 60 * MIN;
-    if (undated.length && (!watching || undated.length > 10)) {
-      backlog += undated.length;
-      for (const c of undated) c.created_at_shop = c.updated_at_shop = now - 60 * DAY;
+    const based = Boolean(prior?.base_at) && undated.length <= 10;
+    const watching = based && now - (prior?.ok_at ?? 0) < 12 * 60 * MIN;
+    if (undated.length && !watching) {
+      if (!based) backlog += undated.length;
+      for (const c of undated) c.created_at_shop = c.updated_at_shop = (based && prior?.ok_at) || now - 60 * DAY;
     }
     // `since` is now: only the rows named by id are looked at, and never another row that shares a link.
     if (list.length) await upsertCheckouts(db, list, 'paxora', now);

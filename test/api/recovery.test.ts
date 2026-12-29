@@ -542,10 +542,14 @@ describe('the run', () => {
     expect(conv.external_thread_id).toBe(`${row.phone_e164.slice(1)}@c.us`);
     expect(conv.context_notes).toContain('checkout they did not finish');
 
-    // When its time comes the second one goes out.
-    await sql('UPDATE outbox SET not_before = ? WHERE id = ?', [Date.now() - 1000, jobs[1].id]);
+    // The laptop was asleep and the two that are left are due at once: still nothing until two minutes after
+    // the last one went, and then one, never both (a burst of new chats is what gets a number restricted).
+    await sql('UPDATE outbox SET not_before = ? WHERE id IN (?, ?)', [Date.now() - 1000, jobs[1].id, jobs[2].id]);
+    expect((await sync(['whatsapp'])).data.jobs).toHaveLength(0);
+    await sql('UPDATE outbox SET sent_at = ? WHERE id = ?', [Date.now() - 130_000, job.id]);
     const second = (await sync(['whatsapp'])).data.jobs;
     expect(second.map((j) => j.id)).toEqual([jobs[1].id]);
+    await sql('UPDATE outbox SET not_before = ? WHERE id = ?', [jobs[2].not_before, jobs[2].id]);
     expect(second[0]!.target.title).toBeNull();
     // WhatsApp says the number is not on WhatsApp: no retry, checkout marked failed.
     await finish(second[0]!.id, { status: 'failed', error_code: 'not_on_whatsapp', retryable: false });

@@ -356,10 +356,14 @@ async function main() {
   pass('a job delivered again is confirmed without sending twice (worker memory and adapter check)');
 
   // ---- 8. new chat by phone number ------------------------------------------------------------------------------------------------------
-  const newChat = async (id, phone, text) => sql(
+  // (Reminders go out two minutes apart, also when several are due at once: the one before counts as sent long ago here.)
+  const newChat = async (id, phone, text) => {
+    await sql(`UPDATE outbox SET sent_at = sent_at - 600000 WHERE source = 'recovery' AND status = 'sent'`);
+    return sql(
     `INSERT INTO outbox (id, channel, kind, conversation_id, target, parts, status, source, ref_id, not_before, expires_at, dedupe_key, pacing, created_at)
      VALUES (?, 'whatsapp', 'new_chat', NULL, ?, ?, 'pending', 'recovery', NULL, 0, NULL, NULL, ?, ?)`,
     [id, JSON.stringify({ thread_external_id: null, title: 'Mia', phone, email: null, handle: null, subject: null }), JSON.stringify([text]), JSON.stringify({ delay_ms: 0, typing_cps: 30 }), Date.now()]);
+  };
   await newChat('ob_e2e_new', '+447700900999', 'hi Mia you left an x1 in your basket, want the link?');
   const viaLink = await until('first contact message', async () => (await sentTo('447700900999@c.us'))[0], { timeout: 90_000 });
   assert.equal(viaLink.text, 'hi Mia you left an x1 in your basket, want the link?');

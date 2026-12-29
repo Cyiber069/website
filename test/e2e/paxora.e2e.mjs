@@ -145,6 +145,14 @@ async function main() {
   assert.equal(by(list, 'aoife@example.com').phone_e164, '+353851234567');
   pass('cards: the number is fetched from each person\'s own page');
 
+  // ---- one person on a list of cards: the page title is not their name, a picture is not another shop --------
+  await reset('oneCard');
+  await page.goto('https://app.paxora.io/dashboard/abandoned-checkouts');
+  await popup.bringToFront();
+  list = await until('the one card is read', async () => { const l = await people(); return l.length >= 1 ? l : null; });
+  assert.deepEqual([list.length, list[0].name, list[0].phone_e164, list[0].status], [1, 'Marco Bianchi', '+393331112223', 'new']);
+  pass('one card: their own name, still unfinished, not left out as another shop');
+
   // ---- shape 3: the people are only in the page data ---------------------------------------------------
   await reset('flight');
   await page.goto('https://app.paxora.io/dashboard/abandoned-checkouts');
