@@ -45,11 +45,21 @@ const SECTION = /^(?:whats\s?app|e-?mails?|phones?|numbers?|send to|to|contacts?
 const DATE = /\d{1,2}[./]\d{1,2}[./]\d{2,4}|\d{4}-\d{1,2}-\d{1,2}/;
 const WARN = 'This message has an email or a number in it that is not theirs. Read it before you tick it';
 const NO_NAME = 'No name on this line. Check it is a person on your list';
+const CHECK = 'Check this is a person on your list and not a line of the message above';
+const GREETING = /^[\s"'\u201c]*(?:hi+|hiya|hey+|hello|dear|good\s+(?:morning|afternoon|evening)|morning|afternoon)\b/i;
+/** The owner talking to the agent about the people, not words for a customer: "which of these have replied", "tell him ...", "what do I say". */
+const TALK_START = /^[\s"']*(?:what|who|which|why|how|when|where|did|does|do|has|have|is|are|can you|could you|will you|would you|should i|shall i|write|draft|tell (?:me|him|her|them)|save|block|find|add|check|read|look|send (?:him|her|them|each)|if not)\b/i;
+const TALK_WORD = /\b(?:he|him|his|she|her|hers|(?:each|both|all|any|one|which) of (?:them|these)|(?:chase|message|text|email|tell|ask|call|ring) them|these (?:two|three|four|numbers|people|customers|guys|ones)|this (?:number|guy|customer|one|person)|should i|do i|what are my|tell me|who is (?:this|it|that)|who paid)\b/i;
+function ownerTalk(message: string): boolean {
+  const lines = message.split('\n').map((l) => l.trim()).filter(Boolean);
+  if (!lines.length || message.length > 400 || GREETING.test(lines[0]!) || /\bACX\b/i.test(message)) return false;
+  return TALK_START.test(lines[0]!) || TALK_START.test(lines[lines.length - 1]!) || TALK_WORD.test(message);
+}
 
-type Head = Omit<ListEntry, 'message'> & { weak: boolean; also: string[]; said?: string };
+type Head = Omit<ListEntry, 'message'> & { weak: boolean; also: string[]; said?: string; loose?: boolean };
 
 /** A list row the way it is typed or pasted from a sheet or a chat: its marks and separators made plain. */
-const tidyLine = (line: string) => line.replace(INVISIBLE, '').replace(/\u2011/g, '-').replace(/[\u00A0\t]/g, (c) => (c === '\t' ? ' | ' : ' '))
+const tidyLine = (line: string) => line.replace(INVISIBLE, '').replace(/https?:\/\/(?:wa\.me|api\.whatsapp\.com\/send\?phone=)\/?\+?(\d{9,15})\S*/gi, '+$1').replace(/\u2011/g, '-').replace(/[\u00A0\t]/g, (c) => (c === '\t' ? ' | ' : ' '))
   .replace(/\*\*|__|`/g, '').replace(/^\s*(?:>+|#+|-\s*\[[ x]?\])\s*/i, '').replace(/[\u{1F4DE}\u{1F4F1}\u{1F4F2}\u{1F4E7}\u{2709}\u{260E}\u{FE0F}]/gu, ' ')
   .replace(/\s+(?:[\u2014\u2013|\u00B7/@]|-|=>|->)\s+|\s*[\u2014\u2013|\u00B7]\s*/g, ', ').replace(/ {2,}/g, ' ')
   .replace(/^[\s,]+|[\s,;:.]+$/g, '').replace(/^(?:\d{1,2}[.),]|[-\u2022*])\s+(?=[\p{L}+(\d])/u, '').replace(/^[\s,]+/, '');
@@ -70,8 +80,16 @@ function nameOf(raw: string, built: boolean): { name: string; strong: boolean } 
 
 /** "Sam Rider (Spain), +44 7700 900111. 3000W bundle (check stock first)" or "Sam, email sam@example.com": a person, not a sentence. */
 function header(line: string, country: string, own: string[] = []): Head[] {
-  let s = tidyLine(line).replace(LABEL_START, '');
-  if (!s || s.length > 400 || /https?:\/\/|www\./i.test(s)) return [];
+  // A line of a pasted chat ("[10:15, 30/12/2026] +44 ...: where is my kit") is somebody talking, not a list row.
+  if (/^\s*\[?\d{1,2}:\d{2}/.test(line)) return [];
+  const infos: string[] = [];
+  // "Order #21035: Sam Rider, ..." and a date on the line are details of the person, not part of the name or the number.
+  let s = tidyLine(line).replace(LABEL_START, '').replace(/^order\s*(?:no\.?\s*)?#?\d{3,}\s*[:,.-]?\s*/i, (m) => { infos.push(m.replace(/[\s:,.-]+$/, '')); return ''; })
+    .replace(new RegExp(DATE.source, 'g'), (m) => { infos.push(m); return ' '; });
+  // A product link at the end of the person's line is a detail. A line that is only a link is not a person.
+  const links: string[] = [];
+  s = s.replace(/[\s,;:.]*(?:https?:\/\/|www\.)\S+/gi, (m) => { links.push(m.replace(/^[\s,;:.]+/, '')); return ' '; }).replace(/ {2,}/g, ' ').replace(/[\s,;:.]+$/, '');
+  if (!s || s.length > 400) return [];
   const isAddress = (t: string) => EMAIL.test(t) || (t.replace(/\D/g, '').length >= 7 && /^[\d\s()+.-]+$/.test(t));
   let note = '';
   // A caution the owner put in brackets at the end of the line. A number in brackets is the number, not a note.
@@ -92,19 +110,25 @@ function header(line: string, country: string, own: string[] = []): Head[] {
     return all.map((v) => { const phone = v.includes('@') ? null : phoneOf(v); return { name: '', phone, email: v.includes('@') ? v.toLowerCase() : null, note: '', info: '', problem: v.includes('@') || phone ? '' : 'That number does not look complete', weak: true, also: [] }; });
   }
   // The words before the address: the name first, then what a comma or a bracket adds (a country, a shop). A label is neither.
-  const infos: string[] = [];
   let front = lead.replace(LABEL_END, '').replace(LABEL_END, '');
-  const built = /[),]\s*$/.test(lead.replace(LABEL_END, '')) || front !== lead.replace(/\s+$/, '');
+  const built = /[),]\s*$/.test(lead.replace(LABEL_END, '')) || front.trim() !== lead.trim();
   front = front.replace(/\(([^()]{0,80})\)?/g, (_m, n: string) => { if (n.trim()) infos.push(n.trim()); return ' '; });
   const chunks = front.split(',').map((c) => c.trim()).filter(Boolean);
   let who = nameOf(chunks[0] ?? '', built || chunks.length > 1);
   if (!who) return [];
   // What stands between the name and the address is a detail ("Spain"), never a part of a sentence ("call us on").
-  for (const c of chunks.slice(1)) { const w = c.split(/\s+/); if (w.length > 3 || w.some((x) => SENTENCE_WORD.test(x)) || /[!?]/.test(c)) return []; infos.push(c); }
+  // After a full name it may be a whole remark ("did not finish her order"). After one word it would be a sentence of a message.
+  const full = who.name.split(' ').length > 1 && /^\p{Lu}/u.test(who.name);
+  for (const c of chunks.slice(1)) { const w = c.split(/\s+/); if (!full && (w.length > 3 || w.some((x) => SENTENCE_WORD.test(x)) || /[!?]/.test(c))) return []; infos.push(c); }
   let tail = rest.replace(/^[\s,;:.|)-]+/, '').trim();
   // "Sam Rider, 07700 900111: Hi Sam, your kit ships Monday" and a table row with the message in its last cell: the words after the address are the message.
   let said = '';
-  if (/^\s*:/.test(rest) || (line.includes('|') && tail.split(/\s+/).length >= 5)) { said = tail; tail = ''; }
+  // A row of a table or a sheet: the last cell is the message when it reads like one, the cells before it are details.
+  const cell = /[|\t]/.test(line) ? tidyLine(line.split(/[|\t]/).map((c) => c.trim()).filter(Boolean).pop() ?? '') : '';
+  if (/^\s*:/.test(rest)) { said = tail; tail = ''; }
+  else if (cell.split(/\s+/).length >= 4 && tail.endsWith(cell) && !EMAIL.test(cell)) { said = cell; tail = tail.slice(0, -cell.length).replace(/[\s,]+$/, ''); }
+  // Words straight after the number with nothing between ("Jane 07700 900112 picks up the parcel"): maybe a remark inside a message.
+  const loose = Boolean(tail) && !/^\s*[.,;:|(-]/.test(rest);
   if (!who.name) {
     // "07700 900111 Sam Rider, 48V battery" and "sam@example.com (Sam Rider)": the name stands after the address.
     const after = nameOf(tail.split(/[,.]| - /)[0] ?? '', false);
@@ -116,6 +140,7 @@ function header(line: string, country: string, own: string[] = []): Head[] {
   // One word and then a sentence after the number ("Ask 07700 900111 why he has not ordered") is the owner talking, not a list row.
   if (who.name && !who.strong && tail && !/^\s*[.,;:|(-]/.test(rest)) return [];
   if (tail) infos.push(tail);
+  infos.push(...links);
   const mine = own.map((o) => o.toLowerCase()).filter(Boolean);
   // The shop's own name or address in a sign off is not somebody to message.
   if (mine.some((o) => who!.name.toLowerCase() === o || (em && em[0].toLowerCase().endsWith(`@${o}`)))) return [];
@@ -123,81 +148,112 @@ function header(line: string, country: string, own: string[] = []): Head[] {
   const problem = ph && !phone && !em ? 'That number does not look complete' : '';
   // No plus and no 0 in front: the country is a guess.
   if (ph && phone && !/^[\s(]*(?:\+|0)/.test(ph[0]) && !note) note = `No country code on this number. Read as ${phone}. Check it`;
-  return [{ name: who.name, phone, email: em ? em[0].toLowerCase() : null, note, info: infos.join('. ').slice(0, 300), problem, weak: !who.strong || Boolean(problem), also: hits.map((h) => h[0]), said }];
+  return [{ name: who.name, phone, email: em ? em[0].toLowerCase() : null, note, info: infos.join('. ').slice(0, 300), problem, weak: !who.strong || Boolean(problem) || loose, also: hits.map((h) => h[0]), said, loose }];
 }
 
 /** True when a message holds an email or a phone number that is not this person's own: most likely the next person on the list, whose line was not seen. */
-function strangers(message: string, mine: string[], own: string[]): boolean {
-  const text = message.replace(INVISIBLE, '').replace(/\u2011/g, '-').replace(/\u00A0/g, ' ').replace(/https?:\/\/\S+|www\.\S+/gi, ' ');
+function strangers(message: string, mine: string[], own: string[], country: string): boolean {
+  const text = message.replace(INVISIBLE, '').replace(/\u2011/g, '-').replace(/\u00A0/g, ' ').replace(/https?:\/\/(?:wa\.me|api\.whatsapp\.com\/send\?phone=)\/?\+?(\d{9,15})\S*/gi, ' +$1 ')
+    .replace(/https?:\/\/\S+|www\.\S+/gi, ' ').replace(new RegExp(DATE.source, 'g'), ' / ');
   const digits = (v: string) => v.replace(/\D/g, '').replace(/^0+/, '').slice(-9);
   const before = (i: number) => text.slice(Math.max(0, text.lastIndexOf('\n', i - 1) + 1, i - 45), i);
-  // "Call us on 07...", "our WhatsApp is ..." and "reach the team on ..." are the shop's own details.
-  // Not when the line starts with somebody's full name ("Sam Rider messaged us on ..."): that is a person, not the shop.
-  const ours = (i: number) => /\b(?:us|our|the team|me)\b[^.!?]*$/i.test(before(i)) && !/^\s*(?!(?:Hi|Hey|Hello|Dear|Any|Kind|Best|Many)\b)\p{Lu}[\p{L}'-]+ \p{Lu}[\p{L}'-]+\b/u.test(text.slice(text.lastIndexOf('\n', i - 1) + 1, i));
+  // Only the set phrases right before it are the shop's own details: "call us on 07...", "email us at ...", "our number is ...".
+  // ("Sam messaged us on TikTok, 07..." is a person on the list whose line was not seen.)
+  const ours = (i: number) => /\b(?:(?:call|ring|phone|text|message|whatsapp|email|contact|reach|find)\s+(?:us|me|the team)\s+(?:on|at)|our\s+(?:number|whatsapp|email|phone)\s+is)\s*:?\s*$/i.test(before(i));
   const shop = own.map((o) => o.toLowerCase()).filter(Boolean);
   for (const m of text.matchAll(new RegExp(EMAIL.source, 'g'))) {
     const e = m[0].toLowerCase();
     if (!mine.includes(e) && !shop.some((o) => e.endsWith(`@${o}`)) && !ours(m.index)) return true;
   }
   for (const m of text.matchAll(/(?:\+|\(\+?)?\d[\d ().-]{6,24}\d/g)) {
-    const d = m[0].replace(/\D/g, '');
-    if (d.length < 9 || d.length > 15 || DATE.test(m[0]) || (/^\d{13,}$/.test(m[0]))) continue;
-    if (ours(m.index) || /\b(?:track\w*|order|parcel|consignment|ref\w*|invoice|awb)\b[^\n]{0,25}$/i.test(before(m.index))) continue;
-    if (!mine.some((o) => !o.includes('@') && digits(o) === digits(d))) return true;
+    // A real phone number, read as the shop's country or with its own code. A tracking or order number is not one.
+    // A real phone number, read as the shop's country or with its own code. A tracking or order number is not one.
+    // "order 21035 07700 900222" and "07700 900222. 1000W" are found as one run of digits: the number is a part of it.
+    const parts = m[0].split(' ');
+    const real = parts.flatMap((_p, k) => parts.slice(k).map((_q, n) => parts.slice(k, k + n + 1).join(' ').replace(/^[.-]+|[.(-]+$/g, ''))).map((v) => {
+      const n = v.replace(/\D/g, '');
+      if (n.length < 9 || n.length > 15) return null;
+      return toE164(v.replace(/^\(\s*\+/, '+').replace(/[()]/g, ' '), null, country) ?? (/^[1-9]\d{10,11}$/.test(n) ? toE164(`+${n}`, null, country) : null);
+    }).find(Boolean);
+    if (!real || ours(m.index)) continue;
+    if (!mine.some((o) => !o.includes('@') && digits(o) === digits(real))) return true;
   }
   return false;
 }
 
 /** The people in a pasted list, each with the message written under their line. Empty when the text is not a list. `own`: the shop's name and web address. */
 export function parseSendList(text: string, country = 'GB', own: string[] = []): ListEntry[] {
-  type Cur = Head & { lines: string[]; late: boolean };
+  type Cur = Head & { lines: string[]; late: boolean; unsure: boolean };
+  const before: string[] = [];   // what stands above the first person
   const rows: Cur[] = [];
   let cur: Cur | null = null;
   let para: string[] = [];   // the lines since the last empty line or person line
   const drop = (n: number) => { if (cur) cur.lines.splice(cur.lines.length - n, n); };
   for (const raw of text.split(/\r?\n/)) {
-    const line = raw.trimEnd();
+    const line = raw.trimEnd().replace(/^\s*>\s?/, '');   // a message written as a quote
     if (!line.trim()) { para = []; if (cur) cur.lines.push(''); continue; }
     if (SECTION.test(tidyLine(line))) { para = []; continue; }
     let heads = header(line, country, own);
     const said: boolean = cur ? cur.lines.some((l: string) => l.trim() !== "") : false;
-    if (heads.length === 1 && !heads[0]!.name && cur && !said && !para.length && Boolean(heads[0]!.email) !== Boolean(cur.email) && Boolean(heads[0]!.phone) !== Boolean(cur.phone) && !heads[0]!.problem) {
+    if (heads.length === 1 && !heads[0]!.name && cur?.name && !said && !para.length && Boolean(heads[0]!.email) !== Boolean(cur.email) && Boolean(heads[0]!.phone) !== Boolean(cur.phone) && !heads[0]!.problem) {
       // An email on the line under a person's number (or the other way round) is that same person.
       cur.email ??= heads[0]!.email; cur.phone ??= heads[0]!.phone; cur.also.push(...heads[0]!.also); continue;
     }
     if (heads.length && para.length) {
       // A name on its own line, then the number under it ("Sam Rider" / "Phone: 07700 900111"), with at most a few "Order: ..." lines between.
-      const top = nameOf(tidyLine(para[0]!).replace(LABEL_START, '').replace(/:$/, ''), false);
+      let country2 = '';
+      const top = nameOf(tidyLine(para[0]!).replace(LABEL_START, '').replace(/\(([^()]{0,40})\)/, (_m, n: string) => { country2 = n.trim(); return ' '; }).replace(/[\s:]+$/, ''), false);
       const fields = para.slice(1).every((l) => /^[\s\-*\u2022]*[\p{L} ]{2,20}:\s*\S/u.test(l));
       if (heads.length === 1 && !heads[0]!.name && para.length <= 4 && top?.name && /^\p{Lu}/u.test(top.name) && fields) {
         drop(para.length);
-        heads = [{ ...heads[0]!, name: top.name, info: [heads[0]!.info, ...para.slice(1).map((l) => l.trim())].filter(Boolean).join('. ').slice(0, 300), weak: false }];
+        heads = [{ ...heads[0]!, name: top.name, info: [country2, heads[0]!.info, ...para.slice(1).map((l) => l.trim())].filter(Boolean).join('. ').slice(0, 300), weak: false, loose: said }];
       } else if (heads.some((h) => h.weak)) heads = [];   // in the middle of a message only a plain "Name, number" line starts a new person
     }
+    if (!heads.length && !cur) before.push(line);
     if (!heads.length) { para.push(line); if (cur) cur.lines.push(cur.lines.some((l) => l.trim()) ? line : line.replace(/^\s*(?:message|msg|text)\s*:\s*/i, '')); continue; }
-    for (const h of heads) { cur = { ...h, lines: h.said ? [h.said] : [], late: said }; rows.push(cur); }
+    // Not after an empty line, or with loose words after the number: it may be a contact named inside the message above.
+    for (const h of heads) { cur = { ...h, lines: h.said ? [h.said] : [], late: said, unsure: Boolean(h.loose) || (said && para.length > 0) }; rows.push(cur); }
     para = [];
   }
   const named = rows.some((r) => r.name);
-  const out: (ListEntry & { also: string[] })[] = rows.map((r) => ({
-    name: r.name, phone: r.phone, email: r.phone ? r.email : r.email, info: r.info, problem: r.problem, also: r.also,
+  const firstLine = (m: string) => (m.split('\n').find((l) => l.trim()) ?? '').toLowerCase().split(/[^\p{L}]+/u).slice(0, 8);
+  const nameWords = (n: string) => n.toLowerCase().split(/[^\p{L}]+/u).filter((w) => w.length > 2 && !/^(?:mrs?|miss|dr|the)$/.test(w));
+  const out: (ListEntry & { also: string[]; unsure: boolean })[] = rows.map((r) => ({
+    name: r.name, phone: r.phone, email: r.email, info: r.info, problem: r.problem, also: r.also, unsure: r.unsure,
     // A line with no name after somebody's message, in a list that has names: it may be the shop's own number in a sign off.
     note: !r.name && r.late && named && !r.note ? NO_NAME : r.note,
     message: plain(r.lines.join('\n')).slice(0, MAX_MESSAGE),
   }));
+  // "Interested in: 3000W bundle, £1,299" under the person's line, then an empty line and "Hi Sam ...": the first is a detail, not words for the customer.
+  for (const e of out) {
+    const paras = e.message.split(/\n\s*\n/);
+    while (paras.length > 1 && GREETING.test(paras[1]!) && paras[0]!.split('\n').every((l) => !GREETING.test(l) && l.length < 120 && (/^[\s\-*\u2022]*[\p{L} ]{2,20}:\**\s/u.test(l) || /[\u00A3$\u20AC]\s?\d/.test(l)))) {
+      e.info = [e.info, paras.shift()!.replace(/\s*\n\s*/g, '. ').trim()].filter(Boolean).join('. ').slice(0, 300);
+    }
+    e.message = paras.join('\n\n').trim();
+  }
   // Numbers first and one message under the last of them: that message is for everyone above it too. Not when it greets the last person by name.
   const withWords = out.filter((e) => e.message);
   const lastOne = out[out.length - 1];
-  const greets = /^(?:hi|hey|hello|dear|morning|afternoon)\s+(\p{L}+)/iu.exec(lastOne?.message ?? '')?.[1]?.toLowerCase();
-  const personal = Boolean(greets) && lastOne!.name.toLowerCase().split(' ')[0] === greets && out.some((e) => e !== lastOne && e.name && e.name.toLowerCase().split(' ')[0] !== greets);
+  const called = lastOne ? nameWords(lastOne.name).filter((w) => firstLine(lastOne.message).includes(w)) : [];
+  const personal = called.length > 0 && out.some((e) => e !== lastOne && !called.some((w) => nameWords(e.name).includes(w)));
   if (out.length > 1 && withWords.length === 1 && withWords[0] === lastOne && !personal) for (const e of out) e.message = lastOne!.message;
+  // A row that may be a line of somebody's message stays unticked unless the words under it greet that person by name.
+  // So does a named row after somebody's message whose own words do not start like a message to them ("He is in your area until 5").
+  for (const [k, e] of out.entries()) {
+    const greeted = nameWords(e.name).some((w) => firstLine(e.message).includes(w));
+    if (!e.note && !greeted && (e.unsure || (rows[k]!.late && e.name && e.message && !GREETING.test(e.message)))) e.note = CHECK;
+  }
+  // The owner asking the agent about these people is not a list to send: "07700 900111 / who is this", three numbers and "which of these have replied".
+  const texts = [...new Set(out.map((e) => e.message).filter(Boolean))];
+  if ((texts.length === 1 && ownerTalk(texts[0]!)) || (!texts.length && ownerTalk(before.join('\n')))) return [];
   // The last line of defence: a person the lines above did not see is still inside the message of the one before, with
   // their email or number. That row starts unticked with a warning, so one customer's details never go to another unread.
-  for (const e of out) if (strangers(e.message, [e.phone, e.email, ...e.also].filter((v): v is string => Boolean(v)).map((v) => v.toLowerCase()), own)) e.note = [e.note, WARN].filter(Boolean).join('. ');
+  for (const e of out) if (strangers(e.message, [e.phone, e.email, ...e.also].filter((v): v is string => Boolean(v)).map((v) => v.toLowerCase()), own, country)) e.note = [e.note, WARN].filter(Boolean).join('. ');
   // The same person twice is messaged once.
   const seen = new Set<string>();
   return out.filter((e) => { const k = e.phone ?? e.email ?? `?${e.name}${seen.size}`; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, MAX_LIST)
-    .map(({ also: _also, ...e }) => e);
+    .map(({ also: _also, unsure: _unsure, ...e }) => e);
 }
 
 /** One message for every number or email in `to` (the model's fields). Only addresses the owner typed themselves count. */

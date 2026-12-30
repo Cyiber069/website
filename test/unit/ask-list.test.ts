@@ -192,4 +192,31 @@ Hey Dee, your order went out on 2026-12-30 and came to £1,200. My number is +44
     const list = parseSendList('Sam Rider, 07700 900111\nTom Reed, tom@example.com\nHi Tom, your refund of £120 has gone through.');
     expect(list.map((e) => e.message)).toEqual(['', 'Hi Tom, your refund of £120 has gone through.']);
   });
+
+  it('second look: remarks before the number, details under the name, table rows, and the owner just asking', () => {
+    const rows = (t: string) => parseSendList(t).map((e) => [e.name, e.phone ?? e.email, e.message, e.note ? e.note.split(' ')[0] : '']);
+    // A remark or an order number between the name and the number is a detail of that person.
+    expect(rows('Sam Rider, 07700 900111\nHi Sam.\n\n2. Ana Volt (UK), did not finish her order, +44 7700 900222. 48V battery, £399, https://shop.example.com/products/a\n\nHi Ana.\n\nOrder #21035: Lee Chain, 07700 900333\nHi Lee.'))
+      .toEqual([['Sam Rider', '+447700900111', 'Hi Sam.', ''], ['Ana Volt', '+447700900222', 'Hi Ana.', ''], ['Lee Chain', '+447700900333', 'Hi Lee.', '']]);
+    // The name as a heading, the address and the product under it, the message as a quote.
+    expect(rows('### 1. Sam Rider (Spain)\n- **WhatsApp:** +44 7700 900111\n- **Product:** 3000W bundle (£1,299)\n\n> Hi Sam, was something holding you back?\n\n### 2. Ana Volt (UK)\n- **Email:** ana@example.com\n- **Product:** 48V battery (£399)\n\n> Hi Ana, still thinking about it?'))
+      .toEqual([['Sam Rider', '+447700900111', 'Hi Sam, was something holding you back?', ''], ['Ana Volt', 'ana@example.com', 'Hi Ana, still thinking about it?', '']]);
+    // A sheet: the last cell is the message.
+    expect(rows('Sam Rider\t07700 900111\t3000W bundle\tHi Sam, still want the 3000W bundle?')).toEqual([['Sam Rider', '+447700900111', 'Hi Sam, still want the 3000W bundle?', '']]);
+    // A contact named inside a message, and the owner's own sign off, are not sent to unread.
+    expect(rows('Sam Rider, 07700 900111\nHi Sam, your mate left his number for you\nTom Reed 07700 900333\nGive him a ring when you can.\n\nAdrian\n07700 900999\nACX Ebikes').map((r) => [r[0], r[3]]))
+      .toEqual([['Sam Rider', ''], ['Tom Reed', 'Check'], ['Adrian', 'Check']]);
+    // A number the row reader cannot split from an order number still sets off the warning.
+    expect(rows('Sam Rider, 07700 900111\nHi Sam.\n\nAna Volt order 21035 07700 900222\nHi Ana.')).toEqual([['Sam Rider', '+447700900111', 'Hi Sam.\n\nAna Volt order 21035 07700 900222\nHi Ana.', 'This']]);
+    // A message for the last person only, however it greets them.
+    for (const m of ['Sam, your refund went through today.', 'Hiya Sam, your refund went through.', 'Good morning Sam, your refund went through.'])
+      expect(parseSendList(`Amy Carter, 07700 900101\nAna Volt, 07700 900222\nSam Rider, 07700 900111\n${m}`).map((e) => Boolean(e.message))).toEqual([false, false, true]);
+    // The owner asking about people is not a send list.
+    for (const t of ['07700 900101\n07700 900102\n07700 900103\nwhich of these have replied', 'Sam Rider, +44 7700 900111, 3000W bundle\nAna Volt, +44 7700 900222, 48V battery\n\nWrite each of them a short message asking if they still want it',
+      '07700 900111\nwho is this', 'Sam Rider 07700 900111 says his controller is dead\nwhat do I reply', '[10:15, 30/12/2026] +44 7700 900111: where is my kit\n[10:16, 30/12/2026] +44 7700 900222: mine has not come either\nwhat do I say to these two',
+      'new number 07700 900111\ncan you save it as Sam Rider', 'which of these have ordered before?\n\n07700 900101\n07700 900102'])
+      expect(parseSendList(t)).toEqual([]);
+    // Numbers first and a real message is still a list.
+    expect(parseSendList('07700 900101\n07700 900102\nHey, it is ACX Ebikes. They are back in stock. Still want one?')).toHaveLength(2);
+  });
 });
