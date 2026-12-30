@@ -33,6 +33,11 @@ const NOT_A_NAME = /^(?:order|kit|bundle|battery|tracking|ref|code|link|tel|phon
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
 const plain = (t: string) => t.replace(/\s*[\u2014\u2013]\s*/g, ', ').trim();
 
+const LABEL = /\b(?:e-?mail|whats\s?app|phone|tel|mobile|number)\b[.:]?/gi;
+/** A phone number inside a message: it starts with + or 0 and has nine digits or more. A date or a price does not. */
+const OTHER_PHONE = /(?<![\w/-])(?:\+|0)\d(?:[ \t\u00A0.()-]?\d){7,14}(?!\d)/g;
+const LEAK = 'This message has an email or a number in it that is not theirs. Read it before you tick it';
+
 /** Words of a sentence, never of a name: "call us on 07..." is a line of a message, not a person. */
 const SENTENCE_WORD = /^(?:us|on|at|call|message|text|me|you|your|our|or|is|the|to|here|link)$/i;
 
@@ -52,7 +57,9 @@ function header(line: string, country: string): Omit<ListEntry, 'message'> | nul
   if (!hit || (ph && hit[0].replace(/\D/g, '').length < 7)) return null;
   // The way Claude writes its lists: "Sam Rider (Spain), +44 7700 900111. 3000W bundle, 27.5, about £700."
   // A name in capitals, the number, then a note about the person. The note is kept out of the name and out of the message.
-  let lead = s.slice(0, hit.index); let rest = s.slice(hit.index + hit[0].length);
+  // "Sam Rider, email sam@example.com. Back for a fifth time": the word email is a label, not part of the name. With it
+  // left in, the person was not seen and their line and message went to the person above.
+  let lead = s.slice(0, hit.index).replace(LABEL, ' ').replace(/\s+$/, ''); let rest = s.slice(hit.index + hit[0].length);
   const tail = /^\s*[.,;:|-]\s+(\S.*)$/.exec(rest);
   const words = lead.replace(/\([^()]*\)/g, ' ').replace(/[\s,:;|•*\-.]+/g, ' ').trim().split(' ').filter(Boolean);
   // Capitals as a name is written, or any letters when the line is plainly built like a list row: a bracket or a
@@ -67,7 +74,7 @@ function header(line: string, country: string): Omit<ListEntry, 'message'> | nul
     info = [info, tail![1]!.trim()].filter(Boolean).join('. ').slice(0, 300); rest = '';
   }
   const name = `${lead} ${rest}`
-    .replace(/\b(?:e-?mail|whats\s?app|phone|tel|mobile|number)\b\.?/gi, ' ')
+    .replace(LABEL, ' ')
     .replace(/^[\s,:;|•*\-\d.)]+|[\s,:;|•*\-.]+$/g, '').replace(/\s+/g, ' ');
   // A line of a message that happens to hold a number ("call us on 07...") is not a person.
   const edge = tailed || hit.index === 0 || hit.index + hit[0].length === s.length || s.slice(0, hit.index).trim().length <= 3;
@@ -91,6 +98,16 @@ export function parseSendList(text: string, country = 'GB'): ListEntry[] {
   // Numbers first and one message under the last of them: that message is for everyone above it too.
   const withWords = out.filter((e) => e.message);
   if (out.length > 1 && withWords.length === 1 && withWords[0] === out[out.length - 1]) for (const e of out) e.message = withWords[0]!.message;
+  // The last line of defence: a person the lines above did not see is still inside the message of the one before, with
+  // their email or number. That row starts unticked with a warning, so one customer's details never go to another unread.
+  for (const e of out) {
+    const digits = (v: string) => v.replace(/\D/g, '').replace(/^0+/, '');
+    // "Call us on 07..." and "email us at ..." are the shop's own details, not another customer's.
+    const ours = (m: RegExpMatchArray) => /\b(?:us|me)\s+(?:on|at)\s*$/i.test(e.message.slice(0, m.index));
+    const others = [...e.message.matchAll(new RegExp(EMAIL.source, 'g'))].some((m) => m[0].toLowerCase() !== e.email && !ours(m))
+      || [...e.message.matchAll(OTHER_PHONE)].some((m) => !ours(m) && (!e.phone || !digits(e.phone).endsWith(digits(m[0]))));
+    if (others) e.note = [e.note, LEAK].filter(Boolean).join('. ');
+  }
   // The same person twice is messaged once.
   const seen = new Set<string>();
   return out.filter((e) => { const k = e.phone ?? e.email ?? `?${e.name}${seen.size}`; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, MAX_LIST);

@@ -122,4 +122,44 @@ describe('the name of someone messaged from a list', () => {
     // A line of a message with a number in it is still a line of the message.
     expect(parseSendList('Sam, 07700 900333\nHi Sam, call us on 07700 900999. Any time.')).toHaveLength(1);
   });
+
+  // The owner's list of 30 December: the people after the last phone number had the word "email" before their address
+  // and a note after it. They were not seen, and their lines went to the last WhatsApp number (made up people here).
+  const MIXED = `Sam Rider (UK), +44 7700 900111. 2000W bundle, 27.5, 25Ah, £619.
+
+Hey Sam, it's ACX Ebikes 👋 Saw you were looking at the 2000W bundle but didn't finish. Here's the link: https://shop.example.com/products/a-2000w-bundle
+
+Pat Stone, email pat.stone9@example.com. He's back for a fifth time, now on the 72V 30Ah battery on its own, £420.
+
+Hi Pat, saw you've been looking at the 72V 30Ah battery on its own. Here's the link: https://shop.example.com/products/a-72v-battery
+
+Kind regards, ACX Ebikes
+
+lee marsh (US), email lee@example.com. 2000W kit, 26, $377.
+
+Hi Lee, saw you were looking at the 2000W kit.
+
+Kind regards, ACX Ebikes`;
+
+  it('sees a person written as name, the word email, the address and a note, so nobody gets the next person in their message', () => {
+    const list = parseSendList(MIXED);
+    expect(list.map((e) => [e.name, e.phone ?? e.email, e.note])).toEqual([
+      ['Sam Rider', '+447700900111', ''], ['Pat Stone', 'pat.stone9@example.com', ''], ['lee marsh', 'lee@example.com', ''],
+    ]);
+    expect(list[0]!.message).not.toMatch(/@|Pat|Lee/);
+    expect(list[1]!.message).toMatch(/^Hi Pat[\s\S]*Kind regards, ACX Ebikes$/);
+  });
+
+  it('leaves a row unticked with a warning when its message still holds an email or a number that is not theirs', () => {
+    const list = parseSendList(`Sam Rider, +44 7700 900111
+
+Hey Sam, any questions?
+
+and then the next one is pat@example.com who wants a battery, or ring them on 07700 900222
+
+Dee Vale, +44 7700 900333
+
+Hey Dee, your order went out on 2026-12-30 and came to £1,200. My number is +44 7700 900333`);
+    expect(list.map((e) => [e.name, /not theirs/.test(e.note)])).toEqual([['Sam Rider', true], ['Dee Vale', false]]);
+  });
 });
