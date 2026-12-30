@@ -419,7 +419,7 @@ unless a doc with that title exists; a state flag per note keeps a deleted note 
 * Other options through `PUT /api/settings/recovery`. It drops `template`, `consent_confirmed` and `consent_mode`: who gets the message is
   chosen only when it is approved (`PUT /api/recovery/template`).
 
-Template variables: `{first_name}` `{product}` `{total}` `{checkout_link}` `{shop}`.
+Template variables: `{first_name}` `{product}` `{total}` `{product_link}` (the shop page of what they left, found by title) `{checkout_link}` `{shop}`.
 
 ### Discount codes (`owner`, `src/routes/discounts.ts`, Shopify part in `src/shopify/discounts.ts`)
 
