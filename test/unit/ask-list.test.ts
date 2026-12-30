@@ -162,4 +162,34 @@ Dee Vale, +44 7700 900333
 Hey Dee, your order went out on 2026-12-30 and came to £1,200. My number is +44 7700 900333`);
     expect(list.map((e) => [e.name, /not theirs/.test(e.note)])).toEqual([['Sam Rider', true], ['Dee Vale', false]]);
   });
+
+  it('reads the other ways a list is written, and never takes a line of a message for a person', () => {
+    const rows = (t: string) => parseSendList(t, 'GB', ['ACX Ebikes', 'shop.example.com']).map((e) => [e.name, e.phone ?? e.email, e.message]);
+    // Long dashes, pipes, tabs, bold marks, a label, the number in brackets, a country between the name and the number.
+    expect(rows('1. **Sam Rider** — +44 7700 900111 — 48V battery\nHi Sam\n\nAna Volt | 07700 900222 | Spain\nHi Ana\n\nLee Chain\t(+44) 7700 900333\nHi Lee\n\nJo Pedal, Mob: +44 (0)7700 900444\nHi Jo\n\nMax Wheel (07700 900555)\nHi Max'))
+      .toEqual([['Sam Rider', '+447700900111', 'Hi Sam'], ['Ana Volt', '+447700900222', 'Hi Ana'], ['Lee Chain', '+447700900333', 'Hi Lee'], ['Jo Pedal', '+447700900444', 'Hi Jo'], ['Max Wheel', '+447700900555', 'Hi Max']]);
+    // The name on its own line, the number under it, the message after a label.
+    expect(rows('Name: Sam Rider\nWhatsApp: 07700 900111\nMessage: Hi Sam, your kit is in.\n\n2. Ana Volt\nOrder: 1234\nEmail: ana@example.com\nMessage: Hi Ana.'))
+      .toEqual([['Sam Rider', '+447700900111', 'Hi Sam, your kit is in.'], ['Ana Volt', 'ana@example.com', 'Hi Ana.']]);
+    // Lines of a message stay in the message: a sign off, a tracking number, a date, a link, the shop's own details.
+    const whole = 'Hi Sam, your kit has shipped.\nTracking: 15501234567890\nDelivery date: 05.01.2027\nhttps://example.com/track/15501234567890\nThanks, Dev\nACX Ebikes, hello@shop.example.com';
+    expect(rows(`Sam Rider, 07700 900111\n${whole}`)).toEqual([['Sam Rider', '+447700900111', whole]]);
+    expect(parseSendList(`Sam Rider, 07700 900111\n${whole}`, 'GB', ['ACX Ebikes', 'shop.example.com'])[0]!.note).toBe('');
+    // The owner talking about a number is not a list.
+    for (const t of ['Ask 07700 900111 why he has not ordered\nhe looked at the 72V battery', 'Did +44 7700 900111 reply?\nI sent him the link', 'Tell me about 07700 900111\nwhat did he buy']) expect(rows(t).filter((r) => r[2])).toEqual([]);
+  });
+
+  it('warns when a message holds a number it cannot place, also one with no plus, in brackets or with marks around it', () => {
+    const noted = (t: string) => parseSendList(t).map((e) => /not theirs/.test(e.note));
+    expect(noted('Sam Rider, 07700 900111\nHi Sam.\nana volt 447700900222 wants a battery\nHi Ana.')).toEqual([true]);
+    expect(noted('Sam Rider, 07700 900111\nHi Sam.\nWhatsApp: +44 (0)7700 900222 Ana Volt\nHi Ana.')).toEqual([true]);
+    expect(noted('Sam Rider, 07700 900111\nHi Sam.\nAna Volt messaged us on 07700 900222\nHi Ana.')).toEqual([true]);
+    // His own number said back to him, a tracking number, a date and "call us on" are fine.
+    expect(noted('Sam Rider, 07700 900111\nHi Sam, is 07700 900111 right? Your tracking number is 0034567890, it lands 05.01.2027. Call us on 07700 900999.')).toEqual([false]);
+  });
+
+  it('does not give the last person their own message to everyone above them', () => {
+    const list = parseSendList('Sam Rider, 07700 900111\nTom Reed, tom@example.com\nHi Tom, your refund of £120 has gone through.');
+    expect(list.map((e) => e.message)).toEqual(['', 'Hi Tom, your refund of £120 has gone through.']);
+  });
 });

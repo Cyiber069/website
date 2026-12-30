@@ -27,90 +27,177 @@ export interface ListRow extends ListEntry { flag: string; blocked: boolean; job
 interface SavedList { id: string; at: number; rows: ListRow[] }
 
 // A space or a dot inside a number has a digit after it. "+44 7700 900111. 3000W bundle" used to be read as one long wrong number.
-const PHONE = /\+?\d(?:[\d()-]|[ \t\u00A0.](?=[\d(])){5,20}\d/;
-/** Words that start a line of a message, never a person's name ("Order 12345678. It ships Monday"). */
-const NOT_A_NAME = /^(?:order|kit|bundle|battery|tracking|ref|code|link|tel|phone|call|whatsapp|total|price|invoice)\b/i;
-const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
+const PHONE = /(?:\+|\(\+?)?\d(?:[\d()-]|[ .](?=[\d(])){5,20}\d/;
+const EMAIL = /[A-Za-z0-9._%+'-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
 const plain = (t: string) => t.replace(/\s*[\u2014\u2013]\s*/g, ', ').trim();
-
-const LABEL = /\b(?:e-?mail|whats\s?app|phone|tel|mobile|number)\b[.:]?/gi;
-/** A phone number inside a message: it starts with + or 0 and has nine digits or more. A date or a price does not. */
-const OTHER_PHONE = /(?<![\w/-])(?:\+|0)\d(?:[ \t\u00A0.()-]?\d){7,14}(?!\d)/g;
-const LEAK = 'This message has an email or a number in it that is not theirs. Read it before you tick it';
-
+/** Marks a phone or a chat app puts around a copied number, which nobody sees. */
+const INVISIBLE = /[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g;
+/** First words that start a line of a message or a sign off, never a person's name ("Order 12345678. It ships Monday", "Thanks, Sam"). */
+const NOT_A_NAME = /^(?:order|kit|bundle|battery|tracking|ref|code|link|tel|phone|call|whatsapp|total|price|invoice|hi|hey|hello|dear|thanks|thank|regards|cheers|best|kind|helpline|support|office|team|from|to|cc|re|subject|numbers?|contact|delivery|date|ask|send|tell|read|open|check|find|show|did|does|what|who|why|when|how|can|please|reply|answer|write|draft|give|get|is|was)$/i;
 /** Words of a sentence, never of a name: "call us on 07..." is a line of a message, not a person. */
-const SENTENCE_WORD = /^(?:us|on|at|call|message|text|me|you|your|our|or|is|the|to|here|link)$/i;
+const SENTENCE_WORD = /^(?:us|on|at|call|ring|message|text|me|you|your|our|or|is|are|the|to|here|link|for|have|we|if|and|with|by)$/i;
+const PARTICLE = /^(?:de|van|der|den|von|la|le|el|al|bin|da|di|du|o|&)$/;
+/** A word before the address that says what it is ("email", "WhatsApp:", "mob"): a label, not part of the name. */
+const LABEL_END = /[\s,(]*\b(?:by\s+)?(?:e-?mail(?:\s+address)?|whats\s?app(?:\s+(?:no|number))?|wa|phone|telephone|tel|mob(?:ile)?|cell|contact(?:\s+(?:no|number))?|number|no|ph|e|m|t)\)?\s*[.:]?\s*$/i;
+const LABEL_START = /^(?:name|e-?mail|whats\s?app|wa|phone|tel|mob(?:ile)?|contact|numbers?|send to|to)\s*:\s*/i;
+/** A line that only names a part of the list ("Email:", "Send to:"): not a person and not a line of a message. */
+const SECTION = /^(?:whats\s?app|e-?mails?|phones?|numbers?|send to|to|contacts?|people|list)\s*:?$/i;
+const DATE = /\d{1,2}[./]\d{1,2}[./]\d{2,4}|\d{4}-\d{1,2}-\d{1,2}/;
+const WARN = 'This message has an email or a number in it that is not theirs. Read it before you tick it';
+const NO_NAME = 'No name on this line. Check it is a person on your list';
 
-/** "Sam Rider, +44 7700 900111 (check stock first)" or "Sam, email sam@example.com": a person, not a sentence. */
-function header(line: string, country: string): Omit<ListEntry, 'message'> | null {
-  // A comma or a full stop left at the end of the line is not part of the number: with one there the person was
-  // missed, and their line and message went into the message of the person above.
-  const tidy = (t: string) => t.trim().replace(/[\s,;:.]+$/, '');
-  // "1. Sam Rider ..." or "- Sam Rider ...": the list mark is not part of the name.
-  let s = tidy(line).replace(/^\s*(?:\d{1,2}[.)]|[-•*])\s+(?=\p{L})/u, '');
-  if (!s || s.length > 400) return null;
-  let note = ''; let info = '';
-  s = tidy(s.replace(/\(([^()]{1,300})\)?\s*$/, (_m, n: string) => { note = n.trim(); return ''; }));
-  const em = EMAIL.exec(s);
-  const ph = em ? null : PHONE.exec(s);
-  const hit = em ?? ph;
-  if (!hit || (ph && hit[0].replace(/\D/g, '').length < 7)) return null;
-  // The way Claude writes its lists: "Sam Rider (Spain), +44 7700 900111. 3000W bundle, 27.5, about £700."
-  // A name in capitals, the number, then a note about the person. The note is kept out of the name and out of the message.
-  // "Sam Rider, email sam@example.com. Back for a fifth time": the word email is a label, not part of the name. With it
-  // left in, the person was not seen and their line and message went to the person above.
-  let lead = s.slice(0, hit.index).replace(LABEL, ' ').replace(/\s+$/, ''); let rest = s.slice(hit.index + hit[0].length);
-  const tail = /^\s*[.,;:|-]\s+(\S.*)$/.exec(rest);
-  const words = lead.replace(/\([^()]*\)/g, ' ').replace(/[\s,:;|•*\-.]+/g, ' ').trim().split(' ').filter(Boolean);
-  // Capitals as a name is written, or any letters when the line is plainly built like a list row: a bracket or a
-  // comma between the name and the number. (A name typed in small letters or in another script was not seen as a
-  // person, and that person's line and message went to the person above.)
-  const built = /[),]\s*$/.test(lead);
-  const named = words.length >= 1 && words.length <= 5 && !NOT_A_NAME.test(words[0]!) && !words.some((w) => SENTENCE_WORD.test(w))
-    && (words.every((w) => /^\p{Lu}/u.test(w) || /^(?:de|van|der|den|von|la|le|el|al|bin|da|di|du|o)$/.test(w)) || (built && words.every((w) => /^\p{L}[\p{L}'’.-]*$/u.test(w))));
-  const tailed = Boolean(tail) && named;
-  if (tailed) {
-    lead = lead.replace(/\(([^()]{1,80})\)/g, (_m, n: string) => { info = n.trim(); return ' '; });
-    info = [info, tail![1]!.trim()].filter(Boolean).join('. ').slice(0, 300); rest = '';
-  }
-  const name = `${lead} ${rest}`
-    .replace(LABEL, ' ')
-    .replace(/^[\s,:;|•*\-\d.)]+|[\s,:;|•*\-.]+$/g, '').replace(/\s+/g, ' ');
-  // A line of a message that happens to hold a number ("call us on 07...") is not a person.
-  const edge = tailed || hit.index === 0 || hit.index + hit[0].length === s.length || s.slice(0, hit.index).trim().length <= 3;
-  // The number or email stands at the start or the end of the line, as in a list. In the middle it is a sentence.
-  if (!edge) return null;
-  if (name.length > 50 || name.split(' ').length > 5 || /[!?]/.test(name) || name.split(' ').some((w) => SENTENCE_WORD.test(w))) return null;
-  const phone = ph ? toE164(hit[0], null, country) : null;
-  return { name, phone, email: em ? hit[0].toLowerCase() : null, note, info, problem: ph && !phone ? 'That number does not look complete' : '' };
+type Head = Omit<ListEntry, 'message'> & { weak: boolean; also: string[]; said?: string };
+
+/** A list row the way it is typed or pasted from a sheet or a chat: its marks and separators made plain. */
+const tidyLine = (line: string) => line.replace(INVISIBLE, '').replace(/\u2011/g, '-').replace(/[\u00A0\t]/g, (c) => (c === '\t' ? ' | ' : ' '))
+  .replace(/\*\*|__|`/g, '').replace(/^\s*(?:>+|#+|-\s*\[[ x]?\])\s*/i, '').replace(/[\u{1F4DE}\u{1F4F1}\u{1F4F2}\u{1F4E7}\u{2709}\u{260E}\u{FE0F}]/gu, ' ')
+  .replace(/\s+(?:[\u2014\u2013|\u00B7/@]|-|=>|->)\s+|\s*[\u2014\u2013|\u00B7]\s*/g, ', ').replace(/ {2,}/g, ' ')
+  .replace(/^[\s,]+|[\s,;:.]+$/g, '').replace(/^(?:\d{1,2}[.),]|[-\u2022*])\s+(?=[\p{L}+(\d])/u, '').replace(/^[\s,]+/, '');
+
+/** "Sam Rider" out of the words before the address. null: these words are a sentence, not a name. */
+function nameOf(raw: string, built: boolean): { name: string; strong: boolean } | null {
+  const t = raw.replace(/^[^\p{L}]+|[^\p{L}.]+$/gu, '').replace(/\s+/g, ' ');
+  if (!t) return { name: '', strong: false };
+  const words = t.split(' ');
+  if (words.length > 6 || t.length > 60 || /[!?:;\d]/.test(t)) return null;
+  if (NOT_A_NAME.test(words[0]!) && !((words.length > 1 || built) && /^kit$/i.test(words[0]!))) return null;   // Kit is also a first name
+  if (words.some((w, i) => SENTENCE_WORD.test(w) && !(i === 0 && w === 'The'))) return null;
+  const cap = words.every((w) => /^\p{Lu}/u.test(w) || PARTICLE.test(w));
+  // Small letters or another script count as a name only in a line plainly built like a list row (a comma or a bracket before the address).
+  const low = built && words.every((w) => /^[\p{L}'\u2019.&-]+$/u.test(w) && !/\p{Lu}/u.test(w));
+  return cap || low ? { name: t, strong: cap && (words.length > 1 || built) } : null;
 }
 
-/** The people in a pasted list, each with the message written under their line. Empty when the text is not a list. */
-export function parseSendList(text: string, country = 'GB'): ListEntry[] {
-  const out: ListEntry[] = [];
-  let cur: (Omit<ListEntry, 'message'> & { lines: string[] }) | null = null;
-  const close = () => { if (cur) out.push({ name: cur.name, phone: cur.phone, email: cur.email, note: cur.note, info: cur.info, problem: cur.problem, message: plain(cur.lines.join('\n')).slice(0, MAX_MESSAGE) }); };
-  for (const line of text.split(/\r?\n/)) {
-    const h = header(line, country);
-    if (h) { close(); cur = { ...h, lines: [] }; } else if (cur) cur.lines.push(line.trimEnd());
+/** "Sam Rider (Spain), +44 7700 900111. 3000W bundle (check stock first)" or "Sam, email sam@example.com": a person, not a sentence. */
+function header(line: string, country: string, own: string[] = []): Head[] {
+  let s = tidyLine(line).replace(LABEL_START, '');
+  if (!s || s.length > 400 || /https?:\/\/|www\./i.test(s)) return [];
+  const isAddress = (t: string) => EMAIL.test(t) || (t.replace(/\D/g, '').length >= 7 && /^[\d\s()+.-]+$/.test(t));
+  let note = '';
+  // A caution the owner put in brackets at the end of the line. A number in brackets is the number, not a note.
+  s = s.replace(/\(([^()]{1,300})\)?\s*$/, (m, n: string) => { if (isAddress(n)) return m; note = n.trim(); return ''; }).replace(/[\s,;:.]+$/, '');
+  const em = EMAIL.exec(s);
+  const noMail = em ? s.slice(0, em.index) + ' '.repeat(em[0].length) + s.slice(em.index + em[0].length) : s;
+  let ph = PHONE.exec(noMail);
+  if (ph && (ph[0].replace(/\D/g, '').length < 7 || DATE.test(ph[0]))) ph = null;
+  const hits = [em, ph].filter((h): h is RegExpExecArray => Boolean(h)).sort((x, y) => x.index - y.index);
+  if (!hits.length) return [];
+  const phoneOf = (raw: string) => toE164(raw.replace(/^\(\s*\+/, '+').replace(/[()]/g, ' '), null, country);
+  const first = hits[0]!; const last = hits[hits.length - 1]!;
+  const lead = s.slice(0, first.index); const rest = s.slice(last.index + last[0].length);
+  // Nothing but addresses on the line ("07700 900111, 07700 900222"): each one is a person.
+  const all = [...s.matchAll(new RegExp(`${EMAIL.source}|${PHONE.source}`, 'g'))].map((m) => m[0]).filter((v) => v.includes('@') || (v.replace(/\D/g, '').length >= 7 && !DATE.test(v)));
+  const bare = s.replace(new RegExp(`${EMAIL.source}|${PHONE.source}`, 'g'), ' ').replace(/\b(?:and|or)\b|[\s,;&()]/gi, '');
+  if (all.length > 1 && !bare && !note && new Set(all.map((v) => (v.includes('@') ? 'e' : 'p'))).size === 1) {
+    return all.map((v) => { const phone = v.includes('@') ? null : phoneOf(v); return { name: '', phone, email: v.includes('@') ? v.toLowerCase() : null, note: '', info: '', problem: v.includes('@') || phone ? '' : 'That number does not look complete', weak: true, also: [] }; });
   }
-  close();
-  // Numbers first and one message under the last of them: that message is for everyone above it too.
+  // The words before the address: the name first, then what a comma or a bracket adds (a country, a shop). A label is neither.
+  const infos: string[] = [];
+  let front = lead.replace(LABEL_END, '').replace(LABEL_END, '');
+  const built = /[),]\s*$/.test(lead.replace(LABEL_END, '')) || front !== lead.replace(/\s+$/, '');
+  front = front.replace(/\(([^()]{0,80})\)?/g, (_m, n: string) => { if (n.trim()) infos.push(n.trim()); return ' '; });
+  const chunks = front.split(',').map((c) => c.trim()).filter(Boolean);
+  let who = nameOf(chunks[0] ?? '', built || chunks.length > 1);
+  if (!who) return [];
+  // What stands between the name and the address is a detail ("Spain"), never a part of a sentence ("call us on").
+  for (const c of chunks.slice(1)) { const w = c.split(/\s+/); if (w.length > 3 || w.some((x) => SENTENCE_WORD.test(x)) || /[!?]/.test(c)) return []; infos.push(c); }
+  let tail = rest.replace(/^[\s,;:.|)-]+/, '').trim();
+  // "Sam Rider, 07700 900111: Hi Sam, your kit ships Monday" and a table row with the message in its last cell: the words after the address are the message.
+  let said = '';
+  if (/^\s*:/.test(rest) || (line.includes('|') && tail.split(/\s+/).length >= 5)) { said = tail; tail = ''; }
+  if (!who.name) {
+    // "07700 900111 Sam Rider, 48V battery" and "sam@example.com (Sam Rider)": the name stands after the address.
+    const after = nameOf(tail.split(/[,.]| - /)[0] ?? '', false);
+    if (after?.name && /^\p{Lu}/u.test(after.name) && !/\d/.test(after.name)) { who = { name: after.name, strong: false }; tail = tail.slice(after.name.length).replace(/^[\s,;:.|-]+/, ''); }
+    else if (note && nameOf(note, false)?.name && /^\p{Lu}/u.test(note) && note.split(' ').length <= 4) { who = { name: note, strong: false }; note = ''; }
+    // A sentence with a number at its start ("07700 900999 for anything urgent") is not a person when it is long.
+    else if (tail.split(/\s+/).filter(Boolean).length > 8) return [];
+  }
+  // One word and then a sentence after the number ("Ask 07700 900111 why he has not ordered") is the owner talking, not a list row.
+  if (who.name && !who.strong && tail && !/^\s*[.,;:|(-]/.test(rest)) return [];
+  if (tail) infos.push(tail);
+  const mine = own.map((o) => o.toLowerCase()).filter(Boolean);
+  // The shop's own name or address in a sign off is not somebody to message.
+  if (mine.some((o) => who!.name.toLowerCase() === o || (em && em[0].toLowerCase().endsWith(`@${o}`)))) return [];
+  const phone = ph ? phoneOf(ph[0]) : null;
+  const problem = ph && !phone && !em ? 'That number does not look complete' : '';
+  // No plus and no 0 in front: the country is a guess.
+  if (ph && phone && !/^[\s(]*(?:\+|0)/.test(ph[0]) && !note) note = `No country code on this number. Read as ${phone}. Check it`;
+  return [{ name: who.name, phone, email: em ? em[0].toLowerCase() : null, note, info: infos.join('. ').slice(0, 300), problem, weak: !who.strong || Boolean(problem), also: hits.map((h) => h[0]), said }];
+}
+
+/** True when a message holds an email or a phone number that is not this person's own: most likely the next person on the list, whose line was not seen. */
+function strangers(message: string, mine: string[], own: string[]): boolean {
+  const text = message.replace(INVISIBLE, '').replace(/\u2011/g, '-').replace(/\u00A0/g, ' ').replace(/https?:\/\/\S+|www\.\S+/gi, ' ');
+  const digits = (v: string) => v.replace(/\D/g, '').replace(/^0+/, '').slice(-9);
+  const before = (i: number) => text.slice(Math.max(0, text.lastIndexOf('\n', i - 1) + 1, i - 45), i);
+  // "Call us on 07...", "our WhatsApp is ..." and "reach the team on ..." are the shop's own details.
+  // Not when the line starts with somebody's full name ("Sam Rider messaged us on ..."): that is a person, not the shop.
+  const ours = (i: number) => /\b(?:us|our|the team|me)\b[^.!?]*$/i.test(before(i)) && !/^\s*(?!(?:Hi|Hey|Hello|Dear|Any|Kind|Best|Many)\b)\p{Lu}[\p{L}'-]+ \p{Lu}[\p{L}'-]+\b/u.test(text.slice(text.lastIndexOf('\n', i - 1) + 1, i));
+  const shop = own.map((o) => o.toLowerCase()).filter(Boolean);
+  for (const m of text.matchAll(new RegExp(EMAIL.source, 'g'))) {
+    const e = m[0].toLowerCase();
+    if (!mine.includes(e) && !shop.some((o) => e.endsWith(`@${o}`)) && !ours(m.index)) return true;
+  }
+  for (const m of text.matchAll(/(?:\+|\(\+?)?\d[\d ().-]{6,24}\d/g)) {
+    const d = m[0].replace(/\D/g, '');
+    if (d.length < 9 || d.length > 15 || DATE.test(m[0]) || (/^\d{13,}$/.test(m[0]))) continue;
+    if (ours(m.index) || /\b(?:track\w*|order|parcel|consignment|ref\w*|invoice|awb)\b[^\n]{0,25}$/i.test(before(m.index))) continue;
+    if (!mine.some((o) => !o.includes('@') && digits(o) === digits(d))) return true;
+  }
+  return false;
+}
+
+/** The people in a pasted list, each with the message written under their line. Empty when the text is not a list. `own`: the shop's name and web address. */
+export function parseSendList(text: string, country = 'GB', own: string[] = []): ListEntry[] {
+  type Cur = Head & { lines: string[]; late: boolean };
+  const rows: Cur[] = [];
+  let cur: Cur | null = null;
+  let para: string[] = [];   // the lines since the last empty line or person line
+  const drop = (n: number) => { if (cur) cur.lines.splice(cur.lines.length - n, n); };
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trimEnd();
+    if (!line.trim()) { para = []; if (cur) cur.lines.push(''); continue; }
+    if (SECTION.test(tidyLine(line))) { para = []; continue; }
+    let heads = header(line, country, own);
+    const said: boolean = cur ? cur.lines.some((l: string) => l.trim() !== "") : false;
+    if (heads.length === 1 && !heads[0]!.name && cur && !said && !para.length && Boolean(heads[0]!.email) !== Boolean(cur.email) && Boolean(heads[0]!.phone) !== Boolean(cur.phone) && !heads[0]!.problem) {
+      // An email on the line under a person's number (or the other way round) is that same person.
+      cur.email ??= heads[0]!.email; cur.phone ??= heads[0]!.phone; cur.also.push(...heads[0]!.also); continue;
+    }
+    if (heads.length && para.length) {
+      // A name on its own line, then the number under it ("Sam Rider" / "Phone: 07700 900111"), with at most a few "Order: ..." lines between.
+      const top = nameOf(tidyLine(para[0]!).replace(LABEL_START, '').replace(/:$/, ''), false);
+      const fields = para.slice(1).every((l) => /^[\s\-*\u2022]*[\p{L} ]{2,20}:\s*\S/u.test(l));
+      if (heads.length === 1 && !heads[0]!.name && para.length <= 4 && top?.name && /^\p{Lu}/u.test(top.name) && fields) {
+        drop(para.length);
+        heads = [{ ...heads[0]!, name: top.name, info: [heads[0]!.info, ...para.slice(1).map((l) => l.trim())].filter(Boolean).join('. ').slice(0, 300), weak: false }];
+      } else if (heads.some((h) => h.weak)) heads = [];   // in the middle of a message only a plain "Name, number" line starts a new person
+    }
+    if (!heads.length) { para.push(line); if (cur) cur.lines.push(cur.lines.some((l) => l.trim()) ? line : line.replace(/^\s*(?:message|msg|text)\s*:\s*/i, '')); continue; }
+    for (const h of heads) { cur = { ...h, lines: h.said ? [h.said] : [], late: said }; rows.push(cur); }
+    para = [];
+  }
+  const named = rows.some((r) => r.name);
+  const out: (ListEntry & { also: string[] })[] = rows.map((r) => ({
+    name: r.name, phone: r.phone, email: r.phone ? r.email : r.email, info: r.info, problem: r.problem, also: r.also,
+    // A line with no name after somebody's message, in a list that has names: it may be the shop's own number in a sign off.
+    note: !r.name && r.late && named && !r.note ? NO_NAME : r.note,
+    message: plain(r.lines.join('\n')).slice(0, MAX_MESSAGE),
+  }));
+  // Numbers first and one message under the last of them: that message is for everyone above it too. Not when it greets the last person by name.
   const withWords = out.filter((e) => e.message);
-  if (out.length > 1 && withWords.length === 1 && withWords[0] === out[out.length - 1]) for (const e of out) e.message = withWords[0]!.message;
+  const lastOne = out[out.length - 1];
+  const greets = /^(?:hi|hey|hello|dear|morning|afternoon)\s+(\p{L}+)/iu.exec(lastOne?.message ?? '')?.[1]?.toLowerCase();
+  const personal = Boolean(greets) && lastOne!.name.toLowerCase().split(' ')[0] === greets && out.some((e) => e !== lastOne && e.name && e.name.toLowerCase().split(' ')[0] !== greets);
+  if (out.length > 1 && withWords.length === 1 && withWords[0] === lastOne && !personal) for (const e of out) e.message = lastOne!.message;
   // The last line of defence: a person the lines above did not see is still inside the message of the one before, with
   // their email or number. That row starts unticked with a warning, so one customer's details never go to another unread.
-  for (const e of out) {
-    const digits = (v: string) => v.replace(/\D/g, '').replace(/^0+/, '');
-    // "Call us on 07..." and "email us at ..." are the shop's own details, not another customer's.
-    const ours = (m: RegExpMatchArray) => /\b(?:us|me)\s+(?:on|at)\s*$/i.test(e.message.slice(0, m.index));
-    const others = [...e.message.matchAll(new RegExp(EMAIL.source, 'g'))].some((m) => m[0].toLowerCase() !== e.email && !ours(m))
-      || [...e.message.matchAll(OTHER_PHONE)].some((m) => !ours(m) && (!e.phone || !digits(e.phone).endsWith(digits(m[0]))));
-    if (others) e.note = [e.note, LEAK].filter(Boolean).join('. ');
-  }
+  for (const e of out) if (strangers(e.message, [e.phone, e.email, ...e.also].filter((v): v is string => Boolean(v)).map((v) => v.toLowerCase()), own)) e.note = [e.note, WARN].filter(Boolean).join('. ');
   // The same person twice is messaged once.
   const seen = new Set<string>();
-  return out.filter((e) => { const k = e.phone ?? e.email ?? `?${e.name}${seen.size}`; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, MAX_LIST);
+  return out.filter((e) => { const k = e.phone ?? e.email ?? `?${e.name}${seen.size}`; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, MAX_LIST)
+    .map(({ also: _also, ...e }) => e);
 }
 
 /** One message for every number or email in `to` (the model's fields). Only addresses the owner typed themselves count. */

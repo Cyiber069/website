@@ -155,7 +155,7 @@ export function register(r: Router): void {
     const ownerTurns = turns.filter((t) => t.from === 'owner');
     let pasted: ListEntry[] = []; let pastedNow = false; let pastedBefore = false; let gone = false;
     for (const [ago, t] of [...ownerTurns].reverse().slice(0, 4).entries()) {
-      const found = parseSendList(t.text, settings.store.default_country);
+      const found = parseSendList(t.text, settings.store.default_country, [settings.store.name, settings.voice.brand_name, settings.store.domain]);
       if (found.length > 1 || found[0]?.message) {
         pasted = found; pastedNow = t === last; pastedBefore = ago === 1;
         // The owner already pressed Send on it (the screen says so in the agent's turn under it): that list never
