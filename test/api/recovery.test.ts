@@ -324,7 +324,7 @@ describe('who gets a reminder', () => {
     expect(first).toMatchObject({ first_name: 'Asha', country: 'GB', total: '499.00', currency: 'GBP', items: [{ title: 'Trail Kit 72V', quantity: 1 }] });
     expect(first.age_hours).toBeCloseTo(3, 0);
     expect(first.preview_text).toContain('Hey Asha');
-    expect(view.variables).toEqual(['{first_name}', '{product}', '{total}', '{checkout_link}', '{shop}']);
+    expect(view.variables).toEqual(['{first_name}', '{product}', '{total}', '{product_link}', '{checkout_link}', '{shop}']);
     expect(view.shopify).toMatchObject({ connected: true, mode: 'webhook' });
     expect(view.next_run_at).toBeGreaterThan(Date.now());
     expect(view.stats).toEqual({ messaged_30d: 0, replied_30d: 0, recovered_30d: 0 });
@@ -692,5 +692,21 @@ describe('the run', () => {
     await cron();
     expect((await sql(`SELECT COUNT(*) AS n FROM recovery_runs WHERE trigger = 'schedule'`)).data.results[0].n).toBe(0);
     expect(await recoveryJobs()).toHaveLength(0);
+  });
+
+  it('puts the shop page of what they left in the reminder, and leaves the sentence out for a product it cannot find', async () => {
+    await api('/api/kb/sync-store', { body: {} }); // the fixture shop sells "Test Kit 1000W"
+    await setRecovery({ opt_out_line: false });
+    await goLive('Hey {first_name}, you left {product} behind. Here is the link if you want another look: {product_link}');
+    const known = await seed({ first_name: 'Asha', items: [{ title: 'Test Kit 1000W', quantity: 1 }] });
+    const unknown = await seed({ first_name: 'Noor', items: [{ title: 'Mystery Part', quantity: 1 }] });
+    const view = await overview();
+    const text = (id: string) => view.eligible.find((e: any) => e.id === id).preview_text as string;
+    expect(text(known)).toMatch(/another look: https:\/\/\S+\/products\/test-kit-1000w$/);
+    expect(text(unknown)).toBe('Hey Noor, you left Mystery Part behind');
+    // What is queued for the laptop carries the same link.
+    await runNow();
+    const sent = (await recoveryJobs()).map((j: any) => String(j.text ?? j.body ?? JSON.stringify(j)));
+    expect(sent.some((t: string) => /\/products\/test-kit-1000w/.test(t))).toBe(true);
   });
 });

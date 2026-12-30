@@ -4,13 +4,14 @@ import type { CheckoutRow, Settings, ToneProfile } from '../types';
 import { parseJson } from '../lib/db';
 import { finalizeParts, type StyleContext } from '../brain/style';
 
-export const TEMPLATE_VARIABLES = ['{first_name}', '{product}', '{total}', '{checkout_link}', '{shop}'] as const;
+export const TEMPLATE_VARIABLES = ['{first_name}', '{product}', '{total}', '{product_link}', '{checkout_link}', '{shop}'] as const;
 
 /** Plain language help for the Recovery screen. */
 export const VARIABLE_NOTES: Record<string, string> = {
   '{first_name}': "The customer's first name. Left out cleanly when Shopify has no name.",
   '{product}': 'What they left in the basket.',
   '{total}': 'The basket total with its currency.',
+  '{product_link}': 'The shop page of what they left. Left out cleanly when the product is not found in the shop.',
   '{checkout_link}': 'Their personal link back to the checkout. Only used when "include link" is on.',
   '{shop}': 'Your shop name.',
 };
@@ -91,7 +92,9 @@ function dropVariable(text: string, variable: string): string {
 function dropFromParagraph(text: string, variable: string): string {
   if (!text.includes(variable)) return text;
   const kept: string[] = [];
-  for (const sentence of text.split(SENTENCE_SPLIT)) {
+  // A link ends its sentence even with no full stop after it: "...another look: {product_link} Was something...".
+  const after = new RegExp(`(?<=${variable.replace(/[{}]/g, '\\$&')})\\s+(?=\\p{Lu})`, 'u');
+  for (const sentence of text.split(SENTENCE_SPLIT).flatMap((s) => s.split(after))) {
     if (!sentence.includes(variable)) { kept.push(sentence); continue; }
     const rest = sentence.split(variable).join(' ').replace(/\s+/g, ' ').replace(/\s+([,.!?:])/g, '$1').trim();
     const words = rest.replace(/[^\p{L}\p{N}\s']/gu, ' ').trim().split(/\s+/).filter(Boolean);
@@ -111,6 +114,22 @@ function dropFirstName(text: string): string {
 export interface RenderOptions {
   include_link: boolean;
   opt_out_line: boolean;
+  /** The shop's product pages, for {product_link}. */
+  pages?: ProductPage[];
+}
+
+export interface ProductPage { title: string; url: string }
+const plain = (s: string) => s.toLowerCase().replace(/\s*\(live prices\)$/, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+/** The shop page of the first thing in the basket, found by its title. None when two pages fit equally: a wrong page is worse than no link. */
+export function productLink(row: Pick<CheckoutRow, 'items'>, pages: ProductPage[] = []): string {
+  const want = plain(String(parseJson<{ title?: string }[]>(row.items, []).find((i) => i?.title)?.title ?? ''));
+  if (!want) return '';
+  // "ACX 5000W kit 72V black" in the basket is the page "ACX 5000W kit": the longest page title the basket title starts with.
+  const fits = pages.map((p) => ({ url: p.url, t: plain(p.title) })).filter((p) => p.t && (want === p.t || want.startsWith(`${p.t} `)));
+  const best = Math.max(0, ...fits.map((f) => f.t.length));
+  const top = [...new Set(fits.filter((f) => f.t.length === best).map((f) => f.url))];
+  return top.length === 1 ? top[0]! : '';
 }
 
 export interface Rendered {
@@ -121,10 +140,12 @@ export interface Rendered {
 }
 
 /** Fill the variables only. Exposed for the personalise step, which works on text before styling. */
-export function fillTemplate(template: string, row: CheckoutRow, settings: Settings, opts: RenderOptions): { text: string; has_link: boolean } {
+export function fillTemplate(template: string, row: CheckoutRow, settings: Settings, opts: RenderOptions): { text: string; has_link: boolean; keep: string | null } {
   let text = template.replace(/\r\n?/g, '\n').trim();
   const link = opts.include_link ? (row.recovery_url ?? '').trim() : '';
   if (!link) text = dropVariable(text, '{checkout_link}');
+  const page = text.includes('{product_link}') ? productLink(row, opts.pages) : '';
+  if (!page) text = dropVariable(text, '{product_link}');
   const firstName = tidyFirstName(row.first_name);
   if (!firstName) text = dropFirstName(text);
   const total = totalPhrase(row, settings.store.currency);
@@ -134,10 +155,13 @@ export function fillTemplate(template: string, row: CheckoutRow, settings: Setti
     .split('{product}').join(productPhrase(row))
     .split('{total}').join(total)
     .split('{shop}').join(settings.store.name || settings.voice.brand_name)
-    .split('{checkout_link}').join(link);
+    .split('{checkout_link}').join(link)
+    .split('{product_link}').join(page);
   // Anything else in braces would reach the customer as raw template text.
   text = text.replace(/\{[^{}\n]{0,40}\}/g, '').replace(/[ \t]{2,}/g, ' ').replace(/\s+([,.!?])/g, '$1');
-  return { text: text.trim(), has_link: Boolean(link) && text.includes(link) };
+  const has_link = Boolean(link) && text.includes(link);
+  // The one address the style rules and a rewording must not damage: their own link, else the product page.
+  return { text: text.trim(), has_link, keep: has_link ? link : page && text.includes(page) ? page : null };
 }
 
 /** Apply the style rules and the opt out line to already filled text. */
@@ -145,6 +169,8 @@ export function styleMessage(text: string, link: string | null, settings: Settin
   const ctx = recoveryStyle(settings);
   // A blank line in the template means "send as a separate message".
   let parts = finalizeParts(text.split(/\n{2,}/), ctx);
+  // Only a space follows the link: a full stop put after it could be read as part of the address.
+  if (link) parts = parts.map((p) => p.split(`${link}. `).join(`${link} `));
   if (link && !parts.some((p) => p.includes(link))) {
     // The cleaner must never damage the link. If it did, send the link untouched as its own message.
     parts = [...parts.map((p) => p.split(link).join('').trim()).filter(Boolean).slice(0, 2), link];
@@ -167,7 +193,8 @@ export function styleMessage(text: string, link: string | null, settings: Settin
 /** The whole job: owner template in, sendable messages out. */
 export function renderMessage(template: string, row: CheckoutRow, settings: Settings, opts: RenderOptions): Rendered {
   const filled = fillTemplate(template, row, settings, opts);
-  return styleMessage(filled.text, filled.has_link ? row.recovery_url!.trim() : null, settings, opts);
+  const styled = styleMessage(filled.text, filled.keep, settings, opts);
+  return { ...styled, has_link: filled.has_link && styled.has_link };
 }
 
 /** Tidy the owner's rough wording when the brain is not available to draft a proper version. */

@@ -145,7 +145,7 @@ export default {
       if (readOnly) return '';
       return html`<div class="msg msg--agent"><span class="msg__by">Checkout reminder · not approved yet</span>
         <label class="sr-only" for="ask-apr-${i}">Reminder message</label><textarea class="input" id="ask-apr-${i}" data-approve-text="${i}" rows="5" maxlength="1000">${a.text}</textarea>
-        <span class="meta">Goes by WhatsApp to people who left a checkout in the last ${Math.round((a.hours || 48) / 24)} days, up to ${a.cap || 10} a night, two minutes apart. {first_name} and {product} are filled in for each person. Change the words here if you like.</span>
+        <span class="meta">Goes by WhatsApp to people who left a checkout in the last ${Math.round((a.hours || 48) / 24)} days, up to ${a.cap || 10} a night, two minutes apart. The name, the product and its shop link are filled in for each person. Change the words here if you like.</span>
         <div class="wrap"><button type="button" class="btn btn--primary btn--sm" data-approve="${i}" ${a.state === 'saving' ? raw('disabled') : ''}>Approve and start</button></div></div>`;
     }
     async function approveReminder(i) {

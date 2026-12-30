@@ -10,7 +10,7 @@ import {
   refreshCheckouts, renderMessage, runRecovery, skipCheckout, unknownVariables, type SkipCode,
 } from '../recovery';
 import { maskPhone } from '../shopify/phone';
-import { SUGGESTED_TEMPLATE, maskEmail } from '../recovery';
+import { SUGGESTED_TEMPLATE, maskEmail, productPages } from '../recovery';
 import { handlePaxora, paxoraLine, paxoraStatus } from '../recovery/paxora';
 
 const MAX_TEMPLATE_CHARS = 900;
@@ -36,7 +36,7 @@ export function register(r: Router): void {
     ]);
     const api = Boolean(hints.shopify_admin_token || (hints.shopify_client_id && hints.shopify_client_secret));
     const hook = Boolean(hints.shopify_webhook_secret);
-    const renderOpts = { include_link: rs.include_link, opt_out_line: rs.opt_out_line };
+    const renderOpts = { include_link: rs.include_link, opt_out_line: rs.opt_out_line, pages: await productPages(c.db, rs.template.text) };
 
     const eligible = evaluation.eligible.map((row) => ({
       id: row.id,

@@ -11,7 +11,7 @@ import { emptyTarget, enqueueStatements } from '../pipeline/outbox';
 import { fromApiNode, upsertCheckouts } from '../shopify/checkouts';
 import { ShopifyError, fetchAbandonedCheckouts, hasApiCredentials } from '../shopify/client';
 import { maskPhone } from '../shopify/phone';
-import { LINK_PLACEHOLDER, fillTemplate, renderMessage, styleMessage, type Rendered } from './template';
+import { LINK_PLACEHOLDER, fillTemplate, renderMessage, styleMessage, type ProductPage, type Rendered } from './template';
 
 export { TEMPLATE_VARIABLES, VARIABLE_NOTES, basicTemplateCleanup, renderMessage, unknownVariables } from './template';
 
@@ -214,7 +214,7 @@ export function parseRun(row: RunRow): RecoveryRun {
 
 /** What stands between the owner's settings and a real send, in the order they would fix it. */
 /** The starting point for the reminder when the owner has written none. It is only ever sent after their own approval. */
-export const SUGGESTED_TEMPLATE = "Hey {first_name}, it's ACX Ebikes 👋 I saw you were looking at {product} but didn't finish the order. Was something holding you back? Happy to answer anything.";
+export const SUGGESTED_TEMPLATE = "Hey {first_name}, it's ACX Ebikes 👋 I saw you were looking at {product} but didn't finish the order. Here is the link if you want another look: {product_link} Was something holding you back? Happy to answer anything.";
 
 export function liveBlocker(settings: Settings): string | null {
   const rs = settings.recovery;
@@ -250,13 +250,19 @@ async function personalize(env: Env, text: string, row: CheckoutRow, link: strin
   }
 }
 
-async function buildMessage(env: Env, settings: Settings, row: CheckoutRow, reword: boolean): Promise<Rendered> {
+/** The shop's product pages as the store sync saved them, for {product_link}. Read only when the message uses it. */
+export async function productPages(db: D1Database, template: string): Promise<ProductPage[]> {
+  if (!template.includes('{product_link}')) return [];
+  return all<ProductPage>(db, "SELECT title, source_ref AS url FROM kb_docs WHERE source = 'store' AND category = 'products' AND enabled = 1 AND source_ref LIKE 'https://%/products/%'");
+}
+
+async function buildMessage(env: Env, settings: Settings, row: CheckoutRow, reword: boolean, pages: ProductPage[]): Promise<Rendered> {
   const rs = settings.recovery;
-  const opts = { include_link: rs.include_link, opt_out_line: rs.opt_out_line };
+  const opts = { include_link: rs.include_link, opt_out_line: rs.opt_out_line, pages };
   if (!reword) return renderMessage(rs.template.text, row, settings, opts);
   const filled = fillTemplate(rs.template.text, row, settings, opts);
-  const link = filled.has_link ? row.recovery_url!.trim() : null;
-  return styleMessage(await personalize(env, filled.text, row, link), link, settings, opts);
+  const styled = styleMessage(await personalize(env, filled.text, row, filled.keep), filled.keep, settings, opts);
+  return { ...styled, has_link: filled.has_link && styled.has_link };
 }
 
 /** The text of a reminder as stored and shown: parts on separate lines. */
@@ -306,6 +312,7 @@ export async function runRecovery(env: Env, opts: { trigger: RunTrigger; now?: n
 
     const evaluation = await evaluateCheckouts(db, settings, now);
     found = evaluation.eligible.length + evaluation.skipped.length;
+    const pages = await productPages(db, rs.template.text);
     const addSkip = (row: CheckoutRow, code: SkipCode) => summary.skipped.push({ checkout_id: row.id, first_name: row.first_name, reason: SKIP_REASONS[code], code });
     for (const s of evaluation.skipped) addSkip(s.row, s.code);
 
@@ -319,7 +326,7 @@ export async function runRecovery(env: Env, opts: { trigger: RunTrigger; now?: n
     const queue: { row: CheckoutRow; entry: RunMessage; id: string; statements: D1PreparedStatement[] }[] = [];
 
     for (const row of evaluation.eligible) {
-      const rendered = await buildMessage(env, settings, row, live && rs.personalize);
+      const rendered = await buildMessage(env, settings, row, live && rs.personalize, pages);
       if (!rendered.parts.length) { addSkip(row, 'no_message'); continue; }
       const text = messageText(rendered);
       // The personal link opens the customer's basket for anyone, so it stays out of run logs.

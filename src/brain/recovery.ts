@@ -9,7 +9,7 @@ import { numbersIn, ownerRules } from './prompt';
 import { writingRules } from './static-prompt';
 import { finalizeParts, sanitizeReply, type StyleContext } from './style';
 
-export const RECOVERY_VARIABLES = ['{first_name}', '{product}', '{total}', '{checkout_link}', '{shop}'] as const;
+export const RECOVERY_VARIABLES = ['{first_name}', '{product}', '{total}', '{product_link}', '{checkout_link}', '{shop}'] as const;
 const VARIABLE_RE = /\{[a-z_]+\}/g;
 
 // A friendly, unremarkable texting voice for first contact: nothing to mirror yet.
