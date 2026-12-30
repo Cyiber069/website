@@ -16,6 +16,7 @@ import { sha256Hex } from '../lib/crypto';
 import { all, one, run } from '../lib/db';
 import { logEvent } from '../lib/events';
 import { DAY } from '../lib/time';
+import { SUGGESTED_TEMPLATE, liveBlocker } from '../recovery';
 import { loadRead, readBlock, startRead, type ChatRead } from '../pipeline/chat-read';
 import { emptyTarget, enqueue } from '../pipeline/outbox';
 import { hasApiCredentials } from '../shopify/client';
@@ -329,7 +330,12 @@ export function register(r: Router): void {
     if (unsafe) reply += `\n\n${unsafe}`;
     // What was looked at for this answer, so the screen can say it.
     const used = { heard: Boolean(heard), shop: Boolean(shop), chats: useRead ? [{ name: read!.title, channel: 'whatsapp' }] : chats.map((x) => ({ name: x.name, channel: x.channel })), orders: latest.length, order: order?.name ?? null };
-    return json({ reply, learned, customer_reply: String(a.customer_reply ?? '').slice(0, 4000), made, send, list, used, heard, model: res.model });
+    // The checkout reminders wait only for the owner's yes on the message: when they ask about them, that yes is one
+    // press away under the answer (the screen sends it to PUT /api/recovery/template, the owner's own approval).
+    const waits = liveBlocker(settings);
+    const approve = !send && !list && waits && /message|confirmed/.test(waits) && /abandon|check\s?outs?\b|reminder|recover/i.test(last.text)
+      ? { text: settings.recovery.template.text || SUGGESTED_TEMPLATE, cap: settings.recovery.daily_cap, hours: settings.recovery.max_age_hours } : null;
+    return json({ reply, learned, customer_reply: String(a.customer_reply ?? '').slice(0, 4000), made, send, list, used, heard, model: res.model, approve });
   });
   registerList(r);
 

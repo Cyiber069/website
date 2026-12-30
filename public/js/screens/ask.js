@@ -6,7 +6,7 @@
 // earlier days can be read back. Reading saved chat costs no AI credit: the agent is only sent the last few turns.
 import { get, post, put } from '../api.js';
 import { hold } from '../jarvis.js';
-import { $, html, icon, raw, setHTML, toast, friendly } from '../ui.js';
+import { $, html, icon, raw, setHTML, toast, friendly, confirmDialog } from '../ui.js';
 
 const MAX_PICS = 12;
 const HOUR = 3600_000;
@@ -133,12 +133,37 @@ export default {
         ? html`<div class="msg msg--customer"><span class="msg__by">You</span><div class="bubble">${m.text || 'Sent pictures'}${m.pics ? html`<br><span class="meta">${m.pics === 1 ? '1 picture' : `${m.pics} pictures`} added</span>` : ''}${m.heard ? html`<br><span class="meta">Heard in your video: ${m.heard.length > 220 ? `${m.heard.slice(0, 220)}…` : m.heard}</span>` : ''}</div></div>`
         : m.error ? html`<div class="msg msg--note"><div class="bubble">${m.error}</div></div>`
         : html`<div class="msg msg--agent"><span class="msg__by">Agent</span><div class="bubble" style="white-space:pre-wrap">${m.text}</div>${looked(m.used) ? html`<span class="meta">Looked at: ${looked(m.used)}</span>` : ''}</div>
-          ${m.send ? sendCard(m.send, i, Boolean(old)) : ''}${m.list ? listCard(m.list, i, Boolean(old)) : ''}
+          ${m.send ? sendCard(m.send, i, Boolean(old)) : ''}${m.list ? listCard(m.list, i, Boolean(old)) : ''}${m.approve ? approveCard(m.approve, i, Boolean(old)) : ''}
           ${m.customer_reply ? html`<div class="msg msg--agent"><span class="msg__by">Reply to copy</span><div class="bubble" style="white-space:pre-wrap">${m.customer_reply}</div><button type="button" class="btn btn--ghost btn--sm" data-copy="${i}">${icon('i-copy')}Copy</button></div>` : ''}`)}
         ${thinking ? html`<div class="msg msg--agent"><span class="msg__by">Agent</span><div class="bubble">${reading ? html`<span class="meta">Opening the WhatsApp chat with ${reading} on the laptop and reading it. This takes up to a minute.</span> ` : ''}<span class="typing" role="img" aria-label="Thinking"><i></i><i></i><i></i></span></div></div>` : ''}`);
       threadEl.scrollTop = threadEl.scrollHeight;
     }
 
+    // The checkout reminder waiting for the owner's yes: the words, who gets it, one press. Nothing is approved without that press.
+    function approveCard(a, i, readOnly) {
+      if (a.state === 'done') return html`<div class="msg msg--note"><div class="bubble">Approved. The reminders go out at the next nightly run, to the people the Recovery screen lists. Change or stop it any time on More, then Recovery.</div></div>`;
+      if (readOnly) return '';
+      return html`<div class="msg msg--agent"><span class="msg__by">Checkout reminder · not approved yet</span>
+        <label class="sr-only" for="ask-apr-${i}">Reminder message</label><textarea class="input" id="ask-apr-${i}" data-approve-text="${i}" rows="5" maxlength="1000">${a.text}</textarea>
+        <span class="meta">Goes by WhatsApp to people who left a checkout in the last ${Math.round((a.hours || 48) / 24)} days, up to ${a.cap || 10} a night, two minutes apart. {first_name} and {product} are filled in for each person. Change the words here if you like.</span>
+        <div class="wrap"><button type="button" class="btn btn--primary btn--sm" data-approve="${i}" ${a.state === 'saving' ? raw('disabled') : ''}>Approve and start</button></div></div>`;
+    }
+    async function approveReminder(i) {
+      const a = chat[i]?.approve;
+      if (!a || a.state) return;
+      const text = (view.querySelector(`[data-approve-text="${i}"]`)?.value || a.text).trim();
+      if (!(await confirmDialog({ title: 'Message everyone who left a number?', text: 'Cold WhatsApp messages can get your number restricted, and UK marketing rules apply to you. You can change who gets it on the Recovery screen at any time.', confirm: 'Yes, approve', cancel: 'Go back' }))) return;
+      a.state = 'saving'; a.text = text; paint();
+      try {
+        const res = await put('/api/recovery/template', { text, approved: true, consent_mode: 'all' });
+        a.state = 'done';
+        if (res.blocked_by) toast(`Approved. It still waits because ${res.blocked_by}.`);
+      } catch (err) {
+        if (err.name === 'AuthError') return;
+        a.state = ''; toast(friendly(err, 'Not approved. Try again.'));
+      }
+      paint(); save();
+    }
     // A message the agent wrote for one order. The owner can change the words, then sends it or drops it.
     function sendCard(d, i, readOnly) {
       const inChat = Boolean(d.conversation || d.read);   // a reply into a customer's chat, not a message about an order
@@ -286,7 +311,7 @@ export default {
           res = await post('/api/ask', { ...question, read, just_read: true });
         }
         if (res.heard) mine.heard = res.heard;
-        chat.push({ from: 'agent', text: res.reply || '', customer_reply: res.customer_reply || '', send: res.send || null, list: res.list ? { id: res.list.id, rows: res.list.rows.map((r) => ({ ...r, pick: !r.blocked && !r.problem && !r.note && Boolean(r.message) })) } : null, used: res.used || null, ...(read ? { read } : {}), at: Date.now() });
+        chat.push({ from: 'agent', text: res.reply || '', customer_reply: res.customer_reply || '', send: res.send || null, approve: res.approve || null, list: res.list ? { id: res.list.id, rows: res.list.rows.map((r) => ({ ...r, pick: !r.blocked && !r.problem && !r.note && Boolean(r.message) })) } : null, used: res.used || null, ...(read ? { read } : {}), at: Date.now() });
         if (res.learned) toast('Saved to Knowledge.');
         if (res.made?.ok) toast(`Code ${res.made.code} is live in Shopify.`);
       } catch (err) {
@@ -367,6 +392,7 @@ export default {
       else if (b.dataset.try) { input.value = b.dataset.try.replace(/ \(add a screenshot\)$/, ''); input.focus(); }
       else if (b.dataset.drop) { pics.splice(Number(b.dataset.drop), 1); paint(); }
       else if (b.dataset.send) sendDraft(Number(b.dataset.send));
+      else if (b.dataset.approve) approveReminder(Number(b.dataset.approve));
       else if (b.dataset.listSend) sendList(Number(b.dataset.listSend));
       else if (b.dataset.listDrop) { chat[Number(b.dataset.listDrop)].list.state = 'dropped'; paint(); save(); }
       else if (b.dataset.listStop) { const l = chat[Number(b.dataset.listStop)].list; try { const res = await post(`/api/ask/list/${l.id}/stop`, {}); l.states = res.states || l.states; l.hold = res.hold || ''; toast(res.stopped ? `Stopped ${res.stopped}. What already went out stays sent.` : 'Nothing was left to stop.'); } catch (err) { if (err.name !== 'AuthError') toast(friendly(err, 'Could not stop it. Try again.')); } paint(); save(); }

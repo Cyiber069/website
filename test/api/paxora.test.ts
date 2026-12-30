@@ -131,4 +131,16 @@ describe('Paxora checkouts from the laptop', () => {
     expect(sam.status).toBe('recovered');
     expect((await sql('SELECT status FROM outbox WHERE id = ?', [sam.outbox_id])).data.results[0].status).toBe('cancelled');
   });
+
+  it('asking ACX Details about the reminders puts the approval one press away, and only while it is missing', async () => {
+    const ask = async () => (await api<any>('/api/ask', { body: { messages: [{ from: 'owner', text: 'Was abandoned checkout numbers done?' }] } })).data;
+    expect((await ask()).approve).toBeNull(); // approved and live: nothing to press
+    await api('/api/recovery/template', { method: 'PUT', body: { text: '', approved: false } });
+    const waiting = await ask();
+    expect(waiting.approve.text).toContain('Was something holding you back?'); // the suggestion, never sent before a yes
+    expect((await api<any>('/api/ask', { body: { messages: [{ from: 'owner', text: 'how is today going' }] } })).data.approve).toBeNull();
+    // The press on the card is the owner's own approval through the same door as the Recovery screen.
+    expect((await api<any>('/api/recovery/template', { method: 'PUT', body: { text: waiting.approve.text, approved: true, consent_mode: 'all' } })).data.blocked_by).toBeNull();
+    expect((await ask()).approve).toBeNull();
+  });
 });

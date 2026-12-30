@@ -62,3 +62,8 @@ Fix what the MacBook shows. First thing to time there: the hands against the pic
 - Most likely cause (not proven, the live log only held our own fixed sentence): Shopify's rule of 10 December 2026, a new custom app needs Protected customer data access switched on in the Dev Dashboard (app, Settings, Access requests) before it may read an order. Owner was told the steps.
 - Code since then: the warning keeps Shopify's own words and the fix (`deniedMessage` in `src/shopify/client.ts`), Test on Connections reads an order and says when it is refused (`orders_error`), the owner gets one alert a day after two hours of refused looks (`shippedTick`), the look back is three days so the missed buyers are still thanked, and warnings are no longer cut at 180 characters for ACX Details.
 - When the owner says thank yous still do not send: ask ACX Details "is everything working?" and read the Shopify warning, it now says what Shopify refused.
+
+## 30 December: reminders waited on the owner's approval
+- Paxora is read for real (the owner's screenshot: 68 unfinished checkouts). Nothing was sent because no reminder message was approved.
+- ACX Details now shows the message with an "Approve and start" button under its answer when the owner asks about checkouts or reminders and the message is the only thing missing (`approve` in `src/routes/ask.ts`, `approveCard` in `public/js/screens/ask.js`). The press goes to `PUT /api/recovery/template` with `consent_mode: 'all'` after a confirm: it is the owner's own approval. People from Paxora have no marketing tick, so "ticked marketing only" would reach none of them.
+- On the Recovery screen "Approve this message" is now the main button (it was "Save as draft").

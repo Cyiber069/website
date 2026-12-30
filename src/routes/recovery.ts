@@ -10,7 +10,7 @@ import {
   refreshCheckouts, renderMessage, runRecovery, skipCheckout, unknownVariables, type SkipCode,
 } from '../recovery';
 import { maskPhone } from '../shopify/phone';
-import { maskEmail } from '../recovery';
+import { SUGGESTED_TEMPLATE, maskEmail } from '../recovery';
 import { handlePaxora, paxoraLine, paxoraStatus } from '../recovery/paxora';
 
 const MAX_TEMPLATE_CHARS = 900;
@@ -80,6 +80,7 @@ export function register(r: Router): void {
       // null when tonight's run will send for real, otherwise the plain reason it will only be a dry run.
       blocked_by: liveBlocker(settings),
       // What the laptop last read from the owner's Paxora tab. `report` is the shape of that page with no customer text, for fixing the reader.
+      suggested: SUGGESTED_TEMPLATE,
       paxora: { line: paxoraLine(paxora, now), state: paxora?.state ?? 'never', report: paxora && (paxora.state !== 'ready' || !paxora.found) ? JSON.stringify({ state: paxora.state, detail: paxora.detail, shape: paxora.shape }) : '' },
       template: rs.template,
       variables: [...TEMPLATE_VARIABLES],

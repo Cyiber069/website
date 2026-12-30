@@ -213,6 +213,9 @@ export function parseRun(row: RunRow): RecoveryRun {
 }
 
 /** What stands between the owner's settings and a real send, in the order they would fix it. */
+/** The starting point for the reminder when the owner has written none. It is only ever sent after their own approval. */
+export const SUGGESTED_TEMPLATE = "Hey {first_name}, it's ACX Ebikes 👋 I saw you were looking at {product} but didn't finish the order. Was something holding you back? Happy to answer anything.";
+
 export function liveBlocker(settings: Settings): string | null {
   const rs = settings.recovery;
   if (!rs.enabled) return 'checkout recovery is switched off';

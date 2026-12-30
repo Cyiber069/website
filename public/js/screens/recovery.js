@@ -34,7 +34,7 @@ export default {
       const s = data.settings || {};
       const tpl = data.template || { text: '', approved: false };
       // No message yet: a starting point the owner can change. Nothing is sent until they approve it.
-      if (draft === null) draft = tpl.text || "Hey {first_name}, it's ACX Ebikes 👋 I saw you were looking at {product} but didn't finish the order. Was something holding you back? Happy to answer anything.";
+      if (draft === null) draft = tpl.text || data.suggested || '';
       if (consent === null) consent = s.consent_confirmed ? s.consent_mode : null;
       const live = data.blocked_by === undefined ? Boolean(tpl.approved && s.consent_confirmed && s.enabled) : !data.blocked_by;
       const todo = [];
@@ -99,7 +99,7 @@ export default {
               <label class="choice"><input type="radio" name="consent" value="all" ${consent === 'all' ? raw('checked') : ''}><span class="choice__body"><b>Everyone who left a number</b><span>Reaches more people, but cold WhatsApp messages can get your number restricted and UK marketing rules still apply to you.</span></span></label>
             </fieldset>
             <p class="form-error" role="alert" hidden></p>
-            <div class="wrap"><button type="button" class="btn btn--primary" data-action="save-draft">Save as draft</button><button type="submit" class="btn btn--ghost" data-approve="1">Approve this message</button></div>
+            <div class="wrap"><button type="submit" class="btn btn--primary" data-approve="1">Approve this message</button><button type="button" class="btn btn--ghost" data-action="save-draft">Save as draft</button></div>
           </form>
         </section>
 
