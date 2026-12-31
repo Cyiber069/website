@@ -7,7 +7,7 @@ const LIMITS = { read: 5000000, write: 100000 };
 
 const JOB_ERRORS = {
   thread_not_found: 'The chat could not be found on the page', composer_missing: 'The message box was not on the page', send_not_confirmed: 'The message was typed but did not show as sent',
-  not_on_whatsapp: 'That number is not on WhatsApp', invalid_number: 'The phone number is not valid', logged_out: 'The laptop was signed out of the site', tab_missing: 'The tab was closed on the laptop',
+  not_on_whatsapp: 'That number is not on WhatsApp', has_chat: 'There is already a chat with them', invalid_number: 'The phone number is not valid', logged_out: 'The laptop was signed out of the site', tab_missing: 'The tab was closed on the laptop',
   blocked: 'The site blocked the action', timeout: 'It took too long and gave up', unknown: 'Something unexpected happened on the page',
 };
 const SOURCE = { auto: 'Agent reply', manual: 'Your message', review: 'Reply you approved', urgent: 'Your answer', recovery: 'Checkout reminder', alert: 'Alert to you', holding: 'Holding line', discount: 'Code message' };

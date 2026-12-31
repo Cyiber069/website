@@ -352,7 +352,15 @@ describe('who gets a reminder', () => {
     const cooling = await seed({ phone_e164: again });
     const longAgo = phone().e164;
     await seed({ phone_e164: longAgo, status: 'messaged', messaged_hours_ago: 24 * 45, age_hours: 24 * 46 });
-    const fine = await seed({ phone_e164: longAgo });
+    // Reminded once, however long ago: never again (the owner, 2026-12-31).
+    const remindedBefore = await seed({ phone_e164: longAgo });
+    // A number the agent already has a chat with gets no reminder either.
+    const known = phone().e164;
+    const hasChat = await seed({ phone_e164: known });
+    const kc = unique('ct');
+    await sql(`INSERT INTO contacts (id, channel, external_id, display_name, phone, created_at, updated_at) VALUES (?, 'whatsapp', ?, 'Old chat', ?, ?, ?)`, [kc, `${known.slice(1)}@c.us`, known, Date.now(), Date.now()]);
+    await sql(`INSERT INTO conversations (id, channel, contact_id, external_thread_id, last_inbound_at, created_at, updated_at) VALUES (?, 'whatsapp', ?, ?, ?, ?, ?)`, [unique('cv'), kc, `${known.slice(1)}@c.us`, Date.now(), Date.now(), Date.now()]);
+    const fine = await seed();
 
     const stopped = phone().e164;
     const optedOut = await seed({ phone_e164: stopped });
@@ -365,7 +373,7 @@ describe('who gets a reminder', () => {
     expect(run.summary.mode).toBe('live');
     expect(run.summary.messages.map((m: any) => m.checkout_id)).toEqual([fine]);
     const codes = Object.fromEntries(run.summary.skipped.map((s: any) => [s.checkout_id, s.code]));
-    expect(codes).toMatchObject({ [cooling]: 'cooldown', [optedOut]: 'opted_out' });
+    expect(codes).toMatchObject({ [cooling]: 'has_chat', [remindedBefore]: 'has_chat', [hasChat]: 'has_chat', [optedOut]: 'opted_out' });
     expect((await checkout(cooling)).status).toBe('new');
     expect((await checkout(optedOut)).status).toBe('new');
 

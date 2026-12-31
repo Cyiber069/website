@@ -28,6 +28,7 @@ export const SKIP_REASONS = {
   no_consent: 'Did not accept marketing at checkout',
   opted_out: 'They asked not to be messaged',
   cooldown: 'This number was messaged recently',
+  has_chat: 'You have already spoken to them. Reminders only go to new people',
   duplicate_number: 'Another checkout from the same number is ahead of it',
   daily_cap: 'Over the daily limit, waits for the next run',
   window_full: 'No time left in the sending window, waits for the next run',
@@ -111,6 +112,16 @@ export async function evaluateCheckouts(db: D1Database, settings: Settings, now:
       else handSent.add(k);
     }
   }
+  // A reminder is only for someone never spoken to (the owner, 2026-12-31): any chat the agent knows of, any
+  // reminder ever sent, and any number the laptop found a chat with when it went to send.
+  const spokenRows = await all<{ a: string | null; b: string | null; e: string | null }>(
+    db,
+    `SELECT c.phone AS a, c.external_id AS b, LOWER(c.email) AS e FROM contacts c JOIN conversations v ON v.contact_id = c.id
+       WHERE v.last_inbound_at IS NOT NULL OR v.last_outbound_at IS NOT NULL
+     UNION SELECT phone_e164, NULL, LOWER(email) FROM checkouts WHERE messaged_at IS NOT NULL OR (status = 'failed' AND skip_reason = 'has_chat')`,
+  );
+  const spoken = new Set<string>();
+  for (const r of spokenRows) for (const k of [r.a, r.b, r.e]) if (k) spoken.add(k);
   const optedOut = new Set<string>();
   for (const c of optedRows) { if (c.phone) optedOut.add(c.phone); if (c.email) optedOut.add(c.email.toLowerCase()); optedOut.add(c.external_id); }
   const recentBy = new Map<string, string[]>();
@@ -136,6 +147,7 @@ export async function evaluateCheckouts(db: D1Database, settings: Settings, now:
     if (rs.consent_mode === 'opted_in' && !(row.phone_e164 ? row.consent_sms : row.consent_email)) { skip('no_consent'); continue; }
 
     const digits = who.replace(/\D/g, '');
+    if (spoken.has(who) || (row.phone_e164 && (spoken.has(digits) || spoken.has(`${digits}@c.us`)))) { skip('has_chat'); continue; }
     if (optedOut.has(who) || (row.phone_e164 && (optedOut.has(digits) || optedOut.has(`${digits}@c.us`)))) { skip('opted_out'); continue; }
 
     if ((recentBy.get(who) ?? []).some((id) => id !== row.id)) { skip('cooldown'); continue; }

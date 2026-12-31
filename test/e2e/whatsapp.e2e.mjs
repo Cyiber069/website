@@ -373,6 +373,13 @@ async function main() {
   // The real site shows a "Starting chat" spinner first (the mock does too): it is waited out, and its Cancel is never pressed.
   assert.equal((await mock('state')).cancelClicked, 0, 'Cancel on the Starting chat box was never pressed');
   pass('new_chat job navigates to the number, waits out the Starting chat box and sends');
+  // A reminder for a number that already has messages in its chat is not sent (the owner, 2026-12-31).
+  await newChat('ob_e2e_again', '+447700900999', 'a second reminder that must not go');
+  const hasChat = await jobSettled('ob_e2e_again');
+  assert.equal(hasChat.status, 'failed');
+  assert.match(hasChat.last_error, /already a chat/);
+  assert.equal((await sentTo('447700900999@c.us')).length, 1, 'the chat still holds only the first message');
+  pass('a reminder is refused when the chat already has messages');
   // The same spinner in words the selector pack does not know (another language): still waited out.
   await mock('set', { startingText: 'Chat wird gestartet' });
   await newChat('ob_e2e_lang', '+447700900654', 'hi, did you still want the kit?');
@@ -381,6 +388,7 @@ async function main() {
   await mock('set', { startingText: '' });
   pass('a Starting chat box in unknown words is waited out too');
 
+  await jobSettled('ob_e2e_lang'); // reported as sent, so the helper below can count it as sent long ago
   await newChat('ob_e2e_bad', '+447700000000', 'hello there');
   const bad = await until('invalid number job to fail', async () => (await sql(`SELECT status, last_error FROM outbox WHERE id = 'ob_e2e_bad' AND status = 'failed'`))[0], { timeout: 90_000 });
   assert.match(bad.last_error, /^not_on_whatsapp/);

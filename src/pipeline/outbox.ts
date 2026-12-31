@@ -372,6 +372,7 @@ function failWords(code: string): string {
     case 'blocked': return 'a pop up on the laptop was in the way';
     case 'thread_not_found': return 'the chat could not be found on the laptop';
     case 'not_on_whatsapp': return 'this number is not on WhatsApp';
+    case 'has_chat': return 'there is already a chat with them, so no reminder was sent';
     case 'lease_expired': return 'the laptop took it and never said it was sent, check the chat';
     default: return code.replace(/_/g, ' ');
   }
@@ -641,7 +642,7 @@ export async function completeJob(env: Env, device: DeviceRow, id: string, resul
   if (row.source !== 'alert') {
     const mins = Math.round((now - busySince) / MIN);
     await logEvent(db, {
-      level: code === 'not_on_whatsapp' ? 'warn' : 'error', type: 'send_failed', channel: row.channel, conversation_id: row.conversation_id,
+      level: code === 'not_on_whatsapp' || code === 'has_chat' ? 'warn' : 'error', type: 'send_failed', channel: row.channel, conversation_id: row.conversation_id,
       message: !busy
         ? `Could not send to ${target.title ?? target.phone ?? target.email ?? 'customer'}${orderOf(row.ref_id)} (${failWords(code)})${mailed ? '. It goes by email instead' : ''}`
         : kind === 'draft'

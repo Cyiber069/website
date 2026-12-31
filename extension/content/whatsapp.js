@@ -1257,6 +1257,8 @@
     const mine = jobProgress.get(job.id) || [];
     const sent = mine.length >= seen.k ? [...mine] : [...seen.ids];
     const from = sent.length;
+    // A checkout reminder is only for someone never spoken to: any message already in the chat stops it.
+    if (job.source === 'recovery' && from === 0 && msgs.length) throw new Fail('has_chat', 'There is already a chat with this number', false);
     // The customer wrote again after the read this reply was decided on: it is out of date. Nothing
     // was sent for it yet, so it is refused and the worker reads the chat again for one fresh answer.
     if (from === 0 && newerThan && ACX.newerInbound(msgs, newerThan)) {
