@@ -307,6 +307,20 @@ textarea.input[name="content"] { min-height: 160px; }
   .view--ask .composer { gap: 6px; }
   .view--ask .composer .btn { width: 44px; }
   #ask-pics:empty { display: none; }
+  /* Edge to edge on a phone: no frame inside a frame, wide bubbles, cards and their buttons the full width */
+  .view--ask .play { padding: 0; gap: var(--sp-2); border: 0; border-radius: 0; background: none; box-shadow: none; }
+  .view--ask .play::before, .view--ask .play::after { display: none; }
+  .view--ask .card__head { padding: 0 var(--sp-3); min-height: 0; }
+  .view--ask .card__head .btn { min-height: 36px; padding: 0 12px; }
+  .view--ask .play__thread { padding: var(--sp-2) var(--sp-3); border: 0; border-radius: 0; background: none; }
+  .view--ask .msg { max-width: 92%; }
+  .view--ask .msg--wide { max-width: 100%; width: 100%; justify-items: stretch; }
+  .view--ask .msg--wide .wrap { display: grid; gap: var(--sp-2); }
+  .view--ask .msg--wide .btn { width: 100%; min-height: 48px; justify-content: center; }
+  .view--ask .bubble { overflow-wrap: anywhere; }
+  .view--ask .input { font-size: 16px; } /* smaller text makes an iPhone zoom in on tap */
+  .view--ask .composer, #ask-pics { padding: 0 var(--sp-3); }
+  .view--ask .composer { padding-bottom: var(--sp-2); }
 }
 .verdict { display: grid; gap: var(--sp-2); padding: var(--sp-3); border-radius: var(--r-md); background: var(--surface-1); border: 1px solid var(--border); }
 .card .actionbar { margin-top: var(--sp-2); }

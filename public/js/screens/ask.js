@@ -14,10 +14,10 @@ const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() +
 const dayName = (day) => new Date(`${day}T12:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 const TRY = ['What do I say to this customer? (add a screenshot)', 'What did Jake ask and what should I tell him?', 'Read the messages with Sam on WhatsApp. Has the new kit arrived?', 'Will a 2000W fit a Trek Marlin 7?', 'Make the code JAKE20 for £20 off', 'Email customer 21023 and tell them their kit ships on Monday', 'Message order 21023 and ask for their bank details so we can send their refund'];
 // One tap questions, answered from the live dashboard numbers.
-const QUICK = ['What needs me right now?', 'How is today going?', 'Any new orders?', 'Is everything working?'];
+const QUICK = ['What needs me right now?', 'What are people saying back?', 'How is today going?', 'Any new orders?', 'Is everything working?'];
 const CHANNEL = { whatsapp: 'WhatsApp', gmail: 'email', email: 'email', tiktok: 'TikTok' };
 /** What the agent looked at for an answer, in one short line. */
-const looked = (u) => (u ? [u.heard ? 'the sound of your video' : '', u.order ? `order ${u.order}` : '', ...(u.chats || []).map((c) => `the chat with ${c.name} (${CHANNEL[c.channel] || c.channel})`), u.orders ? `the latest ${u.orders} orders` : '', u.shop ? 'the shop right now' : ''].filter(Boolean).join(', ') : '');
+const looked = (u) => (u ? [u.heard ? 'the sound of your video' : '', u.order ? `order ${u.order}` : '', ...(u.chats || []).map((c) => `the chat with ${c.name} (${CHANNEL[c.channel] || c.channel})`), u.orders ? `the latest ${u.orders} orders` : '', u.said != null ? 'what customers wrote back' : '', u.shop ? 'the shop right now' : ''].filter(Boolean).join(', ') : '');
 
 /** A picture or one video frame, shrunk to a JPEG the server takes. */
 function toJpeg(source, w, h, max = 1280) {
@@ -143,7 +143,7 @@ export default {
     function approveCard(a, i, readOnly) {
       if (a.state === 'done') return html`<div class="msg msg--note"><div class="bubble">Approved. The reminders go out at the next nightly run, to the people the Recovery screen lists. Change or stop it any time on More, then Recovery.</div></div>`;
       if (readOnly) return '';
-      return html`<div class="msg msg--agent"><span class="msg__by">Checkout reminder · not approved yet</span>
+      return html`<div class="msg msg--agent msg--wide"><span class="msg__by">Checkout reminder · not approved yet</span>
         <label class="sr-only" for="ask-apr-${i}">Reminder message</label><textarea class="input" id="ask-apr-${i}" data-approve-text="${i}" rows="5" maxlength="1000">${a.text}</textarea>
         <span class="meta">Goes by WhatsApp to people who left a checkout in the last ${Math.round((a.hours || 48) / 24)} days, up to ${a.cap || 10} a night, two minutes apart. The name, the product and its shop link are filled in for each person. Change the words here if you like.</span>
         <div class="wrap"><button type="button" class="btn btn--primary btn--sm" data-approve="${i}" ${a.state === 'saving' ? raw('disabled') : ''}>Approve and start</button></div></div>`;
@@ -172,7 +172,7 @@ export default {
       if (d.state === 'sent') return html`<div class="msg msg--note"><div class="bubble">Sent to the laptop. ${inChat ? `The message to ${d.name} on ${how}` : `${how} to ${d.to[d.channel]} for order ${d.order}`} goes out in a moment${d.read ? '' : ' and then shows in the Inbox'}.</div></div>`;
       if (d.state === 'dropped') return html`<div class="msg msg--note"><div class="bubble">Not sent.</div></div>`;
       if (readOnly) return html`<div class="msg msg--agent"><span class="msg__by">${what} · not sent</span><div class="bubble" style="white-space:pre-wrap">${d.message}</div></div>`;
-      return html`<div class="msg msg--agent"><span class="msg__by">${what} · ${inChat ? `in their ${how} chat` : `${how} to ${d.to[d.channel]}`}</span>
+      return html`<div class="msg msg--agent msg--wide"><span class="msg__by">${what} · ${inChat ? `in their ${how} chat` : `${how} to ${d.to[d.channel]}`}</span>
         ${d.channel === 'email' ? html`<label class="sr-only" for="ask-sub-${i}">Subject</label><input class="input" id="ask-sub-${i}" data-send-subject="${i}" value="${d.subject}" maxlength="150">` : ''}
         <label class="sr-only" for="ask-msg-${i}">Message</label><textarea class="input" id="ask-msg-${i}" data-send-text="${i}" rows="12" maxlength="3000">${d.message}</textarea>
         <div class="wrap"><button type="button" class="btn btn--primary btn--sm" data-send="${i}" ${d.state === 'sending' ? raw('disabled') : ''}>${icon('i-send')}${inChat ? `Send to ${d.name}` : 'Send to customer'}</button>
@@ -190,14 +190,14 @@ export default {
       if (l.state === 'started') {
         const st = l.states || [];
         const sent = st.filter((s) => s.state === 'sent').length; const live = st.filter((s) => LIVE.includes(s.state)).length; const total = st.filter((s) => s.state !== 'new').length;
-        return html`<div class="msg msg--agent"><span class="msg__by">Send list · ${sent} of ${total} sent</span>
+        return html`<div class="msg msg--agent msg--wide"><span class="msg__by">Send list · ${sent} of ${total} sent</span>
           <div class="bubble">${l.rows.map((r, j) => html`<div style="margin-bottom:10px"><strong>${who(r)}</strong><br><span class="meta">${rowState(st[j], r)}${r.flag ? ` · ${r.flag}` : ''}</span></div>`)}
           ${live ? html`<p class="meta">${l.hold || 'They go out one at a time from the laptop, two minutes apart. Keep it on with WhatsApp open.'}</p>` : ''}</div>
           ${live && !readOnly ? html`<div class="wrap"><button type="button" class="btn btn--ghost btn--sm" data-list-stop="${i}">Stop the rest</button></div>` : ''}</div>`;
       }
       if (readOnly) return html`<div class="msg msg--note"><div class="bubble">A send list of ${l.rows.length}. Not sent.</div></div>`;
       const n = l.rows.filter((r) => r.pick && r.message.trim()).length;
-      return html`<div class="msg msg--agent"><span class="msg__by">Send list · ${l.rows.length} ${l.rows.length === 1 ? 'person' : 'people'}</span>
+      return html`<div class="msg msg--agent msg--wide"><span class="msg__by">Send list · ${l.rows.length} ${l.rows.length === 1 ? 'person' : 'people'}</span>
         ${l.rows.map((r, j) => { const off = r.blocked || Boolean(r.problem) || !(r.phone || r.email); return html`<div class="bubble" style="display:grid;gap:6px">
           <label><input type="checkbox" data-list-pick="${i}:${j}" ${r.pick && !off ? raw('checked') : ''} ${off ? raw('disabled') : ''}> <strong>${who(r)}</strong> <span class="meta">${r.email && !r.phone ? 'email' : 'WhatsApp'}</span></label>
           ${r.problem || r.flag || r.note || r.info ? html`<span class="meta">${[r.problem, r.flag, r.note ? `Your note: ${r.note}. Tick to send anyway.` : '', r.info || ''].filter(Boolean).join(' · ')}</span>` : ''}
@@ -372,7 +372,8 @@ export default {
       if (e.target.dataset.listText) row(e.target.dataset.listText).message = e.target.value;
       if (e.target.dataset.listSub) row(e.target.dataset.listSub).subject = e.target.value;
       if (e.target === input) { if (e.isTrusted) edited(); input.style.height = 'auto'; input.style.height = Math.min(160, input.scrollHeight + 2) + 'px'; } });
-    view.addEventListener('keydown', (e) => { if (e.target === input && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#ask-form', view).requestSubmit(); } });
+    // On a phone Enter is a new line: lists are typed and pasted there, and the arrow sends.
+    view.addEventListener('keydown', (e) => { if (e.target === input && e.key === 'Enter' && !e.shiftKey && !e.isComposing && !matchMedia('(pointer: coarse)').matches) { e.preventDefault(); $('#ask-form', view).requestSubmit(); } });
     view.addEventListener('paste', (e) => { const files = [...(e.clipboardData?.files || [])]; if (files.length) { e.preventDefault(); addFiles(files); } });
     view.addEventListener('change', (e) => {
       if (e.target.id === 'ask-file') { addFiles([...e.target.files]); e.target.value = ''; }

@@ -28,15 +28,24 @@ const bare = (jid: unknown): string | null => { const s = clip(jid, 80); return 
 export async function startRead(db: D1Database, who: string, now: number): Promise<{ id: string; name: string } | string> {
   const name = clip(who.replace(/\s+/g, ' '), 80);
   const lane = laneOf('whatsapp');
-  const row = await one<Pick<DeviceRow, 'id' | 'version' | 'last_seen_at' | 'status'>>(db,
-    'SELECT d.id, d.version, d.last_seen_at, d.status FROM lane_leaders l JOIN devices d ON d.id = l.device_id WHERE l.lane = ? AND d.revoked_at IS NULL', lane);
-  if (!row || now - (row.last_seen_at ?? 0) > ONLINE_WINDOW_MS) return 'I cannot open WhatsApp right now. The laptop that answers WhatsApp is off. Turn it on with WhatsApp Web open and ask me again.';
-  if (!canReadChats(row.version)) return `The laptop has an older extension (${row.version || 'unknown'}). Update it to 0.7.9 and I can open that chat and read it for you. The download is on the Urgent screen.`;
+  const row = await reader(db, now);
+  if (typeof row === 'string') return row;
   const cmd = await addCommand(db, row.id, { type: 'read_chat', lane, channel: 'whatsapp', name }, now);
   const read: ChatRead = { id: cmd.id, device: row.id, asked: name, at: now, state: 'waiting', error: '', title: name, jid: null, phone: null, group: false, messages: [] };
   await setState(db, READ_KEY + cmd.id, read);
   return { id: cmd.id, name };
 }
+
+/** The laptop that can open a WhatsApp chat now, or why none can, in words for the owner. */
+async function reader(db: D1Database, now: number): Promise<Pick<DeviceRow, 'id' | 'version'> | string> {
+  const row = await one<Pick<DeviceRow, 'id' | 'version' | 'last_seen_at'>>(db,
+    'SELECT d.id, d.version, d.last_seen_at FROM lane_leaders l JOIN devices d ON d.id = l.device_id WHERE l.lane = ? AND d.revoked_at IS NULL', laneOf('whatsapp'));
+  if (!row || now - (row.last_seen_at ?? 0) > ONLINE_WINDOW_MS) return 'I cannot open WhatsApp right now. The laptop that answers WhatsApp is off. Turn it on with WhatsApp Web open and ask me again.';
+  if (!canReadChats(row.version)) return `The laptop has an older extension (${row.version || 'unknown'}). Update it to 0.7.9 and I can open that chat and read it for you. The download is on the Urgent screen.`;
+  return row;
+}
+/** Why no WhatsApp chat can be opened right now, or '' when one can. */
+export const cannotRead = async (db: D1Database, now: number): Promise<string> => { const r = await reader(db, now); return typeof r === 'string' ? r : ''; };
 
 /** One read, or null when it is not there (cleaned up, or never asked). A laptop that never answered counts as failed. */
 export async function loadRead(db: D1Database, id: unknown, now: number): Promise<ChatRead | null> {

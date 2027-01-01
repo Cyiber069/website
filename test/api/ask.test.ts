@@ -110,6 +110,26 @@ describe('Ask the agent', () => {
     expect(single.data.list.rows).toMatchObject([{ phone: solo, message: `Hi it is ACX ${tag}` }]);
   });
 
+  it('knows what customers said back across chats, and answers from the saved chat when the laptop is off', async () => {
+    const name = `Obadiah ${unique('q')}`;
+    const t = `${unique('4478')}@c.us`;
+    const now = Date.now();
+    await inbound('whatsapp', t, [
+      { external_id: unique('m'), direction: 'out', body: "Hey, I saw you were looking at the 2000W bundle. What's stopping you from ordering, is it the price?", ts: now - 60_000 },
+      { external_id: unique('m'), direction: 'in', body: 'honestly the price, and I get paid on the 4th', ts: now - 30_000 },
+    ], { title: name, contact: { name } });
+    const r = await ask('What have people been saying when we ask what is stopping them, is it the price?');
+    expect(r.status).toBe(200);
+    expect(r.data.used.said).toBeGreaterThanOrEqual(1);
+    expect((await ask('What needs me right now?')).data.used.said).toBeNull();
+    // No laptop can open WhatsApp: the saved chat still gets a full answer, with no "cannot read" tacked on.
+    await sql(`UPDATE devices SET last_seen_at = 0`);
+    const off = await api('/api/ask', { body: { messages: [{ from: 'owner', text: `read the chat with ${name} and tell me what they said` }], can_read: true } });
+    expect(off.data.reading).toBeUndefined();
+    expect(off.data.used.chats).toEqual([{ name, channel: 'whatsapp' }]);
+    expect(off.data.reply).not.toMatch(/cannot open WhatsApp/);
+  });
+
   it('answers a question and takes pictures', async () => {
     const res = await ask('what do I say to this customer', [{ media_type: 'image/png', data: PIXEL }]);
     expect(res.status).toBe(200);
