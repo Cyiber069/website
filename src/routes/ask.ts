@@ -10,12 +10,12 @@ import { DEFAULT_APPLIES_TO, codeAskedFor, pounds, shopifyCreator } from '../dis
 import { addLearnedFact, buildKnowledgeContext } from '../kb';
 import { bankAskWarning, unsupportedNumbers } from '../brain/prompt';
 import { learnUnlessLocked } from '../lib/locks';
-import { bad, json, type Router } from '../lib/http';
-import { getSettings } from '../lib/settings';
+import { HttpError, bad, json, type Router } from '../lib/http';
+import { getSettings, getState, setState } from '../lib/settings';
 import { sha256Hex } from '../lib/crypto';
 import { all, one, run } from '../lib/db';
 import { logEvent } from '../lib/events';
-import { DAY } from '../lib/time';
+import { DAY, MIN } from '../lib/time';
 import { SUGGESTED_TEMPLATE, liveBlocker } from '../recovery';
 import { cannotRead, loadRead, readBlock, startRead, type ChatRead } from '../pipeline/chat-read';
 import { emptyTarget, enqueue } from '../pipeline/outbox';
@@ -27,6 +27,7 @@ import { hearOwner } from '../speech';
 
 const MAX_TURNS = 12;
 // The saved chat: one row a day, read back for free. The AI is only ever sent the last few turns (the browser picks them).
+const RID = /^[a-z0-9]{8,40}$/;
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const KEEP_DAYS = 30;
 const MAX_SAVED = 300_000;
@@ -126,7 +127,28 @@ async function whoIs(db: D1Database, read: ChatRead): Promise<{ conv: string | n
 }
 
 export function register(r: Router): void {
+  // The answer is worked out to the end and kept for ten minutes under the id the screen gave, also when the owner
+  // left the screen or the phone closed the app meanwhile (the owner, 2027-01-02). The screen picks it up when it is back.
   r.post('/api/ask', 'owner', async (c) => {
+    const rid = c.url.searchParams.get('rid') ?? '';
+    if (!RID.test(rid)) return answer(c);
+    const work = answer(c).then(async (res) => {
+      const body = await res.clone().json().catch(() => null);
+      await run(c.db, `DELETE FROM settings WHERE key LIKE 'state:ask_answer:%' AND updated_at < ?`, Date.now() - 10 * MIN);
+      await setState(c.db, `ask_answer:${rid}`, body ? { body } : { error: 'The agent did not answer. Ask again.' });
+      return res;
+    }, async (err) => {
+      await setState(c.db, `ask_answer:${rid}`, { error: err instanceof HttpError && err.status < 500 && err.message ? err.message : 'The agent did not answer. Ask again.' }).catch(() => undefined);
+      throw err;
+    });
+    c.exec.waitUntil(work.catch(() => undefined));
+    return work;
+  });
+  r.get('/api/ask/answer/:rid', 'owner', async (c) => {
+    const kept = RID.test(c.params.rid ?? '') ? await getState<{ body?: unknown; error?: string } | null>(c.db, `ask_answer:${c.params.rid}`, null) : null;
+    return json(kept ? (kept.body ? { state: 'done', body: kept.body } : { state: 'failed', error: kept.error }) : { state: 'waiting' });
+  });
+  const answer = async (c: Parameters<Parameters<Router['post']>[2]>[0]): Promise<Response> => {
     const body = await c.body<{ messages?: unknown; images?: unknown; sound?: unknown; spoken?: unknown; read?: unknown; just_read?: unknown; can_read?: unknown }>(12_000_000);
     if (!Array.isArray(body.messages) || !body.messages.length) throw bad('missing_field', 'messages is required', { field: 'messages' });
     const turns = body.messages.slice(-MAX_TURNS).map((raw) => {
@@ -343,7 +365,7 @@ export function register(r: Router): void {
     const approve = !send && !list && waits && /message|confirmed/.test(waits) && /abandon|check\s?outs?\b|reminder|recover/i.test(last.text)
       ? { text: settings.recovery.template.text || SUGGESTED_TEMPLATE, cap: settings.recovery.daily_cap, hours: settings.recovery.max_age_hours } : null;
     return json({ reply, learned, customer_reply: String(a.customer_reply ?? '').slice(0, 4000), made, send, list, used, heard, model: res.model, approve });
-  });
+  };
   registerList(r);
 
   // Is the laptop done reading? The screen asks this every two seconds while it waits.

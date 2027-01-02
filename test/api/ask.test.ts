@@ -130,6 +130,19 @@ describe('Ask the agent', () => {
     expect(off.data.reply).not.toMatch(/cannot open WhatsApp/);
   });
 
+  it('keeps the answer under the id the screen gave, for a screen that left before it came', async () => {
+    const rid = unique('r').replace(/[^a-z0-9]/g, '').padEnd(10, 'x');
+    expect((await api(`/api/ask/answer/${rid}`)).data).toEqual({ state: 'waiting' });
+    const live = await api(`/api/ask?rid=${rid}`, { body: { messages: [{ from: 'owner', text: 'Will a 2000W fit a Trek Marlin 7?' }] } });
+    const kept = await api(`/api/ask/answer/${rid}`);
+    expect(kept.data.state).toBe('done');
+    expect(kept.data.body.reply).toBe(live.data.reply);
+    // A question the server refuses is kept as a failure, so the screen stops waiting.
+    const bad = unique('r').replace(/[^a-z0-9]/g, '').padEnd(10, 'x');
+    expect((await api(`/api/ask?rid=${bad}`, { body: { messages: [{ from: 'owner', text: '' }] } })).status).toBe(400);
+    expect((await api(`/api/ask/answer/${bad}`)).data.state).toBe('failed');
+  });
+
   it('answers a question and takes pictures', async () => {
     const res = await ask('what do I say to this customer', [{ media_type: 'image/png', data: PIXEL }]);
     expect(res.status).toBe(200);

@@ -90,6 +90,13 @@ export default {
     let sound = null;  // the sound of the video among them, for speech to text
     let thinking = false;
     let reading = '';  // whose WhatsApp chat the laptop is reading right now
+    let alive = true;  // false once the screen is left: a question still on its way is picked up on the next visit
+    const newRid = () => `${Math.random().toString(36).slice(2, 12)}${Date.now().toString(36)}`;
+    // The question that waits for its answer, kept on this device so it outlives the screen and the app. Six minutes at most.
+    const pending = (p) => { try {
+      if (p === undefined) { const x = JSON.parse(localStorage.getItem('acx_ask_pending') || 'null'); return x && Date.now() - x.at < 6 * 60_000 ? x : null; }
+      if (p) localStorage.setItem('acx_ask_pending', JSON.stringify(p)); else localStorage.removeItem('acx_ask_pending');
+    } catch { /* private mode: it only works while the screen is open */ } return null; };
     let rec = null;    // speech recognition while the microphone is on
     const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
 
@@ -296,29 +303,64 @@ export default {
       const mine = { from: 'owner', text, pics: pics.length, at: Date.now() };
       const snd = pics.length ? sound : null;
       chat.push(mine);
-      pics = []; sound = null; thinking = true; paint();
+      pics = []; sound = null;
+      // What the laptop read earlier in this topic goes along, so "now message him" knows who and what.
+      const readBefore = chat.slice(chat.findLastIndex((m) => m.mark) + 1).findLast((m) => m.read)?.read;
+      const question = { messages: forAgent(), images, can_read: true, ...(readBefore ? { read: readBefore } : {}), ...(snd ? { sound: snd } : {}) };
+      const p = { rid: newRid(), stage: 'ask', at: Date.now(), question: { ...question, images: [], sound: undefined } };
+      pending(p);
+      save(); // the question is kept at once: leaving the screen before the answer no longer loses it
+      await carry(p, question);
+    }
+    /** One question under its id. When the connection drops (the phone closed the app), the answer the server kept is picked up. */
+    async function askOnce(question, rid) {
+      try { return await post(`/api/ask?rid=${rid}`, question); } catch (err) {
+        if (err.name === 'AuthError' || (err.status >= 400 && err.status < 500)) throw err;
+        return kept(rid);
+      }
+    }
+    async function kept(rid) {
+      for (const end = Date.now() + 90_000; alive && Date.now() < end;) {
+        const got = await get(`/api/ask/answer/${rid}`).catch((err) => { if (err.name === 'AuthError') throw err; return null; });
+        if (got?.state === 'done') return got.body;
+        if (got?.state === 'failed') throw Object.assign(new Error(got.error), { plain: got.error });
+        await new Promise((ok) => setTimeout(ok, 2500));
+      }
+      throw Object.assign(new Error('no answer'), { plain: 'The answer did not come through. Ask me again.' });
+    }
+    /**
+     * Carry a question to its answer. fresh: the question to ask now. Without it this is a question from before the
+     * owner left the screen or the app: it is picked up where it was (p.stage), and nothing is asked twice.
+     */
+    async function carry(p, fresh) {
+      thinking = true; paint();
       try {
-        // What the laptop read earlier in this topic goes along, so "now message him" knows who and what.
-        const readBefore = chat.slice(chat.findLastIndex((m) => m.mark) + 1).findLast((m) => m.read)?.read;
-        const question = { messages: forAgent(), images, can_read: true, ...(readBefore ? { read: readBefore } : {}), ...(snd ? { sound: snd } : {}) };
-        let res = await post('/api/ask', question);
-        let read = null;
-        if (res.reading) {
-          reading = res.reading.name; paint();
-          const got = await laptopRead(res.reading.id);
-          if (got.state !== 'done') throw Object.assign(new Error(got.error), { plain: got.error });
-          read = res.reading.id;
-          res = await post('/api/ask', { ...question, read, just_read: true });
+        let res = null; let read = null;
+        if (p.stage === 'ask') {
+          res = fresh ? await askOnce(fresh, p.rid) : await kept(p.rid);
+          if (!alive) return; // the screen was left: the next visit picks the answer up
+          if (res.reading) { p = { ...p, stage: 'read', readId: res.reading.id, name: res.reading.name, rid: newRid() }; pending(p); }
         }
-        if (res.heard) mine.heard = res.heard;
+        if (p.stage === 'read') {
+          reading = p.name; paint();
+          const got = await laptopRead(p.readId);
+          if (!alive) return;
+          if (got.state !== 'done') throw Object.assign(new Error(got.error), { plain: got.error });
+          p = { ...p, stage: 'ask2' }; pending(p);
+          res = await askOnce({ ...(fresh || p.question), read: p.readId, just_read: true }, p.rid);
+        } else if (p.stage === 'ask2') res = await kept(p.rid);
+        if (!alive) return;
+        if (p.readId) read = p.readId;
+        const mine = chat.findLast((m) => m.from === 'owner');
+        if (res.heard && mine) mine.heard = res.heard;
         chat.push({ from: 'agent', text: res.reply || '', customer_reply: res.customer_reply || '', send: res.send || null, approve: res.approve || null, list: res.list ? { id: res.list.id, rows: res.list.rows.map((r) => ({ ...r, pick: !r.blocked && !r.problem && !r.note && Boolean(r.message) })) } : null, used: res.used || null, ...(read ? { read } : {}), at: Date.now() });
         if (res.learned) toast('Saved to Knowledge.');
         if (res.made?.ok) toast(`Code ${res.made.code} is live in Shopify.`);
       } catch (err) {
-        if (err.name === 'AuthError') return;
+        if (err.name === 'AuthError' || !alive) return;
         chat.push(err.plain ? { from: 'agent', text: err.plain, at: Date.now() } : { from: 'agent', error: friendly(err, 'The agent did not answer. Try again.') });
       }
-      thinking = false; reading = ''; paint(); save();
+      pending(null); thinking = false; reading = ''; paint(); save();
     }
     async function showDay(which) {
       if (which === day) { old = null; return paint(); }
@@ -403,7 +445,10 @@ export default {
     });
     paint();
     // Today's chat as it was left, on any device. It goes above anything typed while it loaded.
-    get(`/api/ask/chat?day=${day}`).then((res) => { days = res.days || []; chat.unshift(...(res.chat || [])); loaded = true; paint(); followLists(true); }).catch(() => {});
-    return { destroy: () => { stopMic(true); clearInterval(following); } };
+    get(`/api/ask/chat?day=${day}`).then((res) => { days = res.days || []; chat.unshift(...(res.chat || [])); loaded = true; paint(); followLists(true);
+      // A question asked before the screen or the app was left: its answer is picked up now.
+      const p = pending(); if (p && !thinking && chat.findLast((m) => !m.mark)?.from === 'owner') carry(p, null); else if (p && !thinking) pending(null);
+    }).catch(() => {});
+    return { destroy: () => { alive = false; stopMic(true); clearInterval(following); } };
   },
 };
